@@ -66,6 +66,7 @@
     open = !open; box.classList.toggle('on', open); J.side.active('tree', open);
     J.T.need('tree', open); if (open) draw();
   }
+  J.on('sidepick', function () { if (open) toggle(); });
   J.T.on(function () { if (open) draw(); });
   J.side.register('tree', { overlay: true, label: '트리', title: '히트맵 (거래대금 크기, 등락 색)', icon: 'tree', order: 70, onClick: toggle });
 })();

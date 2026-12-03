@@ -39,7 +39,7 @@
     ids.forEach(function (id) {
       var t = tabs[id], b = el('button', 'rbtn'); b.type = 'button'; b.title = t.title || t.label;
       var ic = el('span', 'dot', ICON[t.icon] || ''); ic.setAttribute('data-n', ''); b.appendChild(ic); b.appendChild(el('span', '', t.label));
-      b.onclick = function () { if (t.overlay) t.onClick(); else pick(id); };
+      b.onclick = function () { if (t.overlay) t.onClick(); else { J.emit('sidepick', id); pick(id); } };
       t.btn = b; t.dotEl = ic; rail.appendChild(b);
     });
     mark();
