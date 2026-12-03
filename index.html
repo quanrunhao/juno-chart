@@ -441,7 +441,9 @@
 
     root.addEventListener('pointerdown', function () { setActive(self); }, true);
     wrap.addEventListener('wheel', function (e) {
-      if (!e.shiftKey) return;
+      var r = wrap.getBoundingClientRect(), axW = 70;
+      try { axW = self.chart.priceScale('right').width() || 70; } catch (x) {}
+      if (!e.shiftKey && e.clientX < r.right - axW) return;   // 가격 축 위에서는 휠만으로도 세로 확대/축소
       e.preventDefault(); e.stopPropagation();
       self.zoomV((e.deltaY || e.deltaX) > 0 ? 1.12 : 0.89);
     }, { capture: true, passive: false });
