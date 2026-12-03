@@ -328,7 +328,7 @@
   var activePanel = null;
   var selInd = null, indClip = null;   // 선택한 지표 / 복사해 둔 지표
   var FIB = [[0, '#787b86'], [0.236, '#f23645'], [0.382, '#ff9800'], [0.5, '#4caf50'], [0.618, '#089981'], [0.786, '#00bcd4'], [1, '#787b86']];
-  var TWO = { trend: 1, ray: 1, rect: 1, fib: 1, measure: 1 };
+  var TWO = { trend: 1, ray: 1, rect: 1, fib: 1, measure: 1, channel: 1 };
 
   // ---------- indicator math (all linear time) ----------
   function nullArr(n) { var a = new Array(n); for (var i = 0; i < n; i++) a[i] = null; return a; }
@@ -903,6 +903,26 @@
         ctx.fillStyle = col; ctx.fillRect(tx, ty, tw, th);
         ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(l1, tx + tw / 2, ty + 16); ctx.fillText(l2, tx + tw / 2, ty + 31); ctx.textAlign = 'left';
         handles = [a, b];
+      } else if (d.type === 'channel') {
+        var cn = d.n || 2, co = d.off || 0, lines = {}, kk;
+        for (kk = -cn; kk <= cn; kk++) {
+          var A = this.toPx({ t: d.pts[0].t, p: d.pts[0].p + kk * co }), B = this.toPx({ t: d.pts[1].t, p: d.pts[1].p + kk * co });
+          lines[kk] = chanExt(A, B, pl.w);
+        }
+        if (cn >= 1) {
+          ctx.globalAlpha = 0.07; ctx.beginPath();
+          ctx.moveTo(lines[-1][0].x, lines[-1][0].y); ctx.lineTo(lines[-1][1].x, lines[-1][1].y);
+          ctx.lineTo(lines[1][1].x, lines[1][1].y); ctx.lineTo(lines[1][0].x, lines[1][0].y); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+        }
+        for (kk = -cn; kk <= cn; kk++) {
+          ctx.globalAlpha = kk === 0 ? 1 : 0.8; ctx.lineWidth = kk === 0 ? (isSel ? lw + 1 : lw) : Math.max(1, lw - 0.5);
+          ctx.setLineDash(kk === 0 ? [] : [6, 4]);
+          ctx.beginPath(); ctx.moveTo(lines[kk][0].x, lines[kk][0].y); ctx.lineTo(lines[kk][1].x, lines[kk][1].y); ctx.stroke();
+        }
+        ctx.globalAlpha = 1; ctx.setLineDash([]);
+        handles = [a, b];
+        if (cn >= 1) handles.push({ x: (lines[1][0].x + lines[1][1].x) / 2, y: (lines[1][0].y + lines[1][1].y) / 2 });
+        lbl = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 6, al: 'center' };
       } else if (d.type === 'rect') {
         var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
         ctx.globalAlpha = 0.14; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.strokeRect(x, y, w, h);
@@ -932,6 +952,11 @@
     }
   };
 
+  function chanExt(A, B, w) {
+    if (Math.abs(B.x - A.x) < 0.5) return [A, B];
+    var k = (B.y - A.y) / (B.x - A.x);
+    return [{ x: -50, y: A.y + k * (-50 - A.x) }, { x: w + 50, y: A.y + k * (w + 50 - A.x) }];
+  }
   Panel.prototype.textBox = function (ctx, d, a) {
     var size = 10 + Math.round((d.w || 1.5) * 2);
     ctx.font = '600 ' + size + 'px sans-serif';
@@ -965,6 +990,17 @@
       if (!b || a.x == null || b.x == null || a.y == null || b.y == null) continue;
       if (Math.hypot(x - a.x, y - a.y) < T + 2) return { d: d, mode: 'pt0' };
       if (Math.hypot(x - b.x, y - b.y) < T + 2) return { d: d, mode: 'pt1' };
+      if (d.type === 'channel') {
+        var hn = d.n || 2, hh = null;
+        for (var hk = -hn; hk <= hn; hk++) {
+          var HA = this.toPx({ t: d.pts[0].t, p: d.pts[0].p + hk * (d.off || 0) }), HB = this.toPx({ t: d.pts[1].t, p: d.pts[1].p + hk * (d.off || 0) });
+          if (HA.x == null || HB.x == null || HA.y == null || HB.y == null) continue;
+          var he = chanExt(HA, HB, 5000); he[0].x = Math.max(he[0].x, -5000);
+          if (distSeg(x, y, he[0].x, he[0].y, he[1].x, he[1].y) < T) { if (hk === 0) return { d: d, mode: 'move' }; hh = hh || { d: d, mode: 'off', k: hk }; }
+        }
+        if (hh) return hh;
+        continue;
+      }
       var ok = false;
       if (d.type === 'trend') ok = distSeg(x, y, a.x, a.y, b.x, b.y) < T;
       else if (d.type === 'ray') {
@@ -1023,7 +1059,7 @@
         var h = self.hit(p.x, p.y);
         if (!h) { sel = null; Draw.ver++; ov.style.pointerEvents = 'none'; return; }
         sel = { s: self.cfg.s, id: h.d.id }; Draw.ver++;
-        self.drag = { d: h.d, mode: h.mode, start: p, orig: JSON.parse(JSON.stringify(h.d.pts)), moved: false };
+        self.drag = { d: h.d, mode: h.mode, k: h.k, start: p, orig: JSON.parse(JSON.stringify(h.d.pts)), moved: false };
         return;
       }
       var q = self.fromPx(p.x, p.y);
@@ -1078,6 +1114,14 @@
     var dr = this.drag, dx = p.x - dr.start.x, dy = p.y - dr.start.y;
     if (!dr.moved && Math.hypot(dx, dy) < 2) return;
     dr.moved = true;
+    if (dr.mode === 'off') {
+      var cq = this.fromPx(p.x, p.y), d0 = dr.d.pts[0], d1 = dr.d.pts[1];
+      if (cq.t != null && cq.p != null && d1.t !== d0.t) {
+        var basep = d0.p + (d1.p - d0.p) * (cq.t - d0.t) / (d1.t - d0.t), no = (cq.p - basep) / dr.k;
+        if (isFinite(no) && no !== 0) dr.d.off = Math.abs(no);
+      }
+      Draw.ver++; return;
+    }
     var i, o, q, ox, oy;
     for (i = 0; i < dr.orig.length; i++) {
       if (dr.mode === 'pt0' && i !== 0) continue;
@@ -1094,6 +1138,7 @@
   function finishCreate() {
     var c = creating; creating = null;
     var d = c.d; delete d.start;
+    if (d.type === 'channel') { var pr = Math.abs(d.pts[1].p - d.pts[0].p); d.off = Math.max(pr * 0.5, d.pts[0].p * 0.003); d.n = 2; }
     if (d.pts[0].t === d.pts[1].t && d.pts[0].p === d.pts[1].p) { Draw.ver++; setTool('cursor'); return; }
     Draw.list(c.panel.cfg.s).push(d); sel = { s: c.panel.cfg.s, id: d.id };
     Draw.save(); setTool('cursor');
@@ -1112,10 +1157,11 @@
     text: '<svg viewBox="0 0 24 24"><path d="M6 6h12M12 6v13M9 19h6"/></svg>',
     measure: '<svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3"/></svg>',
     brush: '<svg viewBox="0 0 24 24"><path d="M4 20c3 0 4-2 4-4l9-9a2.1 2.1 0 013 3l-9 9c-1 1-3 1-4 1z"/></svg>',
+    channel: '<svg viewBox="0 0 24 24"><path d="M3 17L21 9M3 12L21 4M3 22L21 14"/></svg>',
     clear: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 4l16 16"/></svg>'
   };
   var TOOLS = [['cursor', '선택 / 이동 (Esc)'], ['trend', '추세선'], ['ray', '연장선 (한쪽으로 계속 이어짐)'], ['hline', '수평선'],
-               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기'], ['brush', '브러시: 자유롭게 그리기']];
+               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기'], ['brush', '브러시: 자유롭게 그리기'], ['channel', '평행 채널 (일정 간격의 평행선)']];
   function buildTools() {
     var box = $('tools');
     TOOLS.forEach(function (t) {
@@ -1136,7 +1182,7 @@
   }
   function hint(t) { var h = $('hint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; }
   var HINTS = { trend: '추세선: 두 점을 클릭하거나, 누른 채 끌었다 놓으세요. Esc로 취소.', ray: '연장선: 두 점을 클릭하세요. Esc로 취소.',
-    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', brush: '브러시: 누른 채 끌어서 그리세요. 여러 번 그릴 수 있고 Esc로 끝냅니다.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
+    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', channel: '평행 채널: 추세선처럼 두 점을 찍으면 평행선이 생깁니다. 위·아래 선을 끌어 간격을 조절하세요.', brush: '브러시: 누른 채 끌어서 그리세요. 여러 번 그릴 수 있고 Esc로 끝냅니다.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
   function setTool(t) {
     tool = t; creating = null;
     Array.prototype.forEach.call($('tools').querySelectorAll('[data-tool]'), function (b) { b.classList.toggle('on', b.dataset.tool === t); });
@@ -1162,6 +1208,11 @@
     ti.oninput = function () { d.txt = ti.value; Draw.save(); };
     ti.onkeydown = function (e) { if (e.key === 'Enter' || e.key === 'Escape') { ti.blur(); } };
     tl.appendChild(ti); box.appendChild(tl);
+    if (d.type === 'channel') {
+      var nl = el('label', '', '한쪽 선 개수 '), ns = el('select');
+      [1, 2, 3, 4, 5, 6].forEach(function (v) { var o = el('option', '', String(v)); o.value = v; ns.appendChild(o); });
+      ns.value = String(d.n || 2); ns.onchange = function () { d.n = +ns.value; Draw.save(); }; nl.appendChild(ns); box.appendChild(nl);
+    }
     if (d.type === 'rect') {
       var ml = el('label', '', '중앙선 '), mc = el('input'); mc.type = 'checkbox'; mc.checked = !!d.mid;
       mc.onchange = function () { d.mid = mc.checked; Draw.save(); }; ml.appendChild(mc); box.appendChild(ml);
