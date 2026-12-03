@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -127,19 +127,19 @@
 <body>
 <div id="top">
   <span class="brand">Juno Chart</span>
-  <div id="layouts" aria-label="Layout"></div>
-  <button id="tplBtn" class="ibtn" type="button" title="Templates: save and apply whole screen setups">Templates</button>
-  <button id="indBtn" class="ibtn" type="button" title="Indicators (applies to the highlighted chart)">fx Indicators</button>
+  <div id="layouts" aria-label="화면 분할"></div>
+  <button id="tplBtn" class="ibtn" type="button" title="템플릿: 화면 전체 설정을 저장하고 한 번에 불러옵니다">템플릿</button>
+  <button id="indBtn" class="ibtn" type="button" title="지표 (파란 테두리로 표시된 차트에 적용됩니다)">fx 지표</button>
   <span class="sp"></span>
-  <span id="status"><i></i><span id="stxt">connecting</span></span>
+  <span id="status"><i></i><span id="stxt">연결 중</span></span>
 </div>
 <div id="main">
-  <div id="tools" aria-label="Drawing tools"></div>
+  <div id="tools" aria-label="그리기 도구"></div>
   <div id="grid"></div>
 </div>
 <div id="ind" class="dlg"></div>
 <div id="tpl" class="dlg"></div>
-<div id="pick"><input id="pickQ" type="text" placeholder="Search symbol (e.g. SOL)" autocomplete="off"><div id="pickList"></div></div>
+<div id="pick"><input id="pickQ" type="text" placeholder="종목 검색 (예: SOL)" autocomplete="off"><div id="pickList"></div></div>
 <div id="hint"></div>
 
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
@@ -148,7 +148,7 @@
   'use strict';
   var REST = 'https://api.bybit.com/v5/market';
   var WS_URL = 'wss://stream.bybit.com/v5/public/linear';
-  var TFS = [['1m','1',60],['5m','5',300],['15m','15',900],['1h','60',3600],['4h','240',14400],['1D','D',86400],['1W','W',604800]];
+  var TFS = [['1분','1',60],['5분','5',300],['15분','15',900],['1시간','60',3600],['4시간','240',14400],['일','D',86400],['주','W',604800]];
   var LAYOUTS = {
     '1':  { n: 1, cols: '1fr', rows: '1fr', areas: '"a"' },
     '2v': { n: 2, cols: '1fr 1fr', rows: '1fr', areas: '"a b"' },
@@ -209,7 +209,7 @@
                         (o.j && (o.j.retCode === 10006 || o.j.retCode === 10018));
           if (limited && job.tries < 4) { job.tries++; self.cool = Date.now() + 1500 * job.tries; self.q.unshift(job); }
           else if (o.j) job.res(o.j);
-          else job.rej(new Error(limited ? 'Bybit rate limit (too many requests)' : 'HTTP ' + o.status));
+          else job.rej(new Error(limited ? '바이비트 요청 제한 (요청이 너무 많음)' : 'HTTP ' + o.status));
         }).catch(function (e) { job.rej(e); }).then(function () { self.busy = false; self.pump(); });
       }, wait);
     }
@@ -260,13 +260,13 @@
     connect: function () {
       var self = this;
       clearTimeout(this.timer); clearInterval(this.ping);
-      this.status('', 'connecting');
+      this.status('', '연결 중');
       var ws = this.ws = new WebSocket(WS_URL);
       ws.onopen = function () {
         self.retry = 0;
         Object.keys(self.subs).forEach(function (t) { ws.send(JSON.stringify({ op: 'subscribe', args: [t] })); });
         self.ping = setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ op: 'ping' })); }, 20000);
-        self.status('live', 'live');
+        self.status('live', '실시간');
       };
       ws.onmessage = function (ev) {
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -275,7 +275,7 @@
       };
       ws.onclose = function () {
         clearInterval(self.ping);
-        self.status('err', 'reconnecting');
+        self.status('err', '재연결 중');
         self.retry = Math.min(self.retry + 1, 6);
         self.timer = setTimeout(function () { self.connect(); }, 1000 * Math.pow(2, self.retry - 1));
       };
@@ -348,7 +348,7 @@
     var p = ind.p;
     if (ind.type === 'ma') return MA_NAMES[p.kind] + ' ' + p.len;
     if (ind.type === 'vwma') return 'VWMA ' + p.len;
-    return 'Alligator ' + [p.jl, p.jo, p.tl, p.to, p.ll, p.lo].join(' ');
+    return '엘리게이터 ' + [p.jl, p.jo, p.tl, p.to, p.ll, p.lo].join(' ');
   }
 
   // ---------- panels ----------
@@ -364,7 +364,7 @@
     var head = el('div', 'phead');
     this.symBtn = el('button', 'symbtn'); this.symBtn.type = 'button';
     this.priceEl = el('span', 'pprice', '--'); this.chgEl = el('span', 'pchg', '');
-    this.sub = el('span', 'psub', '<small style="color:var(--muted)">Bybit · Perp</small>');
+    this.sub = el('span', 'psub', '<small style="color:var(--muted)">바이비트 · 무기한</small>');
     var sp = el('span', 'sp');
     this.tfBtns = el('div', 'tfbtns');
     this.tfSel = el('select', 'tfsel');
@@ -386,7 +386,7 @@
     this.legend2 = el('div', 'legend legend2');
     this.indS = []; this.indDirty = false; this.indAt = 0;
     var vz = el('div', 'vz');
-    [['+', 'Zoom in vertically', 0.8], ['−', 'Zoom out vertically', 1.25], ['A', 'Auto-fit price scale', 0]].forEach(function (c) {
+    [['+', '세로로 확대', 0.8], ['−', '세로로 축소', 1.25], ['A', '가격 축 자동 맞춤', 0]].forEach(function (c) {
       var b = el('button', '', c[0]); b.type = 'button'; b.title = c[1];
       b.onclick = function () { self.zoomV(c[2]); }; vz.appendChild(b);
     });
@@ -514,9 +514,9 @@
     if (!b) { this.legend.textContent = ''; return; }
     var c = b.close >= b.open ? 'up' : 'down', d = this.prec;
     this.legend.innerHTML =
-      '<span>O <b class="' + c + '">' + fmt(b.open, d) + '</b></span><span>H <b class="' + c + '">' + fmt(b.high, d) + '</b></span>' +
-      '<span>L <b class="' + c + '">' + fmt(b.low, d) + '</b></span><span>C <b class="' + c + '">' + fmt(b.close, d) + '</b></span>' +
-      '<span>Vol <b>' + fmt(b.volume, 3) + '</b></span>';
+      '<span>시 <b class="' + c + '">' + fmt(b.open, d) + '</b></span><span>고 <b class="' + c + '">' + fmt(b.high, d) + '</b></span>' +
+      '<span>저 <b class="' + c + '">' + fmt(b.low, d) + '</b></span><span>종 <b class="' + c + '">' + fmt(b.close, d) + '</b></span>' +
+      '<span>거래량 <b>' + fmt(b.volume, 3) + '</b></span>';
   };
 
   Panel.prototype.fetchKlines = function (end) {
@@ -563,9 +563,9 @@
       attempt = attempt || 0;
       var why = e && e.message ? e.message : '';
       if (attempt < 5) {
-        self.showMsg('Bybit is busy or unreachable (' + why + '). Retrying\u2026');
+        self.showMsg('바이비트가 바쁘거나 연결되지 않습니다 (' + why + '). 다시 시도하는 중\u2026');
         setTimeout(function () { if (my === self.gen) self.load(attempt + 1, true); }, 3000 * (attempt + 1));
-      } else self.showMsg('Could not load Bybit data. ' + why + ' If Bybit is blocked in your region, a VPN may be needed. Re-select the symbol to try again.');
+      } else self.showMsg('바이비트 데이터를 불러오지 못했습니다. ' + why + ' 바이비트가 막힌 지역이면 VPN이 필요할 수 있습니다. 종목을 다시 선택하면 다시 시도합니다.');
     });
   };
 
@@ -917,8 +917,8 @@
     del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>',
     clear: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 4l16 16"/></svg>'
   };
-  var TOOLS = [['cursor', 'Select / move (Esc)'], ['trend', 'Trend line'], ['ray', 'Ray'], ['hline', 'Horizontal line'],
-               ['vline', 'Vertical line'], ['rect', 'Rectangle'], ['fib', 'Fib retracement']];
+  var TOOLS = [['cursor', '선택 / 이동 (Esc)'], ['trend', '추세선'], ['ray', '연장선 (한쪽으로 계속 이어짐)'], ['hline', '수평선'],
+               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림']];
   function buildTools() {
     var box = $('tools');
     TOOLS.forEach(function (t) {
@@ -927,19 +927,19 @@
       box.appendChild(b);
     });
     box.appendChild(el('div', 'tsep'));
-    var del = el('button', 'tbtn', ICONS.del); del.type = 'button'; del.title = 'Delete selected (Del)'; del.onclick = deleteSelected; box.appendChild(del);
-    var clr = el('button', 'tbtn', ICONS.clear); clr.type = 'button'; clr.title = 'Remove all drawings on this symbol';
+    var del = el('button', 'tbtn', ICONS.del); del.type = 'button'; del.title = '선택한 그림 삭제 (Del)'; del.onclick = deleteSelected; box.appendChild(del);
+    var clr = el('button', 'tbtn', ICONS.clear); clr.type = 'button'; clr.title = '이 종목의 그림 모두 삭제';
     clr.onclick = function () {
       var s = activePanel && activePanel.cfg.s; if (!s || !Draw.list(s).length) return;
       if (clr.dataset.arm === '1') { Draw.map[s] = []; sel = null; Draw.save(); clr.dataset.arm = ''; clr.classList.remove('on'); hint(''); }
-      else { clr.dataset.arm = '1'; clr.classList.add('on'); hint('Click again to remove all drawings on ' + s);
+      else { clr.dataset.arm = '1'; clr.classList.add('on'); hint('한 번 더 누르면 ' + s + '의 그림이 모두 삭제됩니다');
         setTimeout(function () { clr.dataset.arm = ''; clr.classList.remove('on'); hint(''); }, 2500); }
     };
     box.appendChild(clr);
   }
   function hint(t) { var h = $('hint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; }
-  var HINTS = { trend: 'Trend line: click two points (or press, drag, release). Esc to cancel.', ray: 'Ray: click two points. Esc to cancel.',
-    hline: 'Horizontal line: click a price level.', vline: 'Vertical line: click a time.', rect: 'Rectangle: click two corners.', fib: 'Fib retracement: click start and end.' };
+  var HINTS = { trend: '추세선: 두 점을 클릭하거나, 누른 채 끌었다 놓으세요. Esc로 취소.', ray: '연장선: 두 점을 클릭하세요. Esc로 취소.',
+    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.' };
   function setTool(t) {
     tool = t; creating = null;
     Array.prototype.forEach.call($('tools').querySelectorAll('[data-tool]'), function (b) { b.classList.toggle('on', b.dataset.tool === t); });
@@ -974,18 +974,18 @@
     var box = $('ind'); box.innerHTML = '';
     var panel = activePanel; if (!panel) return;
     var idx = panels.indexOf(panel);
-    var head = el('div', 'ih', 'Indicators <small>Chart ' + (idx + 1) + ' \u00B7 ' + panel.cfg.s + ' ' + tfInfo(panel.cfg.tf)[0] + '</small>');
+    var head = el('div', 'ih', '지표 <small>차트 ' + (idx + 1) + ' \u00B7 ' + panel.cfg.s + ' ' + tfInfo(panel.cfg.tf)[0] + '</small>');
     head.appendChild(el('span', 'sp'));
     var close = el('button', 'x', '\u2715'); close.type = 'button'; close.onclick = toggleInd; head.appendChild(close);
     var body = el('div', 'ib');
     var add = el('div', 'add');
-    [['ma', '+ Moving Average'], ['vwma', '+ Volume Weighted MA'], ['alligator', '+ Alligator']].forEach(function (a) {
+    [['ma', '+ 이동평균선'], ['vwma', '+ 거래량 가중 이동평균 (VWMA)'], ['alligator', '+ 엘리게이터']].forEach(function (a) {
       var b = el('button', '', a[1]); b.type = 'button';
       b.onclick = function () { panel.cfg.ind.push(newInd(a[0], panel)); commit(panel, true); };
       add.appendChild(b);
     });
     body.appendChild(add);
-    if (!panel.cfg.ind.length) body.appendChild(el('div', 'empty', 'No indicators yet. Add as many as you like.'));
+    if (!panel.cfg.ind.length) body.appendChild(el('div', 'empty', '아직 지표가 없습니다. 원하는 만큼 추가하세요.'));
     panel.cfg.ind.forEach(function (ind) { body.appendChild(indItem(panel, ind)); });
     box.appendChild(head); box.appendChild(body);
   }
@@ -1005,30 +1005,30 @@
   }
   function indItem(panel, ind) {
     var it = el('div', 'item'), row = el('div', 'it');
-    var vis = el('input'); vis.type = 'checkbox'; vis.checked = !!ind.vis; vis.title = 'Show / hide';
+    var vis = el('input'); vis.type = 'checkbox'; vis.checked = !!ind.vis; vis.title = '표시 / 숨기기';
     vis.onchange = function () { ind.vis = vis.checked; commit(panel, false); };
     var title = el('b', '', indName(ind));
-    var del = el('button', 'x', '\u2715'); del.type = 'button'; del.title = 'Remove';
+    var del = el('button', 'x', '\u2715'); del.type = 'button'; del.title = '삭제';
     del.onclick = function () { panel.cfg.ind = panel.cfg.ind.filter(function (x) { return x !== ind; }); commit(panel, true); };
     row.appendChild(vis); row.appendChild(title); row.appendChild(del); it.appendChild(row);
     var ctl = el('div', 'ctl');
     if (ind.type === 'ma') {
-      var l = el('label', '', 'Type '), sel = el('select');
+      var l = el('label', '', '종류 '), sel = el('select');
       Object.keys(MA_NAMES).forEach(function (k) { var o = el('option', '', MA_NAMES[k]); o.value = k; sel.appendChild(o); });
       sel.value = ind.p.kind; sel.onchange = function () { ind.p.kind = sel.value; commitSoon(panel, ind, title); };
       l.appendChild(sel); ctl.appendChild(l);
     }
     if (ind.type === 'ma' || ind.type === 'vwma') {
-      ctl.appendChild(num('Period ', ind, 'len', 1, 5000, panel, title));
-      var cl = el('label', '', 'Color '), ci = el('input'); ci.type = 'color'; ci.value = ind.color;
+      ctl.appendChild(num('기간 ', ind, 'len', 1, 5000, panel, title));
+      var cl = el('label', '', '색 '), ci = el('input'); ci.type = 'color'; ci.value = ind.color;
       ci.oninput = function () { ind.color = ci.value; commitSoon(panel, ind, title); };
       cl.appendChild(ci); ctl.appendChild(cl);
     } else {
-      [['Jaw len ', 'jl', 1], ['off ', 'jo', 0], ['Teeth len ', 'tl', 1], ['off ', 'to', 0], ['Lips len ', 'll', 1], ['off ', 'lo', 0]].forEach(function (f) {
+      [['턱 길이 ', 'jl', 1], ['이동 ', 'jo', 0], ['이빨 길이 ', 'tl', 1], ['이동 ', 'to', 0], ['입술 길이 ', 'll', 1], ['이동 ', 'lo', 0]].forEach(function (f) {
         ctl.appendChild(num(f[0], ind, f[1], f[2], f[2] ? 500 : 100, panel, title));
       });
     }
-    var wl = el('label', '', 'Width '), ws = el('select');
+    var wl = el('label', '', '굵기 '), ws = el('select');
     [1, 2, 3, 4].forEach(function (w) { var o = el('option', '', String(w)); o.value = w; ws.appendChild(o); });
     ws.value = ind.w || 1; ws.onchange = function () { ind.w = +ws.value; commitSoon(panel, ind, title); };
     wl.appendChild(ws); ctl.appendChild(wl);
@@ -1073,7 +1073,7 @@
   }
   function tplSummary(t) {
     var n = 0, parts = t.panels.map(function (p) { n += (p.ind || []).length; return p.s.replace('USDT', '') + ' ' + tfInfo(p.tf)[0]; });
-    return t.panels.length + (t.panels.length === 1 ? ' chart' : ' charts') + ' \u00B7 ' + parts.join(', ') + ' \u00B7 ' + n + (n === 1 ? ' indicator' : ' indicators');
+    return '차트 ' + t.panels.length + '개 \u00B7 ' + parts.join(', ') + ' \u00B7 지표 ' + n + '개';
   }
   function armBtn(btn, label, action) {
     btn.onclick = function () {
@@ -1084,28 +1084,28 @@
   }
   function renderTpl() {
     var box = $('tpl'); box.innerHTML = '';
-    var head = el('div', 'ih', 'Templates <small>whole screen setups</small>');
+    var head = el('div', 'ih', '템플릿 <small>화면 전체 설정</small>');
     head.appendChild(el('span', 'sp'));
     var close = el('button', 'x', '\u2715'); close.type = 'button'; close.onclick = toggleTpl; head.appendChild(close);
     var body = el('div', 'ib');
 
-    var row = el('div', 'row'), name = el('input'); name.type = 'text'; name.placeholder = 'New template name (e.g. One-way market)'; name.id = 'tplName';
-    var saveBtn = el('button', 'x pri', 'Save'); saveBtn.type = 'button'; saveBtn.title = 'Save the current screen as a new template';
+    var row = el('div', 'row'), name = el('input'); name.type = 'text'; name.placeholder = '새 템플릿 이름 (예: 원웨이장)'; name.id = 'tplName';
+    var saveBtn = el('button', 'x pri', '저장'); saveBtn.type = 'button'; saveBtn.title = '지금 화면을 새 템플릿으로 저장';
     function doSave() {
-      var nm = name.value.trim() || 'Template ' + (Tpl.list.length + 1), sn = snapshot();
+      var nm = name.value.trim() || '템플릿 ' + (Tpl.list.length + 1), sn = snapshot();
       Tpl.list.push({ id: 't' + Date.now().toString(36), name: nm, layout: sn.layout, panels: sn.panels });
-      Tpl.save(); tplMsg = 'Saved "' + nm + '"'; renderTpl();
+      Tpl.save(); tplMsg = '"' + nm + '" 저장됨'; renderTpl();
     }
     saveBtn.onclick = doSave; name.onkeydown = function (e) { if (e.key === 'Enter') doSave(); };
     row.appendChild(name); row.appendChild(saveBtn); body.appendChild(row);
 
     var kl = el('label', 'chk'), kc = el('input'); kc.type = 'checkbox'; kc.checked = keepSyms;
     kc.onchange = function () { keepSyms = kc.checked; store('juno.tplKeep', keepSyms); };
-    kl.appendChild(kc); kl.appendChild(document.createTextNode('Keep my current symbols when applying (use only layout, timeframes and indicators)'));
+    kl.appendChild(kc); kl.appendChild(document.createTextNode('적용할 때 현재 종목 유지 (분할, 시간봉, 지표만 적용)'));
     body.appendChild(kl);
     if (tplMsg) { body.appendChild(el('div', 'sum', tplMsg)); tplMsg = ''; }
 
-    if (!Tpl.list.length) body.appendChild(el('div', 'empty', 'No templates yet. Set up the screen the way you want, type a name above and press Save.'));
+    if (!Tpl.list.length) body.appendChild(el('div', 'empty', '아직 템플릿이 없습니다. 화면을 원하는 대로 맞춘 뒤, 위에 이름을 쓰고 저장을 누르세요.'));
     Tpl.list.forEach(function (t, idx) {
       var it = el('div', 'item'), top = el('div', 'it');
       if (tplEdit === t.id) {
@@ -1117,28 +1117,28 @@
       it.appendChild(top);
       it.appendChild(el('div', 'sum', tplSummary(t)));
       var acts = el('div', 'acts');
-      var ap = el('button', 'pri', 'Apply'); ap.type = 'button'; ap.onclick = function () { applyTpl(t); };
-      var up = el('button', '', 'Update'); up.type = 'button'; up.title = 'Overwrite this template with the current screen';
-      armBtn(up, 'Overwrite?', function () { var sn = snapshot(); t.layout = sn.layout; t.panels = sn.panels; Tpl.save(); tplMsg = 'Updated "' + t.name + '"'; renderTpl(); });
-      var rn = el('button', '', 'Rename'); rn.type = 'button'; rn.onclick = function () { tplEdit = t.id; renderTpl(); };
-      var dl = el('button', '', 'Delete'); dl.type = 'button';
-      armBtn(dl, 'Sure?', function () { Tpl.list.splice(idx, 1); Tpl.save(); renderTpl(); });
+      var ap = el('button', 'pri', '적용'); ap.type = 'button'; ap.onclick = function () { applyTpl(t); };
+      var up = el('button', '', '덮어쓰기'); up.type = 'button'; up.title = '지금 화면으로 이 템플릿을 덮어씁니다';
+      armBtn(up, '덮어쓸까요?', function () { var sn = snapshot(); t.layout = sn.layout; t.panels = sn.panels; Tpl.save(); tplMsg = '"' + t.name + '" 덮어씀'; renderTpl(); });
+      var rn = el('button', '', '이름 변경'); rn.type = 'button'; rn.onclick = function () { tplEdit = t.id; renderTpl(); };
+      var dl = el('button', '', '삭제'); dl.type = 'button';
+      armBtn(dl, '삭제할까요?', function () { Tpl.list.splice(idx, 1); Tpl.save(); renderTpl(); });
       [ap, up, rn, dl].forEach(function (b) { acts.appendChild(b); });
-      var mv = el('button', '', '\u2191'); mv.type = 'button'; mv.title = 'Move up';
+      var mv = el('button', '', '\u2191'); mv.type = 'button'; mv.title = '위로 올리기';
       mv.onclick = function () { if (idx > 0) { var x = Tpl.list.splice(idx, 1)[0]; Tpl.list.splice(idx - 1, 0, x); Tpl.save(); renderTpl(); } };
       acts.appendChild(mv);
       it.appendChild(acts); body.appendChild(it);
     });
 
     // move templates between devices as text
-    var io = el('div', 'item'), ta = el('textarea'); ta.placeholder = 'Export: press "Copy all". Import: paste exported text here, then press "Import".';
+    var io = el('div', 'item'), ta = el('textarea'); ta.placeholder = '내보내기: "모두 복사"를 누르세요. 가져오기: 복사한 텍스트를 여기에 붙여 넣고 "가져오기"를 누르세요.';
     var ia = el('div', 'acts');
-    var ex = el('button', '', 'Copy all'); ex.type = 'button';
+    var ex = el('button', '', '모두 복사'); ex.type = 'button';
     ex.onclick = function () {
       ta.value = JSON.stringify(Tpl.list); ta.select();
       try { navigator.clipboard.writeText(ta.value).then(function () {}, function () {}); } catch (e) {}
     };
-    var im = el('button', '', 'Import'); im.type = 'button';
+    var im = el('button', '', '가져오기'); im.type = 'button';
     im.onclick = function () {
       try {
         var arr = JSON.parse(ta.value); if (!Array.isArray(arr)) throw new Error('x'); var added = 0;
@@ -1147,11 +1147,11 @@
             Tpl.list.push({ id: 't' + Date.now().toString(36) + added, name: t.name, layout: t.layout, panels: clone(t.panels) }); added++;
           }
         });
-        Tpl.save(); tplMsg = 'Imported ' + added + ' template(s)'; renderTpl();
-      } catch (e) { tplMsg = 'Could not read that text'; renderTpl(); }
+        Tpl.save(); tplMsg = added + '개 가져옴'; renderTpl();
+      } catch (e) { tplMsg = '텍스트를 읽을 수 없습니다'; renderTpl(); }
     };
     ia.appendChild(ex); ia.appendChild(im);
-    io.appendChild(el('div', 'sum', 'Move to another device')); io.appendChild(ta); io.appendChild(ia);
+    io.appendChild(el('div', 'sum', '다른 기기로 옮기기')); io.appendChild(ta); io.appendChild(ia);
     body.appendChild(io);
     box.appendChild(head); box.appendChild(body);
   }
@@ -1178,9 +1178,9 @@
   function renderPicker() {
     var q = $('pickQ').value.trim().toUpperCase(), box = $('pickList'); box.innerHTML = '';
     var items = SYMS.filter(function (s) { return !q || s.indexOf(q) >= 0; }).slice(0, 300);
-    if (!items.length) { box.appendChild(el('div', 'empty', 'No match')); return; }
+    if (!items.length) { box.appendChild(el('div', 'empty', '검색 결과 없음')); return; }
     items.forEach(function (s) {
-      var b = el('button', pickFor && pickFor.cfg.s === s ? 'cur' : '', s + ' <small style="color:var(--muted)">Perp</small>'); b.type = 'button';
+      var b = el('button', pickFor && pickFor.cfg.s === s ? 'cur' : '', s + ' <small style="color:var(--muted)">무기한</small>'); b.type = 'button';
       b.onclick = function () { var p = pickFor; closePicker(); if (p) p.setSymbol(s); };
       box.appendChild(b);
     });
@@ -1208,7 +1208,7 @@
     var box = $('layouts'); box.innerHTML = '';
     LAYOUT_ORDER.forEach(function (k) {
       var L = LAYOUTS[k], b = el('button', 'lbtn' + (state.layout === k ? ' on' : '')); b.type = 'button';
-      b.title = L.n + (L.n === 1 ? ' chart' : ' charts') + ' (' + k + ')';
+      b.title = '차트 ' + L.n + '개';
       var ico = el('span', 'lico'); ico.style.gridTemplateAreas = L.areas;
       ico.style.gridTemplateColumns = L.cols; ico.style.gridTemplateRows = L.rows;
       'abcdef'.slice(0, L.n).split('').forEach(function (a) { var s = el('span'); s.style.gridArea = a; ico.appendChild(s); });
