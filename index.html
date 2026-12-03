@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Juno Chart</title>
 <style>
   :root {
@@ -14,7 +14,7 @@
             --up: #26a69a; --down: #ef5350; --accent: #4c8dff; --hover: #1f2633; color-scheme: dark; }
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; overflow: hidden; }
+  html, body { height: 100%; margin: 0; overflow: hidden; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
   body { background: var(--bg); color: var(--fg); display: flex; flex-direction: column;
          font: 14px/1.4 -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
   button { font: inherit; color: inherit; }
@@ -1604,6 +1604,9 @@
 })();
 </script>
 <script>
+// 모바일에서 화면 전체가 확대/축소되는 것(두 손가락 벌리기, 더블탭)을 막는다. 차트 안의 확대/축소는 그대로 동작한다.
+['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+document.addEventListener('dblclick', function (e) { if (e.pointerType === 'touch') e.preventDefault(); }, { passive: false });
 document.getElementById('reload').onclick = function () {
   var go = function () { var u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.toString()); };
   try {
