@@ -971,7 +971,7 @@
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
   Panel.prototype.hit = function (x, y) {
-    var list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid; }), T = this.tol || 7;
+    var list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid && !d.ghost; }), T = this.tol || 7;   // 유령은 터치/클릭 안 됨
     for (var i = list.length - 1; i >= 0; i--) {
       var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
       if (d.type === 'brush') {
@@ -1581,7 +1581,7 @@
     openSymbol: function (sym) { var p = activePanel || panels[0]; if (p) p.setSymbol(sym); },
     Draw: Draw, indName: indName,
     getSel: function () { return { draw: sel, ind: selInd }; },
-    selectDraw: function (s, id) { sel = { s: s, id: id }; Draw.ver++; },
+    selectDraw: function (s, id) { sel = id ? { s: s, id: id } : null; Draw.ver++; },
     selectInd: function (p, ind) { selInd = { panel: p, ind: ind }; panels.forEach(function (q) { q.legKey = ''; q.setIndLegend(null); }); },
     deleteDraw: function (s, id) { if (sel && sel.id === id) sel = null; Draw.remove(s, id); Draw.ver++; },
     commitInd: function (p) { commit(p, !!indOpen); },
