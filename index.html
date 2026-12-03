@@ -1019,10 +1019,12 @@
 
     // 터치는 '올려놓기(hover)'가 없으므로, 커서 모드에서 누른 자리에 그림이 있으면 차트보다 먼저 가로채서 선택/이동
     this.wrap.addEventListener('pointerdown', function (e) {
-      if (tool !== 'cursor' || e.target === ov || e.pointerType === 'mouse') return;
-      self.tol = 18;
+      if (tool !== 'cursor' || e.target === ov) return;
+      var mouse = e.pointerType === 'mouse';
+      self.tol = mouse ? 7 : 18;
       var p = pos(e), h = self.hit(p.x, p.y);
       if (!h) { if (sel) { sel = null; Draw.ver++; } return; }
+      if (mouse) return;
       e.stopPropagation(); e.preventDefault();
       ov.style.pointerEvents = 'auto';
       down(e);
