@@ -7,277 +7,841 @@
 <style>
   :root {
     --bg: #ffffff; --panel: #f4f6f9; --fg: #131722; --muted: #6a7384; --line: #e1e5ec;
-    --up: #089981; --down: #f23645; --accent: #2962ff;
+    --up: #089981; --down: #f23645; --accent: #2962ff; --hover: #e8ecf3;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #0e1117; --panel: #161b24; --fg: #e6e9ef; --muted: #8a93a6; --line: #232a36;
-            --up: #26a69a; --down: #ef5350; --accent: #4c8dff; color-scheme: dark; }
+            --up: #26a69a; --down: #ef5350; --accent: #4c8dff; --hover: #1f2633; color-scheme: dark; }
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
   body { background: var(--bg); color: var(--fg); display: flex; flex-direction: column;
          font: 14px/1.4 -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 14px;
-           border-bottom: 1px solid var(--line); background: var(--panel); }
-  .brand { font-weight: 700; letter-spacing: .02em; }
-  .sym { font-weight: 600; }
-  .sym small { color: var(--muted); font-weight: 400; margin-left: 6px; }
-  .price { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .stat { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .stat b { color: var(--fg); font-weight: 600; font-size: 13px; }
+  button { font: inherit; color: inherit; }
   .up { color: var(--up) !important; } .down { color: var(--down) !important; }
-  .spacer { flex: 1; }
-  #status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+
+  /* top bar */
+  #top { display: flex; align-items: center; gap: 14px; padding: 6px 12px; background: var(--panel);
+         border-bottom: 1px solid var(--line); flex: none; }
+  .brand { font-weight: 700; letter-spacing: .02em; }
+  #layouts { display: flex; gap: 4px; overflow-x: auto; }
+  .lbtn { background: none; border: 1px solid transparent; border-radius: 5px; padding: 4px; cursor: pointer; }
+  .lbtn:hover { background: var(--hover); }
+  .lbtn.on { border-color: var(--accent); background: var(--hover); }
+  .lico { display: grid; width: 24px; height: 18px; gap: 2px; }
+  .lico span { background: var(--muted); border-radius: 1px; }
+  .lbtn.on .lico span { background: var(--accent); }
+  .sp { flex: 1; }
+  #status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   #status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
   #status.live i { background: var(--up); } #status.err i { background: var(--down); }
-  .tfs { display: flex; gap: 2px; padding: 6px 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
-  .tfs button { background: none; border: 0; color: var(--muted); padding: 5px 10px; border-radius: 4px;
-                font: inherit; cursor: pointer; }
-  .tfs button:hover { background: var(--panel); color: var(--fg); }
-  .tfs button.on { color: var(--accent); background: var(--panel); font-weight: 600; }
-  .tfs button:focus-visible { outline: 2px solid var(--accent); }
-  main { flex: 1; min-height: 0; position: relative; }
-  #chart { position: absolute; inset: 0; }
-  #legend { position: absolute; left: 10px; top: 8px; z-index: 5; font-size: 12px; color: var(--muted);
+
+  /* body: toolbar + grid */
+  #main { flex: 1; min-height: 0; display: flex; }
+  #tools { flex: none; width: 42px; display: flex; flex-direction: column; gap: 2px; padding: 6px 4px;
+           border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+  .tbtn { width: 32px; height: 32px; flex: none; display: grid; place-items: center; background: none; border: 0;
+          border-radius: 5px; cursor: pointer; color: var(--muted); }
+  .tbtn:hover { background: var(--hover); color: var(--fg); }
+  .tbtn.on { background: var(--accent); color: #fff; }
+  .tbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .tsep { height: 1px; background: var(--line); margin: 4px 2px; flex: none; }
+  #grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 2px; background: var(--line); }
+
+  /* panel */
+  .panel { min-width: 0; min-height: 0; background: var(--bg); display: flex; flex-direction: column;
+           container-type: inline-size; position: relative; }
+  .panel.active.multi::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--accent);
+           pointer-events: none; z-index: 20; }
+  .phead { display: flex; align-items: center; gap: 4px 10px; padding: 4px 8px; border-bottom: 1px solid var(--line);
+           background: var(--panel); flex: none; flex-wrap: wrap; }
+  .symbtn { background: none; border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; cursor: pointer; font-weight: 600; }
+  .symbtn:hover { background: var(--hover); }
+  .symbtn small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+  .pprice { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pchg { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .tfbtns { display: flex; gap: 1px; }
+  .tfbtns button { background: none; border: 0; color: var(--muted); padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+  .tfbtns button:hover { background: var(--hover); color: var(--fg); }
+  .tfbtns button.on { color: var(--accent); background: var(--hover); font-weight: 600; }
+  .tfsel { display: none; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 3px 4px; font: inherit; }
+  @container (max-width: 560px) { .tfbtns { display: none; } .tfsel { display: block; } .psub { display: none; } }
+  .cwrap { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .chart { position: absolute; inset: 0; }
+  .ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; touch-action: none; }
+  .legend { position: absolute; left: 8px; top: 6px; z-index: 5; font-size: 12px; color: var(--muted);
             font-variant-numeric: tabular-nums; pointer-events: none; }
-  #legend span { margin-right: 10px; } #legend b { font-weight: 600; }
-  #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-         text-align: center; padding: 20px; color: var(--muted); z-index: 6; background: var(--bg); }
+  .legend span { margin-right: 8px; } .legend b { font-weight: 600; }
+  .vz { position: absolute; right: 70px; bottom: 34px; z-index: 6; display: flex; gap: 2px; opacity: .55; }
+  .vz:hover { opacity: 1; }
+  .vz button { width: 26px; height: 26px; border: 1px solid var(--line); background: var(--panel); border-radius: 5px; cursor: pointer; font-weight: 700; line-height: 1; }
+  .vz button:hover { background: var(--hover); }
+  .msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center;
+         padding: 20px; color: var(--muted); z-index: 8; background: var(--bg); }
+
+  /* symbol picker */
+  #pick { position: fixed; z-index: 100; width: 260px; max-height: 60vh; display: none; flex-direction: column;
+          background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #0006; }
+  #pick input { margin: 8px; padding: 6px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; }
+  #pickList { overflow-y: auto; padding: 0 4px 6px; }
+  #pickList button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+  #pickList button:hover, #pickList button.cur { background: var(--hover); }
+  #pickList .empty { color: var(--muted); padding: 8px 10px; }
+  #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
+          padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
 </head>
 <body>
-<header>
+<div id="top">
   <span class="brand">Juno Chart</span>
-  <span class="sym">BTCUSDT <small>Bybit · Perpetual</small></span>
-  <span class="price" id="price">--</span>
-  <span class="stat">24h change<b id="chg">--</b></span>
-  <span class="stat">24h high<b id="hi">--</b></span>
-  <span class="stat">24h low<b id="lo">--</b></span>
-  <span class="stat">24h volume<b id="vol">--</b></span>
-  <span class="spacer"></span>
+  <div id="layouts" aria-label="Layout"></div>
+  <span class="sp"></span>
   <span id="status"><i></i><span id="stxt">connecting</span></span>
-</header>
-<nav class="tfs" id="tfs" aria-label="Timeframe"></nav>
-<main>
-  <div id="legend"></div>
-  <div id="chart"></div>
-  <div id="msg"></div>
-</main>
+</div>
+<div id="main">
+  <div id="tools" aria-label="Drawing tools"></div>
+  <div id="grid"></div>
+</div>
+<div id="pick"><input id="pickQ" type="text" placeholder="Search symbol (e.g. SOL)" autocomplete="off"><div id="pickList"></div></div>
+<div id="hint"></div>
 
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
 <script>
 (function () {
   'use strict';
-  var SYMBOL = 'BTCUSDT';
   var REST = 'https://api.bybit.com/v5/market';
   var WS_URL = 'wss://stream.bybit.com/v5/public/linear';
-  var TFS = [['1m','1'],['5m','5'],['15m','15'],['1h','60'],['4h','240'],['1D','D'],['1W','W']];
-  var tf = '60';
-  try { tf = localStorage.getItem('juno.tf') || '60'; } catch (e) {}
-  if (!TFS.some(function (t) { return t[1] === tf; })) tf = '60';
+  var TFS = [['1m','1',60],['5m','5',300],['15m','15',900],['1h','60',3600],['4h','240',14400],['1D','D',86400],['1W','W',604800]];
+  var LAYOUTS = {
+    '1':  { n: 1, cols: '1fr', rows: '1fr', areas: '"a"' },
+    '2v': { n: 2, cols: '1fr 1fr', rows: '1fr', areas: '"a b"' },
+    '2h': { n: 2, cols: '1fr', rows: '1fr 1fr', areas: '"a" "b"' },
+    '3l': { n: 3, cols: '1.4fr 1fr', rows: '1fr 1fr', areas: '"a b" "a c"' },
+    '3t': { n: 3, cols: '1fr 1fr', rows: '1.4fr 1fr', areas: '"a a" "b c"' },
+    '4':  { n: 4, cols: '1fr 1fr', rows: '1fr 1fr', areas: '"a b" "c d"' },
+    '6':  { n: 6, cols: '1fr 1fr 1fr', rows: '1fr 1fr', areas: '"a b c" "d e f"' }
+  };
+  var LAYOUT_ORDER = ['1', '2v', '2h', '3l', '3t', '4', '6'];
+  var DEFAULT_PANELS = [
+    { s: 'BTCUSDT', tf: '60' }, { s: 'ETHUSDT', tf: '60' }, { s: 'BTCUSDT', tf: '15' },
+    { s: 'ETHUSDT', tf: '15' }, { s: 'BTCUSDT', tf: '240' }, { s: 'ETHUSDT', tf: '240' }
+  ];
 
   var $ = function (id) { return document.getElementById(id); };
   function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
-  var fmt = function (n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+  function store(k, v) { try { if (v === undefined) { var s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function tfInfo(v) { for (var i = 0; i < TFS.length; i++) if (TFS[i][1] === v) return TFS[i]; return TFS[3]; }
+  function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function p2(x) { return String(x).padStart(2, '0'); }
+  function decimals(s) { s = String(s); var i = s.indexOf('.'); return i < 0 ? 0 : s.replace(/0+$/, '').length - i - 1; }
 
-  // ---------- chart ----------
-  var chart = LightweightCharts.createChart($('chart'), {
-    autoSize: true,
-    layout: { background: { color: css('--bg') }, textColor: css('--muted'), fontSize: 12 },
-    grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
-    rightPriceScale: { borderColor: css('--line') },
-    timeScale: { borderColor: css('--line'), timeVisible: true, secondsVisible: false, rightOffset: 6,
-      tickMarkFormatter: function (t, type) {
-        var d = new Date(t * 1000), p = function (x) { return String(x).padStart(2, '0'); };
-        if (type === 0) return String(d.getFullYear());
-        if (type === 1) return (d.getMonth() + 1) + '/' + d.getDate();
-        if (type === 2) return (d.getMonth() + 1) + '/' + d.getDate();
-        return p(d.getHours()) + ':' + p(d.getMinutes());
+  // ---------- state ----------
+  var state = store('juno.state') || {};
+  if (!LAYOUTS[state.layout]) state.layout = '1';
+  if (!Array.isArray(state.panels)) state.panels = [];
+  for (var i = 0; i < 6; i++) {
+    var sp = state.panels[i];
+    if (!sp || typeof sp.s !== 'string') state.panels[i] = { s: DEFAULT_PANELS[i].s, tf: DEFAULT_PANELS[i].tf };
+    else sp.tf = tfInfo(sp.tf)[1];
+  }
+  function saveState() { store('juno.state', state); }
+
+  // ---------- symbols ----------
+  var SYMS = ['BTCUSDT', 'ETHUSDT'];
+  var INFO = { BTCUSDT: { prec: 1 }, ETHUSDT: { prec: 2 } };
+  function loadSymbols() {
+    var list = [], pages = 0;
+    function page(cursor) {
+      var url = REST + '/instruments-info?category=linear&limit=1000' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+      return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.retCode !== 0) throw new Error('x');
+        j.result.list.forEach(function (s) {
+          if (s.quoteCoin === 'USDT' && s.contractType === 'LinearPerpetual' && s.status === 'Trading') {
+            list.push(s.symbol);
+            INFO[s.symbol] = { prec: decimals(s.priceFilter && s.priceFilter.tickSize) };
+          }
+        });
+        if (j.result.nextPageCursor && ++pages < 5) return page(j.result.nextPageCursor);
+      });
+    }
+    page().then(function () {
+      if (!list.length) return;
+      list.sort();
+      var head = ['BTCUSDT', 'ETHUSDT'].filter(function (s) { return list.indexOf(s) >= 0; });
+      SYMS = head.concat(list.filter(function (s) { return head.indexOf(s) < 0; }));
+      panels.forEach(function (p) { p.applyPrecision(); });
+    }).catch(function () {});
+  }
+
+  // ---------- live feed (one websocket for all panels) ----------
+  var Feed = {
+    ws: null, subs: {}, retry: 0, timer: null, ping: null,
+    sub: function (topic, cb) {
+      var self = this, s = this.subs[topic];
+      if (!s) { s = this.subs[topic] = []; this.send({ op: 'subscribe', args: [topic] }); }
+      s.push(cb);
+      return function () {
+        var a = self.subs[topic]; if (!a) return;
+        var i = a.indexOf(cb); if (i >= 0) a.splice(i, 1);
+        if (!a.length) { delete self.subs[topic]; self.send({ op: 'unsubscribe', args: [topic] }); }
+      };
+    },
+    send: function (m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
+    status: function (k, t) { $('status').className = k; $('stxt').textContent = t; },
+    connect: function () {
+      var self = this;
+      clearTimeout(this.timer); clearInterval(this.ping);
+      this.status('', 'connecting');
+      var ws = this.ws = new WebSocket(WS_URL);
+      ws.onopen = function () {
+        self.retry = 0;
+        Object.keys(self.subs).forEach(function (t) { ws.send(JSON.stringify({ op: 'subscribe', args: [t] })); });
+        self.ping = setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ op: 'ping' })); }, 20000);
+        self.status('live', 'live');
+      };
+      ws.onmessage = function (ev) {
+        var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        var a = m.topic && self.subs[m.topic];
+        if (a && m.data) a.slice().forEach(function (cb) { cb(m); });
+      };
+      ws.onclose = function () {
+        clearInterval(self.ping);
+        self.status('err', 'reconnecting');
+        self.retry = Math.min(self.retry + 1, 6);
+        self.timer = setTimeout(function () { self.connect(); }, 1000 * Math.pow(2, self.retry - 1));
+      };
+      ws.onerror = function () { try { ws.close(); } catch (e) {} };
+    }
+  };
+
+  // ---------- drawings (shared by symbol, stored in time/price) ----------
+  var Draw = {
+    map: store('juno.draw') || {}, ver: 0,
+    list: function (s) { return this.map[s] || (this.map[s] = []); },
+    save: function () { store('juno.draw', this.map); this.ver++; },
+    find: function (s, id) { var l = this.list(s); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; },
+    remove: function (s, id) { var l = this.list(s); this.map[s] = l.filter(function (d) { return d.id !== id; }); this.save(); }
+  };
+  var tool = 'cursor';       // cursor | trend | ray | hline | vline | rect | fib
+  var sel = null;            // { s, id }
+  var creating = null;       // { panel, d }
+  var activePanel = null;
+  var FIB = [[0, '#787b86'], [0.236, '#f23645'], [0.382, '#ff9800'], [0.5, '#4caf50'], [0.618, '#089981'], [0.786, '#00bcd4'], [1, '#787b86']];
+  var TWO = { trend: 1, ray: 1, rect: 1, fib: 1 };
+
+  // ---------- panels ----------
+  var panels = [];
+
+  function Panel(cfg, area, multi) {
+    var self = this;
+    this.cfg = cfg; this.data = []; this.vz = 1; this.gen = 0; this.loadingMore = false; this.noMore = false;
+    this.unK = null; this.unT = null; this.sig = ''; this.mouse = null; this.drag = null; this.prec = 2;
+
+    var root = this.root = el('section', 'panel' + (multi ? ' multi' : ''));
+    root.style.gridArea = area;
+    var head = el('div', 'phead');
+    this.symBtn = el('button', 'symbtn'); this.symBtn.type = 'button';
+    this.priceEl = el('span', 'pprice', '--'); this.chgEl = el('span', 'pchg', '');
+    this.sub = el('span', 'psub', '<small style="color:var(--muted)">Bybit · Perp</small>');
+    var sp = el('span', 'sp');
+    this.tfBtns = el('div', 'tfbtns');
+    this.tfSel = el('select', 'tfsel');
+    TFS.forEach(function (t) {
+      var b = el('button', '', t[0]); b.type = 'button';
+      b.onclick = function () { self.setTf(t[1]); };
+      b.dataset.v = t[1]; self.tfBtns.appendChild(b);
+      var o = el('option', '', t[0]); o.value = t[1]; self.tfSel.appendChild(o);
+    });
+    this.tfSel.onchange = function () { self.setTf(self.tfSel.value); };
+    head.appendChild(this.symBtn); head.appendChild(this.priceEl); head.appendChild(this.chgEl);
+    head.appendChild(this.sub); head.appendChild(sp); head.appendChild(this.tfBtns); head.appendChild(this.tfSel);
+    this.symBtn.onclick = function (e) { e.stopPropagation(); openPicker(self); };
+
+    var wrap = this.wrap = el('div', 'cwrap');
+    this.chartDiv = el('div', 'chart');
+    this.ov = el('canvas', 'ov');
+    this.legend = el('div', 'legend');
+    var vz = el('div', 'vz');
+    [['+', 'Zoom in vertically', 0.8], ['−', 'Zoom out vertically', 1.25], ['A', 'Auto-fit price scale', 0]].forEach(function (c) {
+      var b = el('button', '', c[0]); b.type = 'button'; b.title = c[1];
+      b.onclick = function () { self.zoomV(c[2]); }; vz.appendChild(b);
+    });
+    this.msg = el('div', 'msg');
+    wrap.appendChild(this.chartDiv); wrap.appendChild(this.ov); wrap.appendChild(this.legend); wrap.appendChild(vz); wrap.appendChild(this.msg);
+    root.appendChild(head); root.appendChild(wrap);
+    $('grid').appendChild(root);
+
+    this.ctx = this.ov.getContext('2d');
+    this.makeChart();
+    this.bindOverlay();
+    this.ro = new ResizeObserver(function () { self.sizeOverlay(); }); this.ro.observe(wrap);
+
+    root.addEventListener('pointerdown', function () { setActive(self); }, true);
+    wrap.addEventListener('wheel', function (e) {
+      if (!e.shiftKey) return;
+      e.preventDefault(); e.stopPropagation();
+      self.zoomV((e.deltaY || e.deltaX) > 0 ? 1.12 : 0.89);
+    }, { capture: true, passive: false });
+    this.refreshHead();
+    this.applyToolMode();
+  }
+
+  Panel.prototype.makeChart = function () {
+    var self = this;
+    var chart = this.chart = LightweightCharts.createChart(this.chartDiv, {
+      autoSize: true,
+      layout: { background: { color: css('--bg') }, textColor: css('--muted'), fontSize: 12 },
+      grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
+      rightPriceScale: { borderColor: css('--line') },
+      handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true, axisDoubleClickReset: true },
+      timeScale: { borderColor: css('--line'), timeVisible: true, secondsVisible: false, rightOffset: 6,
+        tickMarkFormatter: function (t, type) {
+          var d = new Date(t * 1000);
+          if (type === 0) return String(d.getFullYear());
+          if (type === 1 || type === 2) return (d.getMonth() + 1) + '/' + d.getDate();
+          return p2(d.getHours()) + ':' + p2(d.getMinutes());
+        } },
+      localization: { timeFormatter: function (t) {
+        var d = new Date(t * 1000);
+        return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
       } },
-    localization: { timeFormatter: function (t) {
-      var d = new Date(t * 1000), p = function (x) { return String(x).padStart(2, '0'); };
-      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-    } },
-    crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
-  });
-  var candles = chart.addCandlestickSeries({ priceFormat: { type: 'price', precision: 1, minMove: 0.1 } });
-  var volume = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
-  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-  chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+    });
+    this.candles = chart.addCandlestickSeries({ upColor: css('--up'), downColor: css('--down'), borderVisible: false,
+      wickUpColor: css('--up'), wickDownColor: css('--down') });
+    this.volume = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
+    chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
+    this.setProvider();
+    chart.timeScale().subscribeVisibleLogicalRangeChange(function (r) { if (r && r.from < 30) self.loadMore(); });
+    chart.subscribeCrosshairMove(function (p) {
+      var last = self.data[self.data.length - 1];
+      if (!p || !p.time || !p.seriesData) return self.setLegend(last);
+      var d = p.seriesData.get(self.candles);
+      if (!d) return self.setLegend(last);
+      var v = p.seriesData.get(self.volume);
+      self.setLegend({ open: d.open, high: d.high, low: d.low, close: d.close, volume: v ? v.value : 0 });
+    });
+  };
 
-  function applyTheme() {
-    chart.applyOptions({
+  Panel.prototype.applyTheme = function () {
+    this.chart.applyOptions({
       layout: { background: { color: css('--bg') }, textColor: css('--muted') },
       grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
       rightPriceScale: { borderColor: css('--line') }, timeScale: { borderColor: css('--line') }
     });
-    candles.applyOptions({ upColor: css('--up'), downColor: css('--down'), borderVisible: false,
-      wickUpColor: css('--up'), wickDownColor: css('--down') });
-    if (data.length) setVolume();
-  }
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+    this.candles.applyOptions({ upColor: css('--up'), downColor: css('--down'), wickUpColor: css('--up'), wickDownColor: css('--down') });
+    if (this.data.length) this.setVolume();
+  };
 
-  // ---------- data ----------
-  var data = [];            // ascending by time, seconds
-  var loadingMore = false, noMore = false, gen = 0;
+  // vertical zoom: the autoscale range is widened or narrowed around its centre
+  Panel.prototype.setProvider = function () {
+    var self = this;
+    this.candles.applyOptions({ autoscaleInfoProvider: function (orig) {
+      var r = orig();
+      if (!r || !r.priceRange || self.vz === 1) return r;
+      var mid = (r.priceRange.minValue + r.priceRange.maxValue) / 2;
+      var half = (r.priceRange.maxValue - r.priceRange.minValue) / 2 * self.vz;
+      return { priceRange: { minValue: mid - half, maxValue: mid + half }, margins: r.margins };
+    } });
+  };
+  Panel.prototype.zoomV = function (f) {
+    this.vz = f === 0 ? 1 : Math.min(40, Math.max(0.05, this.vz * f));
+    this.chart.priceScale('right').applyOptions({ autoScale: true });
+    this.setProvider();
+  };
 
-  function rowToBar(r) {
-    return { time: Math.floor(+r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] };
-  }
-  function setVolume() {
-    volume.setData(data.map(function (b) {
+  Panel.prototype.applyPrecision = function () {
+    var prec = INFO[this.cfg.s] && INFO[this.cfg.s].prec;
+    if (prec == null) {
+      var last = this.data[this.data.length - 1];
+      prec = !last ? 2 : last.close >= 1000 ? 1 : last.close >= 100 ? 2 : last.close >= 1 ? 3 : last.close >= 0.01 ? 5 : 7;
+    }
+    this.prec = prec;
+    this.candles.applyOptions({ priceFormat: { type: 'price', precision: prec, minMove: Math.pow(10, -prec) } });
+    this.renderTicker();
+  };
+
+  Panel.prototype.refreshHead = function () {
+    var self = this;
+    this.symBtn.innerHTML = this.cfg.s + ' <small>▾</small>';
+    this.tfSel.value = this.cfg.tf;
+    Array.prototype.forEach.call(this.tfBtns.children, function (b) { b.className = b.dataset.v === self.cfg.tf ? 'on' : ''; });
+  };
+
+  Panel.prototype.setSymbol = function (s) {
+    if (s === this.cfg.s) return;
+    this.cfg.s = s; saveState(); this.refreshHead(); this.load();
+  };
+  Panel.prototype.setTf = function (tf) {
+    if (tf === this.cfg.tf) return;
+    this.cfg.tf = tf; saveState(); this.refreshHead(); this.load();
+  };
+
+  Panel.prototype.setVolume = function () {
+    this.volume.setData(this.data.map(function (b) {
       return { time: b.time, value: b.volume, color: (b.close >= b.open ? css('--up') : css('--down')) + '66' };
     }));
-  }
-  function showMsg(t) { var m = $('msg'); m.textContent = t || ''; m.style.display = t ? 'flex' : 'none'; }
-  function setStatus(kind, text) { $('status').className = kind; $('stxt').textContent = text; }
+  };
+  Panel.prototype.showMsg = function (t) { this.msg.textContent = t || ''; this.msg.style.display = t ? 'flex' : 'none'; };
+  Panel.prototype.setLegend = function (b) {
+    if (!b) { this.legend.textContent = ''; return; }
+    var c = b.close >= b.open ? 'up' : 'down', d = this.prec;
+    this.legend.innerHTML =
+      '<span>O <b class="' + c + '">' + fmt(b.open, d) + '</b></span><span>H <b class="' + c + '">' + fmt(b.high, d) + '</b></span>' +
+      '<span>L <b class="' + c + '">' + fmt(b.low, d) + '</b></span><span>C <b class="' + c + '">' + fmt(b.close, d) + '</b></span>' +
+      '<span>Vol <b>' + fmt(b.volume, 3) + '</b></span>';
+  };
 
-  function fetchKlines(end) {
-    var url = REST + '/kline?category=linear&symbol=' + SYMBOL + '&interval=' + tf + '&limit=1000' + (end ? '&end=' + end : '');
+  Panel.prototype.fetchKlines = function (end) {
+    var url = REST + '/kline?category=linear&symbol=' + this.cfg.s + '&interval=' + this.cfg.tf + '&limit=1000' + (end ? '&end=' + end : '');
     return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
       if (j.retCode !== 0) throw new Error(j.retMsg || 'API error');
-      return j.result.list.map(rowToBar).reverse();
+      return j.result.list.map(function (r) {
+        return { time: Math.floor(+r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] };
+      }).reverse();
     });
-  }
+  };
 
-  function loadInitial() {
-    var my = ++gen;
-    data = []; noMore = false; showMsg('');
-    candles.setData([]); volume.setData([]);
-    fetchKlines().then(function (bars) {
-      if (my !== gen) return;
-      data = bars;
-      candles.setData(data); setVolume();
-      chart.timeScale().fitContent();
-      chart.timeScale().scrollToPosition(6, false);
-      updateLegend(data[data.length - 1]);
-      connectWS();
+  Panel.prototype.load = function () {
+    var self = this, my = ++this.gen, sym = this.cfg.s;
+    this.data = []; this.noMore = false; this.showMsg(''); this.vz = 1; this.setProvider();
+    this.candles.setData([]); this.volume.setData([]); this.setLegend(null);
+    this.priceEl.textContent = '--'; this.chgEl.textContent = '';
+    if (this.unK) this.unK(); if (this.unT) this.unT();
+    this.unK = Feed.sub('kline.' + this.cfg.tf + '.' + sym, function (m) {
+      if (my !== self.gen || !self.data.length) return;
+      m.data.forEach(function (k) {
+        self.upsert({ time: Math.floor(k.start / 1000), open: +k.open, high: +k.high, low: +k.low, close: +k.close, volume: +k.volume });
+      });
+      self.setLegend(self.data[self.data.length - 1]);
+    });
+    this.unT = Feed.sub('tickers.' + sym, function (m) {
+      var t = TK[sym] || (TK[sym] = {});
+      Object.keys(m.data).forEach(function (k) { t[k] = m.data[k]; });
+      panels.forEach(function (p) { if (p.cfg.s === sym) p.renderTicker(); });
+    });
+    this.applyPrecision();
+    loadTicker(sym);
+    this.fetchKlines().then(function (bars) {
+      if (my !== self.gen) return;
+      self.data = bars;
+      self.applyPrecision();
+      self.candles.setData(bars); self.setVolume();
+      self.chart.timeScale().fitContent();
+      self.chart.timeScale().scrollToPosition(6, false);
+      self.setLegend(bars[bars.length - 1]);
     }).catch(function (e) {
-      if (my !== gen) return;
-      showMsg('Could not load Bybit data. ' + (e && e.message ? e.message : '') +
-              ' If you are in a region where Bybit is blocked, a VPN may be needed.');
-      setStatus('err', 'offline');
+      if (my !== self.gen) return;
+      self.showMsg('Could not load Bybit data. ' + (e && e.message ? e.message : '') + ' If Bybit is blocked in your region, a VPN may be needed.');
     });
-  }
+  };
 
-  function loadMore() {
-    if (loadingMore || noMore || !data.length) return;
-    loadingMore = true; var my = gen;
-    fetchKlines(data[0].time * 1000 - 1).then(function (bars) {
-      if (my !== gen) return;
-      if (!bars.length) { noMore = true; return; }
-      var seen = {}; data.forEach(function (b) { seen[b.time] = 1; });
-      data = bars.filter(function (b) { return !seen[b.time]; }).concat(data);
-      candles.setData(data); setVolume();
-    }).catch(function () {}).then(function () { loadingMore = false; });
-  }
-  chart.timeScale().subscribeVisibleLogicalRangeChange(function (r) { if (r && r.from < 30) loadMore(); });
+  Panel.prototype.loadMore = function () {
+    var self = this, my = this.gen;
+    if (this.loadingMore || this.noMore || !this.data.length) return;
+    this.loadingMore = true;
+    this.fetchKlines(this.data[0].time * 1000 - 1).then(function (bars) {
+      if (my !== self.gen) return;
+      if (!bars.length) { self.noMore = true; return; }
+      var seen = {}; self.data.forEach(function (b) { seen[b.time] = 1; });
+      self.data = bars.filter(function (b) { return !seen[b.time]; }).concat(self.data);
+      self.candles.setData(self.data); self.setVolume();
+    }).catch(function () {}).then(function () { self.loadingMore = false; });
+  };
 
-  function upsert(bar) {
-    var last = data[data.length - 1];
+  Panel.prototype.upsert = function (bar) {
+    var last = this.data[this.data.length - 1];
     if (last && bar.time < last.time) return;
-    if (last && bar.time === last.time) data[data.length - 1] = bar; else data.push(bar);
-    candles.update(bar);
-    volume.update({ time: bar.time, value: bar.volume, color: (bar.close >= bar.open ? css('--up') : css('--down')) + '66' });
+    if (last && bar.time === last.time) this.data[this.data.length - 1] = bar; else this.data.push(bar);
+    this.candles.update(bar);
+    this.volume.update({ time: bar.time, value: bar.volume, color: (bar.close >= bar.open ? css('--up') : css('--down')) + '66' });
+  };
+
+  Panel.prototype.renderTicker = function () {
+    var t = TK[this.cfg.s]; if (!t) return;
+    if (t.lastPrice != null) this.priceEl.textContent = fmt(t.lastPrice, this.prec);
+    if (t.price24hPcnt != null) {
+      var p = +t.price24hPcnt * 100, c = p >= 0 ? 'up' : 'down';
+      this.chgEl.textContent = (p >= 0 ? '+' : '') + p.toFixed(2) + '%';
+      this.chgEl.className = 'pchg ' + c; this.priceEl.className = 'pprice ' + c;
+    }
+  };
+
+  Panel.prototype.destroy = function () {
+    if (this.unK) this.unK(); if (this.unT) this.unT();
+    this.gen++; this.ro.disconnect(); this.chart.remove(); this.root.remove();
+  };
+
+  // ----- coordinate helpers (drawings are stored as time + price) -----
+  Panel.prototype.ivl = function () { return tfInfo(this.cfg.tf)[2]; };
+  Panel.prototype.timeToX = function (t) {
+    var d = this.data, n = d.length; if (!n) return null;
+    var idx, first = d[0].time, last = d[n - 1].time, ivl = this.ivl();
+    if (t <= first) idx = (t - first) / ivl;
+    else if (t >= last) idx = n - 1 + (t - last) / ivl;
+    else {
+      var lo = 0, hi = n - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (d[mid].time <= t) lo = mid; else hi = mid; }
+      idx = lo + (t - d[lo].time) / (d[lo + 1].time - d[lo].time);
+    }
+    return this.chart.timeScale().logicalToCoordinate(idx);
+  };
+  Panel.prototype.xToTime = function (x) {
+    var d = this.data, n = d.length; if (!n) return null;
+    var idx = this.chart.timeScale().coordinateToLogical(x); if (idx == null) return null;
+    if (idx <= 0) return d[0].time + idx * this.ivl();
+    if (idx >= n - 1) return d[n - 1].time + (idx - (n - 1)) * this.ivl();
+    var i = Math.floor(idx);
+    return d[i].time + (idx - i) * (d[i + 1].time - d[i].time);
+  };
+  Panel.prototype.pToY = function (p) { return this.candles.priceToCoordinate(p); };
+  Panel.prototype.yToP = function (y) { return this.candles.coordinateToPrice(y); };
+  Panel.prototype.toPx = function (pt) { return { x: this.timeToX(pt.t), y: this.pToY(pt.p) }; };
+  Panel.prototype.fromPx = function (x, y) { return { t: this.xToTime(x), p: this.yToP(y) }; };
+  Panel.prototype.plot = function () {
+    var s = this.chart.paneSize(); return { w: s.width, h: s.height };
+  };
+
+  Panel.prototype.sizeOverlay = function () {
+    var r = this.wrap.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    this.cw = r.width; this.ch = r.height;
+    this.ov.width = Math.round(r.width * dpr); this.ov.height = Math.round(r.height * dpr);
+    this.dpr = dpr; this.sig = '';
+  };
+
+  // ----- rendering of drawings -----
+  Panel.prototype.maybeDraw = function () {
+    if (!this.cw || !this.data.length) return;
+    var vr = this.chart.timeScale().getVisibleLogicalRange();
+    var sig = [vr ? vr.from + ',' + vr.to : '', this.pToY(1000), this.pToY(50), this.cw, this.ch, Draw.ver,
+      sel ? sel.id : '', creating ? 1 : 0, tool, tool !== 'cursor' && this.mouse ? this.mouse.x + ',' + this.mouse.y : '',
+      this.data.length, this.data[this.data.length - 1].time, activePanel === this ? 1 : 0, this.drag ? 1 : 0].join('|');
+    if (sig === this.sig) return;
+    this.sig = sig; this.draw();
+  };
+
+  Panel.prototype.shapes = function () {
+    var arr = Draw.list(this.cfg.s).slice();
+    if (creating && creating.panel === this) arr.push(creating.d);
+    return arr;
+  };
+
+  Panel.prototype.draw = function () {
+    var ctx = this.ctx, pl = this.plot();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.cw, this.ch);
+    var self = this, accent = css('--accent');
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, pl.w, pl.h); ctx.clip();
+    this.shapes().forEach(function (d) {
+      var isSel = sel && sel.id === d.id && sel.s === self.cfg.s;
+      self.drawShape(ctx, d, pl, accent, isSel);
+    });
+    if (tool !== 'cursor' && this.mouse && !this.drag) {
+      ctx.strokeStyle = css('--muted'); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(this.mouse.x, 0); ctx.lineTo(this.mouse.x, pl.h); ctx.moveTo(0, this.mouse.y); ctx.lineTo(pl.w, this.mouse.y); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  };
+
+  Panel.prototype.drawShape = function (ctx, d, pl, accent, isSel) {
+    var a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null, i;
+    ctx.lineWidth = isSel ? 2 : 1.5; ctx.strokeStyle = accent; ctx.fillStyle = accent; ctx.setLineDash([]);
+    var handles = [];
+    if (d.type === 'hline') {
+      if (a.y == null) return;
+      ctx.beginPath(); ctx.moveTo(0, a.y); ctx.lineTo(pl.w, a.y); ctx.stroke();
+      ctx.font = '11px sans-serif'; ctx.fillText(fmt(d.pts[0].p, this.prec), 6, a.y - 4);
+    } else if (d.type === 'vline') {
+      if (a.x == null) return;
+      ctx.beginPath(); ctx.moveTo(a.x, 0); ctx.lineTo(a.x, pl.h); ctx.stroke();
+    } else if (b && a.x != null && a.y != null && b.x != null && b.y != null) {
+      if (d.type === 'trend' || d.type === 'ray') {
+        var ex = b.x, ey = b.y;
+        if (d.type === 'ray' && b.x !== a.x) {
+          var k = (b.y - a.y) / (b.x - a.x), dir = b.x > a.x ? 1 : -1, far = dir > 0 ? pl.w + 50 : -50;
+          ex = far; ey = a.y + k * (far - a.x);
+        }
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(ex, ey); ctx.stroke();
+        handles = [a, b];
+      } else if (d.type === 'rect') {
+        var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+        ctx.globalAlpha = 0.14; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.strokeRect(x, y, w, h);
+        handles = [a, b];
+      } else if (d.type === 'fib') {
+        var x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), p1 = d.pts[0].p, p2 = d.pts[1].p;
+        ctx.font = '11px sans-serif'; ctx.lineWidth = 1;
+        for (i = 0; i < FIB.length; i++) {
+          var price = p2 + (p1 - p2) * FIB[i][0], yy = this.pToY(price);
+          if (yy == null) continue;
+          ctx.strokeStyle = FIB[i][1]; ctx.fillStyle = FIB[i][1];
+          ctx.beginPath(); ctx.moveTo(x1, yy); ctx.lineTo(x2, yy); ctx.stroke();
+          ctx.fillText(FIB[i][0] + ' (' + fmt(price, this.prec) + ')', x1 + 4, yy - 3);
+        }
+        ctx.strokeStyle = accent; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+        handles = [a, b];
+      }
+    }
+    if (isSel) {
+      ctx.fillStyle = css('--bg'); ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      handles.forEach(function (h) { ctx.beginPath(); ctx.arc(h.x, h.y, 5, 0, 6.2832); ctx.fill(); ctx.stroke(); });
+    }
+  };
+
+  // ----- hit testing -----
+  function distSeg(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+  Panel.prototype.hit = function (x, y) {
+    var list = Draw.list(this.cfg.s), T = 7;
+    for (var i = list.length - 1; i >= 0; i--) {
+      var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
+      if (d.type === 'hline') { if (a.y != null && Math.abs(y - a.y) < T) return { d: d, mode: 'move' }; continue; }
+      if (d.type === 'vline') { if (a.x != null && Math.abs(x - a.x) < T) return { d: d, mode: 'move' }; continue; }
+      if (!b || a.x == null || b.x == null || a.y == null || b.y == null) continue;
+      if (Math.hypot(x - a.x, y - a.y) < T + 2) return { d: d, mode: 'pt0' };
+      if (Math.hypot(x - b.x, y - b.y) < T + 2) return { d: d, mode: 'pt1' };
+      var ok = false;
+      if (d.type === 'trend') ok = distSeg(x, y, a.x, a.y, b.x, b.y) < T;
+      else if (d.type === 'ray') {
+        var k = b.x !== a.x ? (b.y - a.y) / (b.x - a.x) : 0, dir = b.x >= a.x ? 1 : -1, far = dir > 0 ? 5000 : -5000;
+        ok = distSeg(x, y, a.x, a.y, far, a.y + k * (far - a.x)) < T;
+      } else ok = x >= Math.min(a.x, b.x) - T && x <= Math.max(a.x, b.x) + T && y >= Math.min(a.y, b.y) - T && y <= Math.max(a.y, b.y) + T;
+      if (ok) return { d: d, mode: 'move' };
+    }
+    return null;
+  };
+
+  // ----- overlay pointer handling -----
+  Panel.prototype.applyToolMode = function () {
+    this.ov.style.pointerEvents = tool === 'cursor' ? 'none' : 'auto';
+    this.ov.style.cursor = tool === 'cursor' ? '' : 'crosshair';
+    this.sig = '';
+  };
+
+  Panel.prototype.bindOverlay = function () {
+    var self = this, ov = this.ov;
+    function pos(e) { var r = ov.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    function newId() { return 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
+
+    // while the cursor tool is on, take over pointer events only when hovering a drawing
+    this.wrap.addEventListener('pointermove', function (e) {
+      if (tool !== 'cursor' || self.drag || e.target === ov) return;
+      var p = pos(e), h = self.hit(p.x, p.y);
+      if (h) { ov.style.pointerEvents = 'auto'; ov.style.cursor = 'pointer'; }
+    });
+
+    ov.addEventListener('pointermove', function (e) {
+      var p = pos(e); self.mouse = p;
+      if (self.drag) { self.moveDrag(p); return; }
+      if (creating && creating.panel === self && TWO[creating.d.type]) {
+        var q = self.fromPx(p.x, p.y); if (q.t != null && q.p != null) creating.d.pts[1] = q; Draw.ver++;
+        return;
+      }
+      if (tool === 'cursor') {
+        var h = self.hit(p.x, p.y);
+        if (!h) { ov.style.pointerEvents = 'none'; ov.style.cursor = ''; }
+        else ov.style.cursor = h.mode === 'move' ? 'move' : 'pointer';
+      }
+    });
+    ov.addEventListener('pointerleave', function () { self.mouse = null; self.sig = ''; });
+
+    ov.addEventListener('pointerdown', function (e) {
+      var p = pos(e); self.mouse = p; setActive(self);
+      try { ov.setPointerCapture(e.pointerId); } catch (x) {}
+      if (tool === 'cursor') {
+        var h = self.hit(p.x, p.y);
+        if (!h) { sel = null; Draw.ver++; ov.style.pointerEvents = 'none'; return; }
+        sel = { s: self.cfg.s, id: h.d.id }; Draw.ver++;
+        self.drag = { d: h.d, mode: h.mode, start: p, orig: JSON.parse(JSON.stringify(h.d.pts)), moved: false };
+        return;
+      }
+      var q = self.fromPx(p.x, p.y);
+      if (q.t == null || q.p == null) return;
+      if (creating && creating.panel === self) {                // second click of a two-point shape
+        creating.d.pts[1] = q; finishCreate(); return;
+      }
+      if (tool === 'hline' || tool === 'vline') {
+        var d1 = { id: newId(), type: tool, pts: [q] };
+        Draw.list(self.cfg.s).push(d1); sel = { s: self.cfg.s, id: d1.id }; Draw.save(); setTool('cursor'); return;
+      }
+      creating = { panel: self, d: { id: newId(), type: tool, pts: [q, q], start: p } };
+      Draw.ver++;
+    });
+
+    ov.addEventListener('pointerup', function (e) {
+      var p = pos(e);
+      try { ov.releasePointerCapture(e.pointerId); } catch (x) {}
+      if (self.drag) { var m = self.drag.moved; self.drag = null; if (m) Draw.save(); else Draw.ver++; return; }
+      if (creating && creating.panel === self && creating.d.start) {
+        if (Math.hypot(p.x - creating.d.start.x, p.y - creating.d.start.y) > 8) {   // press-drag-release
+          var q = self.fromPx(p.x, p.y); if (q.t != null && q.p != null) creating.d.pts[1] = q;
+          finishCreate();
+        } else creating.d.start = null;                       // plain click: wait for the second click
+      }
+    });
+  };
+
+  Panel.prototype.moveDrag = function (p) {
+    var dr = this.drag, dx = p.x - dr.start.x, dy = p.y - dr.start.y;
+    if (!dr.moved && Math.hypot(dx, dy) < 2) return;
+    dr.moved = true;
+    var i, o, q, ox, oy;
+    for (i = 0; i < dr.orig.length; i++) {
+      if (dr.mode === 'pt0' && i !== 0) continue;
+      if (dr.mode === 'pt1' && i !== 1) continue;
+      o = dr.orig[i]; ox = this.timeToX(o.t); oy = this.pToY(o.p);
+      if (ox == null || oy == null) continue;
+      q = this.fromPx(ox + dx, oy + dy);
+      if (q.t == null || q.p == null) continue;
+      dr.d.pts[i] = (dr.d.type === 'hline') ? { t: o.t, p: q.p } : (dr.d.type === 'vline') ? { t: q.t, p: o.p } : q;
+    }
+    Draw.ver++;
+  };
+
+  function finishCreate() {
+    var c = creating; creating = null;
+    var d = c.d; delete d.start;
+    if (d.pts[0].t === d.pts[1].t && d.pts[0].p === d.pts[1].p) { Draw.ver++; setTool('cursor'); return; }
+    Draw.list(c.panel.cfg.s).push(d); sel = { s: c.panel.cfg.s, id: d.id };
+    Draw.save(); setTool('cursor');
   }
 
-  // ---------- legend ----------
-  function updateLegend(b) {
-    if (!b) { $('legend').textContent = ''; return; }
-    var c = b.close >= b.open ? 'up' : 'down';
-    $('legend').innerHTML =
-      '<span>O <b class="' + c + '">' + fmt(b.open, 1) + '</b></span>' +
-      '<span>H <b class="' + c + '">' + fmt(b.high, 1) + '</b></span>' +
-      '<span>L <b class="' + c + '">' + fmt(b.low, 1) + '</b></span>' +
-      '<span>C <b class="' + c + '">' + fmt(b.close, 1) + '</b></span>' +
-      '<span>Vol <b>' + fmt(b.volume, 3) + '</b></span>';
+  // ---------- tools ----------
+  var ICONS = {
+    cursor: '<svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>',
+    trend: '<svg viewBox="0 0 24 24"><path d="M4 19L20 5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/></svg>',
+    ray: '<svg viewBox="0 0 24 24"><path d="M4 18L22 6"/><circle cx="4" cy="18" r="2"/><path d="M18 5l4 1-1 4"/></svg>',
+    hline: '<svg viewBox="0 0 24 24"><path d="M3 12h18"/><circle cx="12" cy="12" r="2"/></svg>',
+    vline: '<svg viewBox="0 0 24 24"><path d="M12 3v18"/><circle cx="12" cy="12" r="2"/></svg>',
+    rect: '<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>',
+    fib: '<svg viewBox="0 0 24 24"><path d="M3 5h18M3 10h18M3 15h18M3 20h18"/></svg>',
+    del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>',
+    clear: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 4l16 16"/></svg>'
+  };
+  var TOOLS = [['cursor', 'Select / move (Esc)'], ['trend', 'Trend line'], ['ray', 'Ray'], ['hline', 'Horizontal line'],
+               ['vline', 'Vertical line'], ['rect', 'Rectangle'], ['fib', 'Fib retracement']];
+  function buildTools() {
+    var box = $('tools');
+    TOOLS.forEach(function (t) {
+      var b = el('button', 'tbtn', ICONS[t[0]]); b.type = 'button'; b.title = t[1]; b.dataset.tool = t[0];
+      b.onclick = function () { setTool(t[0]); };
+      box.appendChild(b);
+    });
+    box.appendChild(el('div', 'tsep'));
+    var del = el('button', 'tbtn', ICONS.del); del.type = 'button'; del.title = 'Delete selected (Del)'; del.onclick = deleteSelected; box.appendChild(del);
+    var clr = el('button', 'tbtn', ICONS.clear); clr.type = 'button'; clr.title = 'Remove all drawings on this symbol';
+    clr.onclick = function () {
+      var s = activePanel && activePanel.cfg.s; if (!s || !Draw.list(s).length) return;
+      if (clr.dataset.arm === '1') { Draw.map[s] = []; sel = null; Draw.save(); clr.dataset.arm = ''; clr.classList.remove('on'); hint(''); }
+      else { clr.dataset.arm = '1'; clr.classList.add('on'); hint('Click again to remove all drawings on ' + s);
+        setTimeout(function () { clr.dataset.arm = ''; clr.classList.remove('on'); hint(''); }, 2500); }
+    };
+    box.appendChild(clr);
   }
-  chart.subscribeCrosshairMove(function (p) {
-    var last = data[data.length - 1];
-    if (!p || !p.time || !p.seriesData) return updateLegend(last);
-    var d = p.seriesData.get(candles);
-    if (!d) return updateLegend(last);
-    var v = p.seriesData.get(volume);
-    updateLegend({ open: d.open, high: d.high, low: d.low, close: d.close, volume: v ? v.value : 0 });
+  function hint(t) { var h = $('hint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; }
+  var HINTS = { trend: 'Trend line: click two points (or press, drag, release). Esc to cancel.', ray: 'Ray: click two points. Esc to cancel.',
+    hline: 'Horizontal line: click a price level.', vline: 'Vertical line: click a time.', rect: 'Rectangle: click two corners.', fib: 'Fib retracement: click start and end.' };
+  function setTool(t) {
+    tool = t; creating = null;
+    Array.prototype.forEach.call($('tools').querySelectorAll('[data-tool]'), function (b) { b.classList.toggle('on', b.dataset.tool === t); });
+    panels.forEach(function (p) { p.applyToolMode(); });
+    hint(HINTS[t] || ''); Draw.ver++;
+  }
+  function deleteSelected() { if (sel) { Draw.remove(sel.s, sel.id); sel = null; } }
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'Escape') { if (tool !== 'cursor' || creating) setTool('cursor'); else { sel = null; Draw.ver++; } closePicker(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); deleteSelected(); }
   });
 
-  // ---------- 24h ticker ----------
-  var tk = {};
-  function renderTicker() {
-    if (tk.lastPrice != null) {
-      $('price').textContent = fmt(tk.lastPrice, 1);
-    }
-    if (tk.price24hPcnt != null) {
-      var p = +tk.price24hPcnt * 100;
-      var el = $('chg'); el.textContent = (p >= 0 ? '+' : '') + p.toFixed(2) + '%'; el.className = p >= 0 ? 'up' : 'down';
-      $('price').className = 'price ' + (p >= 0 ? 'up' : 'down');
-    }
-    if (tk.highPrice24h != null) $('hi').textContent = fmt(tk.highPrice24h, 1);
-    if (tk.lowPrice24h != null) $('lo').textContent = fmt(tk.lowPrice24h, 1);
-    if (tk.turnover24h != null) $('vol').textContent = (tk.turnover24h / 1e9).toFixed(2) + 'B USDT';
+  function setActive(p) {
+    if (activePanel === p) return;
+    if (activePanel) activePanel.root.classList.remove('active');
+    activePanel = p; p.root.classList.add('active');
   }
-  function loadTicker() {
-    fetch(REST + '/tickers?category=linear&symbol=' + SYMBOL).then(function (r) { return r.json(); }).then(function (j) {
+
+  // ---------- symbol picker ----------
+  var pickFor = null;
+  function openPicker(panel) {
+    pickFor = panel;
+    var pk = $('pick'), r = panel.symBtn.getBoundingClientRect();
+    pk.style.display = 'flex';
+    pk.style.left = Math.max(4, Math.min(r.left, window.innerWidth - 268)) + 'px';
+    pk.style.top = (r.bottom + 4) + 'px';
+    $('pickQ').value = ''; renderPicker(); $('pickQ').focus();
+  }
+  function closePicker() { $('pick').style.display = 'none'; pickFor = null; }
+  function renderPicker() {
+    var q = $('pickQ').value.trim().toUpperCase(), box = $('pickList'); box.innerHTML = '';
+    var items = SYMS.filter(function (s) { return !q || s.indexOf(q) >= 0; }).slice(0, 300);
+    if (!items.length) { box.appendChild(el('div', 'empty', 'No match')); return; }
+    items.forEach(function (s) {
+      var b = el('button', pickFor && pickFor.cfg.s === s ? 'cur' : '', s + ' <small style="color:var(--muted)">Perp</small>'); b.type = 'button';
+      b.onclick = function () { var p = pickFor; closePicker(); if (p) p.setSymbol(s); };
+      box.appendChild(b);
+    });
+  }
+  $('pickQ').addEventListener('input', renderPicker);
+  $('pickQ').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { var b = $('pickList').querySelector('button'); if (b) b.click(); }
+    if (e.key === 'Escape') closePicker();
+  });
+  document.addEventListener('pointerdown', function (e) { if (!$('pick').contains(e.target)) closePicker(); });
+
+  // ---------- 24h ticker ----------
+  var TK = {};
+  function loadTicker(sym) {
+    fetch(REST + '/tickers?category=linear&symbol=' + sym).then(function (r) { return r.json(); }).then(function (j) {
       var t = j.result && j.result.list && j.result.list[0]; if (!t) return;
-      Object.keys(t).forEach(function (k) { tk[k] = t[k]; });
-      renderTicker();
+      var s = TK[sym] || (TK[sym] = {});
+      Object.keys(t).forEach(function (k) { s[k] = t[k]; });
+      panels.forEach(function (p) { if (p.cfg.s === sym) p.renderTicker(); });
     }).catch(function () {});
   }
 
-  // ---------- websocket ----------
-  var ws = null, pingTimer = null, retry = 0, retryTimer = null, wsTf = null;
-  function connectWS() {
-    clearTimeout(retryTimer);
-    if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} }
-    clearInterval(pingTimer);
-    wsTf = tf;
-    setStatus('', 'connecting');
-    ws = new WebSocket(WS_URL);
-    ws.onopen = function () {
-      retry = 0;
-      ws.send(JSON.stringify({ op: 'subscribe', args: ['kline.' + tf + '.' + SYMBOL, 'tickers.' + SYMBOL] }));
-      pingTimer = setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ op: 'ping' })); }, 20000);
-      setStatus('live', 'live');
-    };
-    ws.onmessage = function (ev) {
-      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (!m.topic || !m.data) return;
-      if (m.topic.indexOf('kline.') === 0 && wsTf === tf) {
-        m.data.forEach(function (k) {
-          upsert({ time: Math.floor(k.start / 1000), open: +k.open, high: +k.high, low: +k.low, close: +k.close, volume: +k.volume });
-        });
-        var last = data[data.length - 1]; if (last) updateLegend(last);
-      } else if (m.topic.indexOf('tickers.') === 0) {
-        Object.keys(m.data).forEach(function (k) { tk[k] = m.data[k]; });
-        renderTicker();
-      }
-    };
-    ws.onclose = function () {
-      clearInterval(pingTimer);
-      setStatus('err', 'reconnecting');
-      retry = Math.min(retry + 1, 6);
-      retryTimer = setTimeout(connectWS, 1000 * Math.pow(2, retry - 1));
-    };
-    ws.onerror = function () { try { ws.close(); } catch (e) {} };
-  }
-
-  // ---------- timeframe buttons ----------
-  function renderTfs() {
-    var nav = $('tfs'); nav.innerHTML = '';
-    TFS.forEach(function (t) {
-      var b = document.createElement('button');
-      b.textContent = t[0]; b.type = 'button';
-      if (t[1] === tf) b.className = 'on';
-      b.onclick = function () {
-        if (tf === t[1]) return;
-        tf = t[1]; try { localStorage.setItem('juno.tf', tf); } catch (e) {}
-        renderTfs(); loadInitial();
-      };
-      nav.appendChild(b);
+  // ---------- layout ----------
+  function buildLayoutButtons() {
+    var box = $('layouts'); box.innerHTML = '';
+    LAYOUT_ORDER.forEach(function (k) {
+      var L = LAYOUTS[k], b = el('button', 'lbtn' + (state.layout === k ? ' on' : '')); b.type = 'button';
+      b.title = L.n + (L.n === 1 ? ' chart' : ' charts') + ' (' + k + ')';
+      var ico = el('span', 'lico'); ico.style.gridTemplateAreas = L.areas;
+      ico.style.gridTemplateColumns = L.cols; ico.style.gridTemplateRows = L.rows;
+      'abcdef'.slice(0, L.n).split('').forEach(function (a) { var s = el('span'); s.style.gridArea = a; ico.appendChild(s); });
+      b.appendChild(ico);
+      b.onclick = function () { state.layout = k; saveState(); buildLayoutButtons(); applyLayout(); };
+      box.appendChild(b);
     });
   }
+  function applyLayout() {
+    var L = LAYOUTS[state.layout], g = $('grid');
+    panels.forEach(function (p) { p.destroy(); }); panels = []; activePanel = null; sel = null; creating = null;
+    g.style.gridTemplateColumns = L.cols; g.style.gridTemplateRows = L.rows; g.style.gridTemplateAreas = L.areas;
+    for (var i = 0; i < L.n; i++) {
+      var p = new Panel(state.panels[i], 'abcdef'[i], L.n > 1);
+      panels.push(p);
+    }
+    setActive(panels[0]);
+    panels.forEach(function (p) { p.load(); });
+    setTool('cursor');
+  }
 
-  applyTheme(); renderTfs(); loadTicker(); loadInitial();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+    panels.forEach(function (p) { p.applyTheme(); }); Draw.ver++;
+  });
+
+  // redraw drawings only when something changed
+  (function loop() { panels.forEach(function (p) { p.maybeDraw(); }); requestAnimationFrame(loop); })();
+
+  buildTools(); buildLayoutButtons(); applyLayout(); Feed.connect(); loadSymbols();
+  window.__juno = { state: state, panels: function () { return panels; }, Draw: Draw, setTool: setTool };
 })();
 </script>
 </body>
