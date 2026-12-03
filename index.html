@@ -209,7 +209,7 @@
     else sp.tf = tfInfo(sp.tf)[1];
     if (state.panels[i] && !Array.isArray(state.panels[i].ind)) state.panels[i].ind = [];
   }
-  function saveState() { store('juno.state', state); }
+  function saveState() { store('juno.state', state); if (window.__hist) window.__hist.rec(); }
 
   // ---------- API helper: queued, cached, retries when Bybit says "Too many visits" ----------
   var Api = {
@@ -318,7 +318,7 @@
   var Draw = {
     map: store('juno.draw') || {}, ver: 0,
     list: function (s) { return this.map[s] || (this.map[s] = []); },
-    save: function () { store('juno.draw', this.map); this.ver++; },
+    save: function () { store('juno.draw', this.map); this.ver++; if (window.__hist) window.__hist.rec(); },
     find: function (s, id) { var l = this.list(s); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; },
     remove: function (s, id) { var l = this.list(s); this.map[s] = l.filter(function (d) { return d.id !== id; }); this.save(); }
   };
@@ -1176,6 +1176,7 @@
   };
   var TOOLS = [['cursor', '선택 / 이동 (Esc)'], ['trend', '추세선'], ['ray', '연장선 (한쪽으로 계속 이어짐)'], ['hline', '수평선'],
                ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기'], ['brush', '브러시: 자유롭게 그리기'], ['channel', '평행 채널 (일정 간격의 평행선)']];
+  var histBtns = null;
   function buildTools() {
     var box = $('tools');
     TOOLS.forEach(function (t) {
@@ -1184,6 +1185,9 @@
       box.appendChild(b);
     });
     box.appendChild(el('div', 'tsep'));
+    var bu = el('button', 'tbtn', '<svg viewBox="0 0 24 24"><path d="M9 7H4v5M4 7l3-3a8 8 0 11-1 10"/></svg>'); bu.type = 'button'; bu.title = '되돌리기 (Ctrl+Z)'; bu.onclick = function () { window.__hist.doUndo(); };
+    var br = el('button', 'tbtn', '<svg viewBox="0 0 24 24"><path d="M15 7h5v5M20 7l-3-3a8 8 0 10 1 10"/></svg>'); br.type = 'button'; br.title = '다시 실행 (Ctrl+Shift+Z)'; br.onclick = function () { window.__hist.doRedo(); };
+    histBtns = { bu: bu, br: br }; box.appendChild(bu); box.appendChild(br); if (window.__hist) window.__hist.btns();
     var del = el('button', 'tbtn', ICONS.del); del.type = 'button'; del.title = '선택한 그림 삭제 (Del)'; del.onclick = deleteSelected; box.appendChild(del);
     var clr = el('button', 'tbtn', ICONS.clear); clr.type = 'button'; clr.title = '이 종목의 그림 모두 삭제';
     clr.onclick = function () {
@@ -1268,6 +1272,8 @@
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       var ck = e.key.toLowerCase();
+      if (ck === 'z') { e.preventDefault(); if (e.shiftKey) Hist.doRedo(); else Hist.doUndo(); return; }
+      if (ck === 'y') { e.preventDefault(); Hist.doRedo(); return; }
       if (ck === 'c' && selInd && !(window.getSelection && String(window.getSelection()))) {
         indClip = JSON.parse(JSON.stringify(selInd.ind)); flash('지표를 복사했습니다: ' + indName(indClip) + ' (다른 차트를 눌러 Ctrl+V)'); e.preventDefault(); return;
       }
@@ -1600,6 +1606,34 @@
     commitInd: function (p) { commit(p, !!indOpen); },
     showInd: showInd, showTpl: showTpl, on: function (e, f) { Bus.on(e, f); }, emit: function (e, a) { Bus.emit(e, a); }
   };
+  // ---------- 되돌리기 / 다시 실행 (그림 + 지표 변경) ----------
+  var Hist = window.__hist = {
+    undo: [], redo: [], last: null, at: 0, busy: false,
+    snap: function () { return JSON.stringify({ d: Draw.map, i: state.panels.map(function (p) { return p.ind || []; }) }); },
+    init: function () { this.last = this.snap(); },
+    rec: function () {
+      if (this.busy || this.last == null) return;
+      var cur = this.snap(); if (cur === this.last) return;
+      var now = Date.now();
+      if (now - this.at > 500) { this.undo.push(this.last); if (this.undo.length > 100) this.undo.shift(); }   // 연속 변경(색 고르기 등)은 한 번으로 합침
+      this.at = now; this.last = cur; this.redo = []; this.btns();
+    },
+    apply: function (str) {
+      var o = JSON.parse(str); this.busy = true;
+      Draw.map = o.d; store('juno.draw', Draw.map);
+      state.panels.forEach(function (p, i) { if (o.i[i]) p.ind = JSON.parse(JSON.stringify(o.i[i])); });
+      saveState(); this.busy = false;
+      if (sel && !Draw.find(sel.s, sel.id)) sel = null;
+      panels.forEach(function (pn) { pn.rebuildInd(); });
+      if (selInd) { selInd = null; panels.forEach(function (q) { q.legKey = ''; }); }
+      if (indOpen) renderInd();
+      Draw.ver++; this.last = str; this.at = 0; this.btns();
+    },
+    doUndo: function () { if (!this.undo.length) { flash('되돌릴 내용이 없습니다'); return; } this.redo.push(this.last); this.apply(this.undo.pop()); },
+    doRedo: function () { if (!this.redo.length) { flash('다시 실행할 내용이 없습니다'); return; } this.undo.push(this.last); this.apply(this.redo.pop()); },
+    btns: function () { if (histBtns) { histBtns.bu.style.opacity = this.undo.length ? 1 : .35; histBtns.br.style.opacity = this.redo.length ? 1 : .35; } }
+  };
+  Hist.init();
   window.__juno = { state: state, panels: function () { return panels; }, Draw: Draw, setTool: setTool };
 })();
 </script>
