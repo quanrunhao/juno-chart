@@ -3,6 +3,6 @@
 Personal BTC/ETH (Bybit USDT perpetual) chart site, hosted on GitHub Pages from `index.html`.
 
 - All user-visible UI text must be in **Korean** (labels, buttons, tooltips, hints, error messages). Add Korean text for any new feature. The brand name "Juno Chart" and indicator abbreviations (SMA, EMA, VWMA, HMA, ...) stay in English.
-- Static site, no build step; pushing to `main` deploys it. Files: `index.html` (core: charts, drawings, indicators, templates; exposes `window.Juno`), `indicators.js` (extra indicator math + definitions, `window.JunoInd`), `side.css`, `side.js` (right dock + icon rail, `Juno.side.register`), and feature modules `watch.js` (ticker list, shared ticker store `Juno.T`), `book.js`, `screener.js`, `alerts.js`, `tree.js`, `bar.js`.
+- Static site, no build step; pushing to `main` deploys it. Files: `index.html` (core: charts, drawings, indicators, templates; exposes `window.Juno`), `indicators.js` (extra indicator math + definitions, `window.JunoInd`), `side.css`, `side.js` (right dock + icon rail, `Juno.side.register`), and feature modules `watch.js` (ticker list, shared ticker store `Juno.T`), `book.js`, `screener.js`, `alerts.js`, `tree.js`, `bar.js`, `layers.js` (지표·그림 레이어 탭).
 - All data comes from Bybit's public API (REST + WebSocket); calls go through `Juno.Api` (queued, cached, retries on rate limits). Never fire raw `fetch` loops at Bybit.
 - Always reply to the owner in Korean, in a short, plain style.

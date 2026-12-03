@@ -799,7 +799,7 @@
   };
 
   Panel.prototype.shapes = function () {
-    var arr = Draw.list(this.cfg.s).slice();
+    var arr = Draw.list(this.cfg.s).filter(function (d) { return !d.hid; });
     if (creating && creating.panel === this) arr.push(creating.d);
     return arr;
   };
@@ -860,7 +860,8 @@
       } else if (d.type === 'rect') {
         var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
         ctx.globalAlpha = 0.14; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.strokeRect(x, y, w, h);
-        handles = [a, b]; lbl = { x: x + 5, y: y + 14, al: 'left' };
+        handles = [a, b]; lbl = { x: x + w / 2, y: y + h / 2 + 4, al: 'center' };
+        if (d.mid) { ctx.save(); ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke(); ctx.restore(); }
       } else if (d.type === 'fib') {
         var x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), p1 = d.pts[0].p, p2 = d.pts[1].p;
         ctx.font = '11px sans-serif'; ctx.lineWidth = 1;
@@ -899,7 +900,7 @@
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
   Panel.prototype.hit = function (x, y) {
-    var list = Draw.list(this.cfg.s), T = 7;
+    var list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid; }), T = 7;
     for (var i = list.length - 1; i >= 0; i--) {
       var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
       if (d.type === 'text') { if (a.x != null && a.y != null) { var tb = this.textBox(this.ctx, d, a); if (x >= tb.x && x <= tb.x + tb.w && y >= tb.y && y <= tb.y + tb.h) return { d: d, mode: 'move' }; } continue; }
@@ -1077,6 +1078,10 @@
     ti.oninput = function () { d.txt = ti.value; Draw.save(); };
     ti.onkeydown = function (e) { if (e.key === 'Enter' || e.key === 'Escape') { ti.blur(); } };
     tl.appendChild(ti); box.appendChild(tl);
+    if (d.type === 'rect') {
+      var ml = el('label', '', '중앙선 '), mc = el('input'); mc.type = 'checkbox'; mc.checked = !!d.mid;
+      mc.onchange = function () { d.mid = mc.checked; Draw.save(); }; ml.appendChild(mc); box.appendChild(ml);
+    }
     var del = el('button', '', '삭제'); del.type = 'button'; del.onclick = deleteSelected; box.appendChild(del);
     box.style.display = 'flex';
     if (focusEditor) { focusEditor = false; setTimeout(function () { ti.focus(); ti.select(); }, 0); }
@@ -1436,6 +1441,12 @@
     symbols: function () { return SYMS; }, mergeSymbols: mergeSymbols,
     panels: function () { return panels; }, active: function () { return activePanel || panels[0]; },
     openSymbol: function (sym) { var p = activePanel || panels[0]; if (p) p.setSymbol(sym); },
+    Draw: Draw, indName: indName,
+    getSel: function () { return { draw: sel, ind: selInd }; },
+    selectDraw: function (s, id) { sel = { s: s, id: id }; Draw.ver++; },
+    selectInd: function (p, ind) { selInd = { panel: p, ind: ind }; panels.forEach(function (q) { q.legKey = ''; q.setIndLegend(null); }); },
+    deleteDraw: function (s, id) { if (sel && sel.id === id) sel = null; Draw.remove(s, id); Draw.ver++; },
+    commitInd: function (p) { commit(p, !!indOpen); },
     showInd: showInd, showTpl: showTpl, on: function (e, f) { Bus.on(e, f); }, emit: function (e, a) { Bus.emit(e, a); }
   };
   window.__juno = { state: state, panels: function () { return panels; }, Draw: Draw, setTool: setTool };
@@ -1460,6 +1471,7 @@ document.getElementById('reload').onclick = function () {
 <script src="screener.js"></script>
 <script src="alerts.js"></script>
 <script src="tree.js"></script>
+<script src="layers.js"></script>
 <script src="bar.js"></script>
 </body>
 </html>
