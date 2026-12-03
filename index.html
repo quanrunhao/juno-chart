@@ -328,7 +328,7 @@
   var activePanel = null;
   var selInd = null, indClip = null;   // 선택한 지표 / 복사해 둔 지표
   var FIB = [[0, '#787b86'], [0.236, '#f23645'], [0.382, '#ff9800'], [0.5, '#4caf50'], [0.618, '#089981'], [0.786, '#00bcd4'], [1, '#787b86']];
-  var TWO = { trend: 1, ray: 1, rect: 1, fib: 1 };
+  var TWO = { trend: 1, ray: 1, rect: 1, fib: 1, measure: 1 };
 
   // ---------- indicator math (all linear time) ----------
   function nullArr(n) { var a = new Array(n); for (var i = 0; i < n; i++) a[i] = null; return a; }
@@ -869,6 +869,30 @@
         }
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(ex, ey); ctx.stroke();
         handles = [a, b]; lbl = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 6, al: 'center' };
+      } else if (d.type === 'measure') {
+        var p1 = d.pts[0].p, p2 = d.pts[1].p, up = p2 >= p1, col = d.col || css(up ? '--up' : '--down');
+        var mx = Math.min(a.x, b.x), my = Math.min(a.y, b.y), mw = Math.abs(b.x - a.x), mh = Math.abs(b.y - a.y);
+        ctx.fillStyle = col; ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.15; ctx.fillRect(mx, my, mw, mh); ctx.globalAlpha = 1;
+        ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.strokeRect(mx, my, mw, mh); ctx.setLineDash([]);
+        ctx.lineWidth = 1.5;
+        var cx = mx + mw / 2, cy = my + mh / 2;
+        ctx.beginPath(); ctx.moveTo(cx, a.y); ctx.lineTo(cx, b.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, b.y); ctx.lineTo(cx - 4, b.y - (b.y > a.y ? 6 : -6)); ctx.moveTo(cx, b.y); ctx.lineTo(cx + 4, b.y - (b.y > a.y ? 6 : -6)); ctx.stroke();
+        var ex = b.x > a.x ? 1 : -1;
+        ctx.beginPath(); ctx.moveTo(a.x, cy); ctx.lineTo(b.x, cy); ctx.moveTo(b.x, cy); ctx.lineTo(b.x - ex * 6, cy - 4); ctx.moveTo(b.x, cy); ctx.lineTo(b.x - ex * 6, cy + 4); ctx.stroke();
+        var ivl = this.ivl(), bars = Math.round((d.pts[1].t - d.pts[0].t) / ivl), sec = Math.abs(d.pts[1].t - d.pts[0].t);
+        var dd = Math.floor(sec / 86400), hh = Math.floor(sec % 86400 / 3600), mm = Math.floor(sec % 3600 / 60);
+        var dur = (dd ? dd + '일 ' : '') + (hh ? hh + '시간 ' : '') + (mm && !dd ? mm + '분' : '');
+        var diff = p2 - p1, pct = p1 ? diff / p1 * 100 : 0, sg = diff >= 0 ? '+' : '';
+        var l1 = sg + fmt(diff, this.prec) + ' (' + sg + pct.toFixed(2) + '%)', l2 = Math.abs(bars) + '봉 · ' + (dur.trim() || '0분');
+        ctx.font = '600 12px sans-serif';
+        var tw = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 16, th = 38;
+        var tx = Math.max(2, Math.min(pl.w - tw - 2, cx - tw / 2)), ty = up ? my - th - 6 : my + mh + 6;
+        ty = Math.max(2, Math.min(pl.h - th - 2, ty));
+        ctx.fillStyle = col; ctx.fillRect(tx, ty, tw, th);
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(l1, tx + tw / 2, ty + 16); ctx.fillText(l2, tx + tw / 2, ty + 31); ctx.textAlign = 'left';
+        handles = [a, b];
       } else if (d.type === 'rect') {
         var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
         ctx.globalAlpha = 0.14; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.strokeRect(x, y, w, h);
@@ -1053,10 +1077,11 @@
     fib: '<svg viewBox="0 0 24 24"><path d="M3 5h18M3 10h18M3 15h18M3 20h18"/></svg>',
     del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>',
     text: '<svg viewBox="0 0 24 24"><path d="M6 6h12M12 6v13M9 19h6"/></svg>',
+    measure: '<svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3"/></svg>',
     clear: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 4l16 16"/></svg>'
   };
   var TOOLS = [['cursor', '선택 / 이동 (Esc)'], ['trend', '추세선'], ['ray', '연장선 (한쪽으로 계속 이어짐)'], ['hline', '수평선'],
-               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기']];
+               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기']];
   function buildTools() {
     var box = $('tools');
     TOOLS.forEach(function (t) {
@@ -1077,7 +1102,7 @@
   }
   function hint(t) { var h = $('hint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; }
   var HINTS = { trend: '추세선: 두 점을 클릭하거나, 누른 채 끌었다 놓으세요. Esc로 취소.', ray: '연장선: 두 점을 클릭하세요. Esc로 취소.',
-    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.' };
+    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
   function setTool(t) {
     tool = t; creating = null;
     Array.prototype.forEach.call($('tools').querySelectorAll('[data-tool]'), function (b) { b.classList.toggle('on', b.dataset.tool === t); });
