@@ -32,6 +32,9 @@
   .lico span { background: var(--muted); border-radius: 1px; }
   .lbtn.on .lico span { background: var(--accent); }
   .sp { flex: 1; }
+  #reload { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  #reload:hover { background: var(--hover); }
+  @media (max-width: 760px) { #reload { font-size: 0; padding: 4px 9px; } #reload::before { content: '↻'; font-size: 17px; line-height: 1; } }
   #status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   #status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
   #status.live i { background: var(--up); } #status.err i { background: var(--down); }
@@ -130,6 +133,7 @@
   <span class="brand">Juno Chart</span>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
+  <button id="reload" type="button" title="새로고침 (최신 업데이트 불러오기)" aria-label="새로고침">↻ 새로고침</button>
   <span id="status"><i></i><span id="stxt">연결 중</span></span>
 </div>
 <div id="main">
@@ -1339,6 +1343,19 @@
   };
   window.__juno = { state: state, panels: function () { return panels; }, Draw: Draw, setTool: setTool };
 })();
+</script>
+<script>
+document.getElementById('reload').onclick = function () {
+  var go = function () { var u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.toString()); };
+  try {
+    var jobs = [];
+    if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }));
+    if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
+    // 스크립트·스타일 파일도 캐시를 무시하고 새로 받아 둔다
+    ['./', 'index.html', 'indicators.js', 'side.js', 'side.css', 'watch.js', 'book.js', 'screener.js', 'alerts.js', 'tree.js', 'bar.js'].forEach(function (f) { jobs.push(fetch(f, { cache: 'reload' }).catch(function () {})); });
+    Promise.all(jobs).then(go, go);
+  } catch (e) { go(); }
+};
 </script>
 <script src="side.js"></script>
 <script src="watch.js"></script>
