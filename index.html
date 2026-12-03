@@ -882,7 +882,7 @@
     }
     if (isSel) {
       ctx.fillStyle = css('--bg'); ctx.strokeStyle = accent; ctx.lineWidth = 2;
-      handles.forEach(function (h) { ctx.beginPath(); ctx.arc(h.x, h.y, 5, 0, 6.2832); ctx.fill(); ctx.stroke(); });
+      handles.forEach(function (h) { ctx.beginPath(); ctx.arc(h.x, h.y, (window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 9 : 5, 0, 6.2832); ctx.fill(); ctx.stroke(); });
     }
   };
 
@@ -900,7 +900,7 @@
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
   Panel.prototype.hit = function (x, y) {
-    var list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid; }), T = 7;
+    var list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid; }), T = this.tol || 7;
     for (var i = list.length - 1; i >= 0; i--) {
       var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
       if (d.type === 'text') { if (a.x != null && a.y != null) { var tb = this.textBox(this.ctx, d, a); if (x >= tb.x && x <= tb.x + tb.w && y >= tb.y && y <= tb.y + tb.h) return { d: d, mode: 'move' }; } continue; }
@@ -954,7 +954,8 @@
     });
     ov.addEventListener('pointerleave', function () { self.mouse = null; self.sig = ''; });
 
-    ov.addEventListener('pointerdown', function (e) {
+    var down = function (e) {
+      self.tol = e.pointerType === 'mouse' ? 7 : 18;
       var p = pos(e); self.mouse = p; setActive(self);
       try { ov.setPointerCapture(e.pointerId); } catch (x) {}
       if (tool === 'cursor') {
@@ -977,12 +978,24 @@
       }
       creating = { panel: self, d: { id: newId(), type: tool, pts: [q, q], start: p } };
       Draw.ver++;
-    });
+    };
+    ov.addEventListener('pointerdown', down);
+
+    // 터치는 '올려놓기(hover)'가 없으므로, 커서 모드에서 누른 자리에 그림이 있으면 차트보다 먼저 가로채서 선택/이동
+    this.wrap.addEventListener('pointerdown', function (e) {
+      if (tool !== 'cursor' || e.target === ov || e.pointerType === 'mouse') return;
+      self.tol = 18;
+      var p = pos(e), h = self.hit(p.x, p.y);
+      if (!h) { if (sel) { sel = null; Draw.ver++; } return; }
+      e.stopPropagation(); e.preventDefault();
+      ov.style.pointerEvents = 'auto';
+      down(e);
+    }, true);
 
     ov.addEventListener('pointerup', function (e) {
       var p = pos(e);
       try { ov.releasePointerCapture(e.pointerId); } catch (x) {}
-      if (self.drag) { var m = self.drag.moved; self.drag = null; if (m) Draw.save(); else Draw.ver++; return; }
+      if (self.drag) { var m = self.drag.moved; self.drag = null; if (tool === 'cursor') { ov.style.pointerEvents = 'none'; ov.style.cursor = ''; } if (m) Draw.save(); else Draw.ver++; return; }
       if (creating && creating.panel === self && creating.d.start) {
         if (Math.hypot(p.x - creating.d.start.x, p.y - creating.d.start.y) > 8) {   // press-drag-release
           var q = self.fromPx(p.x, p.y); if (q.t != null && q.p != null) creating.d.pts[1] = q;
@@ -1472,6 +1485,7 @@ document.getElementById('reload').onclick = function () {
 <script src="alerts.js"></script>
 <script src="tree.js"></script>
 <script src="layers.js"></script>
+<script src="sync.js"></script>
 <script src="bar.js"></script>
 </body>
 </html>

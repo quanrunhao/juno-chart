@@ -31,6 +31,7 @@
     fx: '<svg viewBox="0 0 24 24"><path d="M4 18c3 0 3-12 6-12M5 12h6M13 10l6 8M19 10l-6 8"/></svg>',
     tpl: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/></svg>',
     layers: '<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+    sync: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0113.7-5.6L20 8M20 4v4h-4M20 12a8 8 0 01-13.7 5.6L4 16M4 20v-4h4"/></svg>',
     tree: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="11"/><rect x="14" y="3" width="7" height="6"/><rect x="14" y="9" width="7" height="5"/><rect x="3" y="14" width="7" height="7"/><rect x="10" y="14" width="11" height="7"/></svg>'
   };
 
