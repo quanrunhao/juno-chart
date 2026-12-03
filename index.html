@@ -94,6 +94,17 @@
   .ibtn:hover, .ibtn.on { background: var(--hover); border-color: var(--accent); }
   .legend2 { top: 24px; max-width: calc(100% - 90px); }
   .legend2 span { white-space: nowrap; display: inline-block; }
+  .legend2 .li { pointer-events: auto; cursor: pointer; border-radius: 4px; padding: 0 3px; }
+  .legend2 .li:hover { background: var(--hover); }
+  .legend2 .li.sel, .dlg .item.sel { outline: 1px solid var(--accent); }
+  .legend2 .li.off { opacity: .55; }
+  .legend2 .li input { margin: 0 3px 0 0; vertical-align: -2px; cursor: pointer; }
+  #dedit { position: fixed; left: 50%; top: 46px; transform: translateX(-50%); z-index: 120; display: none; align-items: center; gap: 8px; flex-wrap: wrap;
+           background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 10px; box-shadow: 0 6px 20px #0006; font-size: 12px; max-width: calc(100vw - 16px); }
+  #dedit label { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+  #dedit input[type=text] { width: 150px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; font: inherit; }
+  #dedit select { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 3px; font: inherit; }
+  #dedit button { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; cursor: pointer; color: var(--fg); font: inherit; }
   .dlg { position: fixed; right: 12px; top: 50px; z-index: 90; width: 330px; max-width: calc(100vw - 24px); max-height: calc(100vh - 70px);
          display: none; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0007; }
   .dlg .ih { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
@@ -144,6 +155,7 @@
 <div id="tpl" class="dlg"></div>
 <div id="pick"><input id="pickQ" type="text" placeholder="종목 검색 (예: SOL)" autocomplete="off"><div id="pickList"></div></div>
 <div id="hint"></div>
+<div id="dedit"></div>
 
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
 <script src="indicators.js"></script>
@@ -314,6 +326,7 @@
   var sel = null;            // { s, id }
   var creating = null;       // { panel, d }
   var activePanel = null;
+  var selInd = null, indClip = null;   // 선택한 지표 / 복사해 둔 지표
   var FIB = [[0, '#787b86'], [0.236, '#f23645'], [0.382, '#ff9800'], [0.5, '#4caf50'], [0.618, '#089981'], [0.786, '#00bcd4'], [1, '#787b86']];
   var TWO = { trend: 1, ray: 1, rect: 1, fib: 1 };
 
@@ -404,7 +417,13 @@
     this.ov = el('canvas', 'ov');
     this.legend = el('div', 'legend');
     this.legend2 = el('div', 'legend legend2');
-    this.indS = []; this.indDirty = false; this.indAt = 0;
+    this.indS = []; this.indDirty = false; this.indAt = 0; this.legKey = '';
+    this.legend2.addEventListener('click', function (e) {
+      var li = e.target.closest ? e.target.closest('.li') : null; if (!li) return;
+      var g = self.indS[+li.dataset.i]; if (!g) return;
+      if (e.target.tagName === 'INPUT') { g.ind.vis = e.target.checked; saveState(); self.rebuildInd(); if (indOpen) renderInd(); return; }
+      selInd = { panel: self, ind: g.ind }; panels.forEach(function (p) { p.legKey = ''; p.setIndLegend(null); });
+    });
     var vz = el('div', 'vz');
     [['+', '세로로 확대', 0.8], ['−', '세로로 축소', 1.25], ['A', '가격 축 자동 맞춤', 0]].forEach(function (c) {
       var b = el('button', '', c[0]); b.type = 'button'; b.title = c[1];
@@ -637,8 +656,8 @@
     var bh = subs.length ? Math.min(0.17, 0.5 / subs.length) : 0, si = 0;
     this.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 + subs.length * bh } });
     (this.cfg.ind || []).forEach(function (ind) {
-      if (!ind.vis) return;
       var g = { ind: ind, name: indName(ind), lines: [] }, p = ind.p, def = JI && JI.defs[ind.type];
+      if (!ind.vis) { self.indS.push(g); return; }
       function add(color, calc, off, width) {
         var s = self.chart.addLineSeries({ color: color, lineWidth: width || ind.w || 1, priceLineVisible: false,
           lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: function () { return null; } });
@@ -707,17 +726,24 @@
     this.setIndLegend(null);
   };
   Panel.prototype.setIndLegend = function (param) {
-    var self = this, last = this.data.length ? this.data[this.data.length - 1].time : null, parts = [];
-    this.indS.forEach(function (g) {
+    var self = this, last = this.data.length ? this.data[this.data.length - 1].time : null;
+    var key = this.indS.map(function (g) { return g.ind.id + g.name + (g.ind.vis ? 1 : 0) + (selInd && selInd.ind === g.ind ? 's' : ''); }).join('|');
+    if (this.legKey !== key) {
+      this.legKey = key;
+      this.legend2.innerHTML = this.indS.map(function (g, i) {
+        return '<span class="li' + (g.ind.vis ? '' : ' off') + (selInd && selInd.ind === g.ind ? ' sel' : '') + '" data-i="' + i + '" title="클릭해서 선택 · Ctrl+C 복사 · 다른 차트에서 Ctrl+V 붙여넣기"><input type="checkbox"' + (g.ind.vis ? ' checked' : '') + ' title="차트에 표시 / 숨기기">' + g.name + ' <span class="vals"></span></span>';
+      }).join('');
+    }
+    var spans = this.legend2.querySelectorAll('.vals');
+    this.indS.forEach(function (g, gi) {
       var vals = g.lines.map(function (L) {
         var v = null;
         if (param) { var x = param.seriesData.get(L.series); if (x) v = x.value; }
         else if (last != null) { for (var i = L.pts.length - 1; i >= 0; i--) if (L.pts[i].time <= last) { v = L.pts[i].value; break; } }
         return '<b style="color:' + L.color + '">' + (v == null ? '--' : fmt(v, self.prec)) + '</b>';
       });
-      parts.push('<span>' + g.name + ' ' + vals.join(' ') + '</span>&nbsp; ');
+      if (spans[gi]) spans[gi].innerHTML = vals.join(' ');
     });
-    this.legend2.innerHTML = parts.join('');
   };
   Panel.prototype.tick = function () {
     if (this.indDirty && Date.now() - this.indAt > 250) this.recompute();
@@ -783,6 +809,7 @@
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.cw, this.ch);
     var self = this, accent = css('--accent');
+    syncEditor();
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, pl.w, pl.h); ctx.clip();
     this.shapes().forEach(function (d) {
@@ -799,15 +826,28 @@
 
   Panel.prototype.drawShape = function (ctx, d, pl, accent, isSel) {
     var a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null, i;
-    ctx.lineWidth = isSel ? 2 : 1.5; ctx.strokeStyle = accent; ctx.fillStyle = accent; ctx.setLineDash([]);
+    accent = d.col || accent;
+    var lw = d.w || 1.5;
+    ctx.lineWidth = isSel ? lw + 1 : lw; ctx.strokeStyle = accent; ctx.fillStyle = accent; ctx.setLineDash([]);
+    var lbl = null;
     var handles = [];
     if (d.type === 'hline') {
       if (a.y == null) return;
       ctx.beginPath(); ctx.moveTo(0, a.y); ctx.lineTo(pl.w, a.y); ctx.stroke();
       ctx.font = '11px sans-serif'; ctx.fillText(fmt(d.pts[0].p, this.prec), 6, a.y - 4);
+      lbl = { x: pl.w - 8, y: a.y - 5, al: 'right' };
     } else if (d.type === 'vline') {
       if (a.x == null) return;
       ctx.beginPath(); ctx.moveTo(a.x, 0); ctx.lineTo(a.x, pl.h); ctx.stroke();
+      lbl = { x: a.x + 5, y: 16, al: 'left' };
+    } else if (d.type === 'text') {
+      if (a.x == null || a.y == null) return;
+      var bx = this.textBox(ctx, d, a);
+      ctx.globalAlpha = 0.85; ctx.fillStyle = css('--panel'); ctx.fillRect(bx.x, bx.y, bx.w, bx.h); ctx.globalAlpha = 1;
+      if (isSel) { ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.strokeRect(bx.x, bx.y, bx.w, bx.h); }
+      ctx.fillStyle = accent; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(d.txt || '', bx.x + 4, bx.y + bx.h / 2 + 1);
+      ctx.textBaseline = 'alphabetic';
+      return;
     } else if (b && a.x != null && a.y != null && b.x != null && b.y != null) {
       if (d.type === 'trend' || d.type === 'ray') {
         var ex = b.x, ey = b.y;
@@ -816,11 +856,11 @@
           ex = far; ey = a.y + k * (far - a.x);
         }
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(ex, ey); ctx.stroke();
-        handles = [a, b];
+        handles = [a, b]; lbl = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 6, al: 'center' };
       } else if (d.type === 'rect') {
         var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
         ctx.globalAlpha = 0.14; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.strokeRect(x, y, w, h);
-        handles = [a, b];
+        handles = [a, b]; lbl = { x: x + 5, y: y + 14, al: 'left' };
       } else if (d.type === 'fib') {
         var x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), p1 = d.pts[0].p, p2 = d.pts[1].p;
         ctx.font = '11px sans-serif'; ctx.lineWidth = 1;
@@ -832,13 +872,24 @@
           ctx.fillText(FIB[i][0] + ' (' + fmt(price, this.prec) + ')', x1 + 4, yy - 3);
         }
         ctx.strokeStyle = accent; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
-        handles = [a, b];
+        handles = [a, b]; lbl = { x: Math.min(a.x, b.x) + 4, y: Math.min(a.y, b.y) - 6, al: 'left' };
       }
+    }
+    if (d.txt && lbl) {
+      ctx.font = '600 12px sans-serif'; ctx.textAlign = lbl.al; ctx.fillStyle = accent;
+      ctx.fillText(d.txt, lbl.x, lbl.y); ctx.textAlign = 'left';
     }
     if (isSel) {
       ctx.fillStyle = css('--bg'); ctx.strokeStyle = accent; ctx.lineWidth = 2;
       handles.forEach(function (h) { ctx.beginPath(); ctx.arc(h.x, h.y, 5, 0, 6.2832); ctx.fill(); ctx.stroke(); });
     }
+  };
+
+  Panel.prototype.textBox = function (ctx, d, a) {
+    var size = 10 + Math.round((d.w || 1.5) * 2);
+    ctx.font = '600 ' + size + 'px sans-serif';
+    var w = ctx.measureText(d.txt || '').width + 8, h = size + 8;
+    return { x: a.x, y: a.y - h / 2, w: w, h: h };
   };
 
   // ----- hit testing -----
@@ -851,6 +902,7 @@
     var list = Draw.list(this.cfg.s), T = 7;
     for (var i = list.length - 1; i >= 0; i--) {
       var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
+      if (d.type === 'text') { if (a.x != null && a.y != null) { var tb = this.textBox(this.ctx, d, a); if (x >= tb.x && x <= tb.x + tb.w && y >= tb.y && y <= tb.y + tb.h) return { d: d, mode: 'move' }; } continue; }
       if (d.type === 'hline') { if (a.y != null && Math.abs(y - a.y) < T) return { d: d, mode: 'move' }; continue; }
       if (d.type === 'vline') { if (a.x != null && Math.abs(x - a.x) < T) return { d: d, mode: 'move' }; continue; }
       if (!b || a.x == null || b.x == null || a.y == null || b.y == null) continue;
@@ -916,9 +968,11 @@
       if (creating && creating.panel === self) {                // second click of a two-point shape
         creating.d.pts[1] = q; finishCreate(); return;
       }
-      if (tool === 'hline' || tool === 'vline') {
-        var d1 = { id: newId(), type: tool, pts: [q] };
-        Draw.list(self.cfg.s).push(d1); sel = { s: self.cfg.s, id: d1.id }; Draw.save(); setTool('cursor'); return;
+      if (tool === 'hline' || tool === 'vline' || tool === 'text') {
+        var d1 = { id: newId(), type: tool, pts: [q] }, isTxt = tool === 'text';
+        if (isTxt) d1.txt = '텍스트';
+        Draw.list(self.cfg.s).push(d1); sel = { s: self.cfg.s, id: d1.id }; if (isTxt) focusEditor = true; Draw.save(); setTool('cursor');
+        return;
       }
       creating = { panel: self, d: { id: newId(), type: tool, pts: [q, q], start: p } };
       Draw.ver++;
@@ -972,10 +1026,11 @@
     rect: '<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>',
     fib: '<svg viewBox="0 0 24 24"><path d="M3 5h18M3 10h18M3 15h18M3 20h18"/></svg>',
     del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>',
+    text: '<svg viewBox="0 0 24 24"><path d="M6 6h12M12 6v13M9 19h6"/></svg>',
     clear: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 4l16 16"/></svg>'
   };
   var TOOLS = [['cursor', '선택 / 이동 (Esc)'], ['trend', '추세선'], ['ray', '연장선 (한쪽으로 계속 이어짐)'], ['hline', '수평선'],
-               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림']];
+               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기']];
   function buildTools() {
     var box = $('tools');
     TOOLS.forEach(function (t) {
@@ -996,14 +1051,37 @@
   }
   function hint(t) { var h = $('hint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; }
   var HINTS = { trend: '추세선: 두 점을 클릭하거나, 누른 채 끌었다 놓으세요. Esc로 취소.', ray: '연장선: 두 점을 클릭하세요. Esc로 취소.',
-    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.' };
+    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.' };
   function setTool(t) {
     tool = t; creating = null;
     Array.prototype.forEach.call($('tools').querySelectorAll('[data-tool]'), function (b) { b.classList.toggle('on', b.dataset.tool === t); });
     panels.forEach(function (p) { p.applyToolMode(); });
     hint(HINTS[t] || ''); Draw.ver++;
   }
-  function deleteSelected() { if (sel) { Draw.remove(sel.s, sel.id); sel = null; } }
+  // ---- 선택한 그림의 색 / 굵기 / 글자 편집 줄 ----
+  var focusEditor = false, edId = null;
+  function hex6(c) { return /^#[0-9a-f]{6}$/i.test(c) ? c : '#2962ff'; }
+  function syncEditor() {
+    var box = $('dedit'), d = sel ? Draw.find(sel.s, sel.id) : null;
+    if (!d) { if (edId) { edId = null; box.style.display = 'none'; } return; }
+    if (edId === d.id) return;
+    edId = d.id; box.innerHTML = '';
+    var isT = d.type === 'text', ti;
+    box.appendChild(el('b', '', isT ? '텍스트' : '선 설정'));
+    var cl = el('label', '', '색 '), ci = el('input'); ci.type = 'color'; ci.value = hex6(d.col || css('--accent'));
+    ci.oninput = function () { d.col = ci.value; Draw.save(); }; cl.appendChild(ci); box.appendChild(cl);
+    var wl = el('label', '', isT ? '크기 ' : '굵기 '), ws = el('select');
+    [1, 2, 3, 4, 5].forEach(function (w) { var o = el('option', '', String(w)); o.value = w; ws.appendChild(o); });
+    ws.value = String(Math.round(d.w || 1.5)); ws.onchange = function () { d.w = +ws.value; Draw.save(); }; wl.appendChild(ws); box.appendChild(wl);
+    var tl = el('label', '', '글자 '); ti = el('input'); ti.type = 'text'; ti.maxLength = 60; ti.placeholder = '선에 넣을 글자'; ti.value = d.txt || '';
+    ti.oninput = function () { d.txt = ti.value; Draw.save(); };
+    ti.onkeydown = function (e) { if (e.key === 'Enter' || e.key === 'Escape') { ti.blur(); } };
+    tl.appendChild(ti); box.appendChild(tl);
+    var del = el('button', '', '삭제'); del.type = 'button'; del.onclick = deleteSelected; box.appendChild(del);
+    box.style.display = 'flex';
+    if (focusEditor) { focusEditor = false; setTimeout(function () { ti.focus(); ti.select(); }, 0); }
+  }
+  function deleteSelected() { if (sel) { Draw.remove(sel.s, sel.id); sel = null; Draw.ver++; } }
   // 키보드로 시간 단위 바꾸기: 숫자(분) + 선택 글자 m/h/d/w. 예) 5, 60, 4h, 1d, w
   var tfBuf = '', tfTimer = null, tfBox = null;
   function tfParse(b) {
@@ -1028,9 +1106,22 @@
       tfTimer = setTimeout(function () { tfShow(''); }, 900);
     } else tfShow('');
   }
+  function flash(t) { hint(t); setTimeout(function () { hint(HINTS[tool] || ''); }, 1500); }
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      var ck = e.key.toLowerCase();
+      if (ck === 'c' && selInd && !(window.getSelection && String(window.getSelection()))) {
+        indClip = JSON.parse(JSON.stringify(selInd.ind)); flash('지표를 복사했습니다: ' + indName(indClip) + ' (다른 차트를 눌러 Ctrl+V)'); e.preventDefault(); return;
+      }
+      if (ck === 'v' && indClip && activePanel) {
+        var c = JSON.parse(JSON.stringify(indClip)); c.id = 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e3).toString(36); c.vis = true;
+        activePanel.cfg.ind = activePanel.cfg.ind || []; activePanel.cfg.ind.push(c);
+        commit(activePanel, !!indOpen); flash('지표를 붙여넣었습니다: ' + indName(c)); e.preventDefault(); return;
+      }
+      return;
+    }
     if (!e.ctrlKey && !e.metaKey && !e.altKey && activePanel) {
       var k = e.key.toLowerCase();
       if (/^[0-9]$/.test(k)) { tfBuf += k; tfShow(tfBuf + ' 분'); clearTimeout(tfTimer); tfTimer = setTimeout(function () { tfEnd(true); }, 900); e.preventDefault(); return; }
@@ -1110,7 +1201,13 @@
     l.appendChild(document.createTextNode(label)); l.appendChild(i); return l;
   }
   function indItem(panel, ind) {
-    var it = el('div', 'item'), row = el('div', 'it');
+    var it = el('div', 'item' + (selInd && selInd.ind === ind ? ' sel' : '')), row = el('div', 'it');
+    it.addEventListener('click', function (e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON') return;
+      selInd = { panel: panel, ind: ind };
+      Array.prototype.forEach.call($('ind').querySelectorAll('.item.sel'), function (x) { x.classList.remove('sel'); }); it.classList.add('sel');
+      panels.forEach(function (p) { p.legKey = ''; p.setIndLegend(null); });
+    });
     var vis = el('input'); vis.type = 'checkbox'; vis.checked = !!ind.vis; vis.title = '표시 / 숨기기';
     vis.onchange = function () { ind.vis = vis.checked; commit(panel, false); };
     var title = el('b', '', indName(ind));
