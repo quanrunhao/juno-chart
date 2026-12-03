@@ -152,12 +152,15 @@
     '1':  { n: 1, cols: '1fr', rows: '1fr', areas: '"a"' },
     '2v': { n: 2, cols: '1fr 1fr', rows: '1fr', areas: '"a b"' },
     '2h': { n: 2, cols: '1fr', rows: '1fr 1fr', areas: '"a" "b"' },
+    '3c': { n: 3, cols: '1fr 1fr 1fr', rows: '1fr', areas: '"a b c"' },
+    '3r': { n: 3, cols: '1fr', rows: '1fr 1fr 1fr', areas: '"a" "b" "c"' },
     '3l': { n: 3, cols: '1.4fr 1fr', rows: '1fr 1fr', areas: '"a b" "a c"' },
     '3t': { n: 3, cols: '1fr 1fr', rows: '1.4fr 1fr', areas: '"a a" "b c"' },
     '4':  { n: 4, cols: '1fr 1fr', rows: '1fr 1fr', areas: '"a b" "c d"' },
     '6':  { n: 6, cols: '1fr 1fr 1fr', rows: '1fr 1fr', areas: '"a b c" "d e f"' }
   };
-  var LAYOUT_ORDER = ['1', '2v', '2h', '3l', '3t', '4', '6'];
+  var LAYOUT_ORDER = ['1', '2v', '2h', '3c', '3r', '3l', '3t', '4', '6'];
+  var LAYOUT_NAMES = { '1': '차트 1개', '2v': '2개 나란히 (좌우)', '2h': '2개 쌓기 (위아래)', '3c': '3개 나란히 (좌우)', '3r': '3개 쌓기 (위아래)', '3l': '3개 (왼쪽 크게)', '3t': '3개 (위쪽 크게)', '4': '4개 (2x2)', '6': '6개 (3x2)' };
   var DEFAULT_PANELS = [
     { s: 'BTCUSDT', tf: '60' }, { s: 'ETHUSDT', tf: '60' }, { s: 'BTCUSDT', tf: '15' },
     { s: 'ETHUSDT', tf: '15' }, { s: 'BTCUSDT', tf: '240' }, { s: 'ETHUSDT', tf: '240' }
@@ -1202,7 +1205,7 @@
     var box = $('layouts'); box.innerHTML = '';
     LAYOUT_ORDER.forEach(function (k) {
       var L = LAYOUTS[k], b = el('button', 'lbtn' + (state.layout === k ? ' on' : '')); b.type = 'button';
-      b.title = '차트 ' + L.n + '개';
+      b.title = LAYOUT_NAMES[k] || ('차트 ' + L.n + '개');
       var ico = el('span', 'lico'); ico.style.gridTemplateAreas = L.areas;
       ico.style.gridTemplateColumns = L.cols; ico.style.gridTemplateRows = L.rows;
       'abcdef'.slice(0, L.n).split('').forEach(function (a) { var s = el('span'); s.style.gridArea = a; ico.appendChild(s); });
