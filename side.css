@@ -172,3 +172,16 @@ body.dock-closed #dres, body.dock-closed #dock { display: none; }
 .bk .tr.big { font-weight: 700; background: var(--hover); }
 .bk .tr.big.b { box-shadow: inset 3px 0 0 var(--up); } .bk .tr.big.a { box-shadow: inset 3px 0 0 var(--down); }
 .bk .tht span:nth-child(n+2) { text-align: right; }
+
+/* 호가 흐름 카드 */
+.bk .flow { margin: 6px 12px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.bk .fh2 { font-weight: 700; font-size: 13px; } .bk .fh2 small { color: var(--muted); font-weight: 400; }
+.bk .fv { font-size: 22px; font-weight: 800; margin: 6px 0 2px; } .bk .fv.up { color: var(--up); } .bk .fv.dn { color: var(--down); }
+.bk .fs { font-size: 12px; margin-bottom: 6px; }
+.bk .fr { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; align-items: center; margin: 4px 0; font-size: 12px; }
+.bk .fr.fh { color: var(--muted); font-size: 11px; margin: 0; }
+.bk .g { position: relative; height: 18px; border-radius: 4px; background: var(--down); overflow: hidden; }
+.bk .g i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--up); }
+.bk .g.part { opacity: .6; } .bk .g.na { background: var(--hover); }
+.bk .g b { position: relative; display: block; text-align: center; line-height: 18px; font-size: 11px; color: #fff; }
+.bk .g.na b { color: var(--muted); }

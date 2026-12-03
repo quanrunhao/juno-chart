@@ -7,6 +7,9 @@
   var C = J.store('juno.book') || { mult: 1, wall: true, help: false };
   var asks = {}, bids = {}, trades = [], sym = null, unsub = null, unsubT = null, shown = false, dirty = false, tdirty = false, box = {}, timer = null;
   var wallLines = [], wallSig = '', wallAt = 0;
+  var H = {}, everShown = false, sampler = null, verdict = 'mid', cardAt = 0;   // 종목별 흐름 기록 (사이트를 열어둔 동안 쌓임)
+  var WINS = [['5분', 300000], ['15분', 900000], ['1시간', 3600000]];
+  function hist(s) { return H[s] || (H[s] = { samples: [], flow: [], since: Date.now() }); }
 
   function saveC() { J.store('juno.book', C); }
   function clearWalls() {
@@ -16,6 +19,58 @@
   function stop() {
     if (unsub) { unsub(); unsub = null; } if (unsubT) { unsubT(); unsubT = null; }
     sym = null; asks = {}; bids = {}; trades = []; clearWalls();
+  }
+  function hasBook() { for (var k in bids) return true; return false; }
+  function takeSample() {
+    if (!sym || !hasBook()) return;
+    var ta = 0, tb = 0, k;
+    for (k in asks) ta += asks[k]; for (k in bids) tb += bids[k];
+    if (ta + tb <= 0) return;
+    var h = hist(sym), now = Date.now();
+    h.samples.push({ t: now, p: tb / (ta + tb) * 100 });
+    while (h.samples.length && h.samples[0].t < now - 3600000) h.samples.shift();
+  }
+  function winBook(h, ms) {
+    var now = Date.now(), a = h.samples.filter(function (x) { return x.t >= now - ms; });
+    if (a.length < 2) return null;
+    return { v: a.reduce(function (t, x) { return t + x.p; }, 0) / a.length, full: (now - h.since) >= ms * 0.8, span: now - a[0].t };
+  }
+  function winFlow(h, ms) {
+    var now = Date.now(), b = 0, sl = 0;
+    h.flow.forEach(function (x) { if (x.t >= now - ms) { if (x.b) b += x.v; else sl += x.v; } });
+    if (b + sl <= 0) return null;
+    return { v: b / (b + sl) * 100, full: (now - h.since) >= ms * 0.8 };
+  }
+  function gauge(w) {
+    if (!w) return '<div class="g na"><b>--</b></div>';
+    return '<div class="g' + (w.full ? '' : ' part') + '"><i style="width:' + w.v.toFixed(0) + '%"></i><b>' + w.v.toFixed(0) + '%' + (w.full ? '' : '*') + '</b></div>';
+  }
+  function renderFlow() {
+    if (!box.flow || !sym) return;
+    var h = hist(sym), rows = '', base = null, anyPart = false;
+    WINS.forEach(function (w) {
+      var b = winBook(h, w[1]), f = winFlow(h, w[1]);
+      if ((b && !b.full) || (f && !f.full)) anyPart = true;
+      rows += '<div class="fr"><span>' + w[0] + '</span>' + gauge(b) + gauge(f) + '</div>';
+      if (!base && (b || f) && (w[0] === '5분' || w[0] === '15분')) { /* 기준 선택은 아래에서 */ }
+    });
+    // 판정 기준: 15분 → 없으면 5분
+    var b15 = winBook(h, 900000), f15 = winFlow(h, 900000), b5 = winBook(h, 300000), f5 = winFlow(h, 300000);
+    var bb = b15 || b5, ff = f15 || f5, label = b15 || f15 ? '최근 15분' : '최근 5분';
+    var parts = [bb && bb.v, ff && ff.v].filter(function (x) { return x != null; });
+    var score = parts.length ? parts.reduce(function (t, x) { return t + x; }, 0) / parts.length : null;
+    if (score != null) {
+      // 쉽게 뒤집히지 않도록: 들어갈 때와 나올 때 기준을 다르게 한다
+      if (verdict === 'buy') { if (score < 52) verdict = score <= 44 ? 'sell' : 'mid'; }
+      else if (verdict === 'sell') { if (score > 48) verdict = score >= 56 ? 'buy' : 'mid'; }
+      else verdict = score >= 56 ? 'buy' : score <= 44 ? 'sell' : 'mid';
+    }
+    var vt = score == null ? '데이터 모으는 중…' : verdict === 'buy' ? '매수 우세' : verdict === 'sell' ? '매도 우세' : '균형';
+    box.fv.textContent = vt; box.fv.className = 'fv ' + (score == null ? '' : verdict === 'buy' ? 'up' : verdict === 'sell' ? 'dn' : '');
+    box.fs.textContent = score == null ? '호가와 체결이 조금 쌓이면 표시됩니다. (약 10초 이상)' :
+      '기준: ' + label + (bb ? ' · 호가 ' + bb.v.toFixed(0) + '%' : '') + (ff ? ' · 체결 ' + ff.v.toFixed(0) + '%' : '') + ' (매수 비율)';
+    box.fr.innerHTML = '<div class="fr fh"><span></span><span>호가 매수</span><span>체결 매수</span></div>' + rows;
+    box.fn.textContent = anyPart ? '* 아직 그 시간만큼 쌓이지 않아서 열어둔 시간 기준 평균입니다.' : '';
   }
   function start() {
     var a = J.active(); if (!a) return;
@@ -32,7 +87,9 @@
     });
     unsubT = J.Feed.sub('publicTrade.' + s, function (m) {
       if (s !== sym || !Array.isArray(m.data)) return;
-      m.data.forEach(function (t) { trades.unshift({ t: +t.T, p: +t.p, v: +t.v, b: t.S === 'Buy' }); });
+      var hh = hist(s), nowT = Date.now();
+      m.data.forEach(function (t) { var o = { t: +t.T, p: +t.p, v: +t.v, b: t.S === 'Buy' }; trades.unshift(o); hh.flow.push({ t: nowT, v: o.v, b: o.b }); });
+      while (hh.flow.length && hh.flow[0].t < nowT - 3600000) hh.flow.shift();
       if (trades.length > TRADES) trades.length = TRADES;
       tdirty = true;
     });
@@ -84,6 +141,7 @@
 
   function render() {
     if (!shown || !box.asks) return;
+    if (Date.now() - cardAt > 2000) { cardAt = Date.now(); renderFlow(); }
     if (dirty) {
       dirty = false;
       var dec = Math.max(decimals(asks), decimals(bids)), tick = Math.pow(10, -dec);
@@ -153,6 +211,7 @@
     '한쪽에 물량이 유난히 큰 가격은 "벽"입니다. 매도벽은 가격이 위로 가기 힘든 자리, 매수벽은 아래로 떨어질 때 받쳐주는 자리일 수 있습니다.',
     '위쪽 막대는 매수와 매도 물량의 비율입니다. 초록이 길면 사려는 힘이 더 많이 쌓여 있다는 뜻입니다.',
     '큰 주문은 일부러 올렸다가 취소하는 경우도 많아서, 벽이 항상 지켜지는 것은 아닙니다. 참고용으로만 보세요.',
+    '맨 위 "호가 흐름"은 순간값이 아니라 최근 5분·15분·1시간 평균입니다. 호가 매수 비율과 실제 체결 매수 비율을 같이 보고, 한쪽으로 꾸준히 기울 때만 "우세"로 바뀝니다.',
     '아래 체결 내역은 실제로 거래가 성사된 기록입니다. 진한 줄은 평소보다 훨씬 큰 체결입니다.'
   ];
 
@@ -165,6 +224,10 @@
     var help = el('div', 'bhelp'); help.innerHTML = '<ul>' + HELP.map(function (h) { return '<li>' + h + '</li>'; }).join('') + '</ul>';
     help.style.display = C.help ? 'block' : 'none';
     helpB.onclick = function () { C.help = !C.help; help.style.display = C.help ? 'block' : 'none'; saveC(); };
+    var flow = el('div', 'flow'), fh = el('div', 'fh2', '호가 흐름 <small>(큰 흐름 · 천천히 바뀜)</small>');
+    var fv = el('div', 'fv', '데이터 모으는 중…'), fs = el('div', 'fs muted'), fr = el('div', 'frs'), fn = el('div', 'muted');
+    fn.style.fontSize = '11px';
+    [fh, fv, fs, fr, fn].forEach(function (n) { flow.appendChild(n); });
     var sum = el('div', 'bsum', '호가를 불러오는 중…');
     var ratio = el('div', 'bratio'), rb = el('div', 'rb'), ra = el('div', 'ra'), rbT = el('span'), raT = el('span');
     rb.appendChild(rbT); ra.appendChild(raT); ratio.appendChild(rb); ratio.appendChild(ra);
@@ -182,16 +245,20 @@
     var th = el('div', 'bh tht'); th.innerHTML = '<span>체결 시각</span><span>가격</span><span>수량</span>';
     var trsum = el('div', 'muted'); trsum.style.padding = '4px 12px';
     var tr = el('div', 'trs');
-    [top, help, sum, ratio, ctl, head, ah, mid, bh, el('div', 'bsep', '실시간 체결'), trsum, th, tr].forEach(function (n) { wrap.appendChild(n); });
+    [top, help, flow, sum, ratio, ctl, head, ah, mid, bh, el('div', 'bsep', '실시간 체결'), trsum, th, tr].forEach(function (n) { wrap.appendChild(n); });
     c.appendChild(wrap);
-    box = { title: title, asks: ah, bids: bh, last: last, spread: spread, rb: rb, ra: ra, rbT: rbT, raT: raT, sum: sum, gsel: gsel, tr: tr, trsum: trsum, dec: null, sym: null };
+    box = { flow: flow, fv: fv, fs: fs, fr: fr, fn: fn, title: title, asks: ah, bids: bh, last: last, spread: spread, rb: rb, ra: ra, rbT: rbT, raT: raT, sum: sum, gsel: gsel, tr: tr, trsum: trsum, dec: null, sym: null };
     buildGroupSel(0.01, 2);
   }
 
-  J.on('chartchange', function () { if (shown) start(); });
+  J.on('chartchange', function () { if (everShown) start(); });
   J.side.register('book', {
     label: '호가', title: '호가', icon: 'book', order: 20, mount: mount,
-    onShow: function () { shown = true; start(); dirty = tdirty = true; if (!timer) timer = setInterval(render, 200); },
-    onHide: function () { shown = false; stop(); clearInterval(timer); timer = null; }
+    onShow: function () {
+      shown = true; everShown = true; start(); dirty = tdirty = true; cardAt = 0;
+      if (!timer) timer = setInterval(render, 200);
+      if (!sampler) sampler = setInterval(takeSample, 5000);     // 한 번 열면 닫아도 흐름 기록은 계속 쌓는다
+    },
+    onHide: function () { shown = false; clearWalls(); clearInterval(timer); timer = null; }
   });
 })();
