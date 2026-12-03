@@ -123,13 +123,12 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
+<link rel="stylesheet" href="side.css">
 </head>
 <body>
 <div id="top">
   <span class="brand">Juno Chart</span>
   <div id="layouts" aria-label="화면 분할"></div>
-  <button id="tplBtn" class="ibtn" type="button" title="템플릿: 화면 전체 설정을 저장하고 한 번에 불러옵니다">템플릿</button>
-  <button id="indBtn" class="ibtn" type="button" title="지표 (파란 테두리로 표시된 차트에 적용됩니다)">fx 지표</button>
   <span class="sp"></span>
   <span id="status"><i></i><span id="stxt">연결 중</span></span>
 </div>
@@ -172,6 +171,13 @@
   function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
   function p2(x) { return String(x).padStart(2, '0'); }
   function decimals(s) { s = String(s); var i = s.indexOf('.'); return i < 0 ? 0 : s.replace(/0+$/, '').length - i - 1; }
+
+  // ---------- tiny event bus shared with the side modules ----------
+  var Bus = {
+    h: {},
+    on: function (e, f) { (this.h[e] = this.h[e] || []).push(f); },
+    emit: function (e, a) { (this.h[e] || []).slice().forEach(function (f) { try { f(a); } catch (x) { console.error(x); } }); }
+  };
 
   // ---------- state ----------
   var state = store('juno.state') || {};
@@ -225,7 +231,7 @@
       return Api.get(url, 600000).then(function (j) {
         if (j.retCode !== 0) throw new Error('x');
         j.result.list.forEach(function (s) {
-          if (s.quoteCoin === 'USDT' && s.contractType === 'LinearPerpetual' && s.status === 'Trading') {
+          if (s.quoteCoin === 'USDT' && s.status === 'Trading' && s.symbol.indexOf('-') < 0) {
             list.push(s.symbol);
             INFO[s.symbol] = { prec: decimals(s.priceFilter && s.priceFilter.tickSize) };
           }
@@ -236,10 +242,15 @@
     page().then(function () {
       if (!list.length) return;
       list.sort();
-      var head = ['BTCUSDT', 'ETHUSDT'].filter(function (s) { return list.indexOf(s) >= 0; });
+      var head = ['BTCUSDT', 'ETHUSDT', 'QQQUSDT', 'SOXXUSDT'].filter(function (s) { return list.indexOf(s) >= 0; });
       SYMS = head.concat(list.filter(function (s) { return head.indexOf(s) < 0; }));
       panels.forEach(function (p) { p.applyPrecision(); });
+      Bus.emit('symbols');
     }).catch(function () {});
+  }
+  function mergeSymbols(arr) {
+    var add = arr.filter(function (x) { return SYMS.indexOf(x) < 0; });
+    if (add.length) { SYMS = SYMS.concat(add); Bus.emit('symbols'); }
   }
 
   // ---------- live feed (one websocket for all panels) ----------
@@ -531,6 +542,7 @@
 
   Panel.prototype.load = function (attempt, retry) {
     var self = this, my = ++this.gen, sym = this.cfg.s;
+    if (!retry) Bus.emit('chartchange');
     this.data = []; this.noMore = false; this.readyAt = Infinity; this.pages = 0; this.moreAt = 0;
     if (!retry) this.showMsg(''); this.vz = 1; this.setProvider();
     this.candles.setData([]); this.volume.setData([]); this.setLegend(null); this.indDirty = true;
@@ -958,6 +970,7 @@
     if (activePanel === p) return;
     if (activePanel) activePanel.root.classList.remove('active');
     activePanel = p; p.root.classList.add('active');
+    Bus.emit('chartchange');
     if (typeof indOpen !== 'undefined' && indOpen) renderInd();
   }
 
@@ -976,7 +989,7 @@
     var idx = panels.indexOf(panel);
     var head = el('div', 'ih', '지표 <small>차트 ' + (idx + 1) + ' \u00B7 ' + panel.cfg.s + ' ' + tfInfo(panel.cfg.tf)[0] + '</small>');
     head.appendChild(el('span', 'sp'));
-    var close = el('button', 'x', '\u2715'); close.type = 'button'; close.onclick = toggleInd; head.appendChild(close);
+    var close = el('button', 'x', '\u2715'); close.type = 'button'; close.onclick = function () { Bus.emit('dockclose'); }; head.appendChild(close);
     var body = el('div', 'ib');
     var add = el('div', 'add');
     [['ma', '+ 이동평균선'], ['vwma', '+ 거래량 가중 이동평균 (VWMA)'], ['alligator', '+ 엘리게이터']].forEach(function (a) {
@@ -1035,19 +1048,7 @@
     it.appendChild(ctl);
     return it;
   }
-  function toggleInd() {
-    var open = !indOpen; closeDialogs();
-    indOpen = open;
-    $('ind').style.display = indOpen ? 'flex' : 'none';
-    $('indBtn').classList.toggle('on', indOpen);
-    if (indOpen) renderInd();
-  }
-  function closeDialogs() {
-    indOpen = false; tplOpen = false;
-    $('ind').style.display = 'none'; $('tpl').style.display = 'none';
-    $('indBtn').classList.remove('on'); $('tplBtn').classList.remove('on');
-  }
-  $('indBtn').onclick = toggleInd;
+  function showInd(f) { indOpen = !!f; $('ind').style.display = f ? 'flex' : 'none'; if (f) renderInd(); }
 
   // ---------- templates: whole-screen setups (layout, symbols, timeframes, indicators) ----------
   var tplOpen = false, tplEdit = null, tplMsg = '';
@@ -1086,7 +1087,7 @@
     var box = $('tpl'); box.innerHTML = '';
     var head = el('div', 'ih', '템플릿 <small>화면 전체 설정</small>');
     head.appendChild(el('span', 'sp'));
-    var close = el('button', 'x', '\u2715'); close.type = 'button'; close.onclick = toggleTpl; head.appendChild(close);
+    var close = el('button', 'x', '\u2715'); close.type = 'button'; close.onclick = function () { Bus.emit('dockclose'); }; head.appendChild(close);
     var body = el('div', 'ib');
 
     var row = el('div', 'row'), name = el('input'); name.type = 'text'; name.placeholder = '새 템플릿 이름 (예: 원웨이장)'; name.id = 'tplName';
@@ -1155,14 +1156,7 @@
     body.appendChild(io);
     box.appendChild(head); box.appendChild(body);
   }
-  function toggleTpl() {
-    var open = !tplOpen; closeDialogs();
-    tplOpen = open;
-    $('tpl').style.display = tplOpen ? 'flex' : 'none';
-    $('tplBtn').classList.toggle('on', tplOpen);
-    if (tplOpen) renderTpl();
-  }
-  $('tplBtn').onclick = toggleTpl;
+  function showTpl(f) { tplOpen = !!f; $('tpl').style.display = f ? 'flex' : 'none'; if (f) renderTpl(); }
 
   // ---------- symbol picker ----------
   var pickFor = null;
@@ -1238,8 +1232,23 @@
   (function loop() { panels.forEach(function (p) { p.tick(); }); requestAnimationFrame(loop); })();
 
   buildTools(); buildLayoutButtons(); applyLayout(); Feed.connect(); loadSymbols();
+  window.Juno = {
+    $: $, el: el, store: store, fmt: fmt, p2: p2, css: css, TFS: TFS, tfInfo: tfInfo, Api: Api, Feed: Feed, REST: REST,
+    state: state, saveState: saveState, INFO: INFO, MA_FN: MA_FN, MA_NAMES: MA_NAMES, LAYOUTS: LAYOUTS,
+    symbols: function () { return SYMS; }, mergeSymbols: mergeSymbols,
+    panels: function () { return panels; }, active: function () { return activePanel || panels[0]; },
+    openSymbol: function (sym) { var p = activePanel || panels[0]; if (p) p.setSymbol(sym); },
+    showInd: showInd, showTpl: showTpl, on: function (e, f) { Bus.on(e, f); }, emit: function (e, a) { Bus.emit(e, a); }
+  };
   window.__juno = { state: state, panels: function () { return panels; }, Draw: Draw, setTool: setTool };
 })();
 </script>
+<script src="side.js"></script>
+<script src="watch.js"></script>
+<script src="book.js"></script>
+<script src="screener.js"></script>
+<script src="alerts.js"></script>
+<script src="tree.js"></script>
+<script src="bar.js"></script>
 </body>
 </html>
