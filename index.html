@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juno Chart</title>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f4f6f9; --fg: #131722; --muted: #6a7384; --line: #e1e5ec;
+    --up: #089981; --down: #f23645; --accent: #2962ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e1117; --panel: #161b24; --fg: #e6e9ef; --muted: #8a93a6; --line: #232a36;
+            --up: #26a69a; --down: #ef5350; --accent: #4c8dff; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); display: flex; flex-direction: column;
+         font: 14px/1.4 -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 14px;
+           border-bottom: 1px solid var(--line); background: var(--panel); }
+  .brand { font-weight: 700; letter-spacing: .02em; }
+  .sym { font-weight: 600; }
+  .sym small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .price { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stat b { color: var(--fg); font-weight: 600; font-size: 13px; }
+  .up { color: var(--up) !important; } .down { color: var(--down) !important; }
+  .spacer { flex: 1; }
+  #status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  #status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  #status.live i { background: var(--up); } #status.err i { background: var(--down); }
+  .tfs { display: flex; gap: 2px; padding: 6px 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tfs button { background: none; border: 0; color: var(--muted); padding: 5px 10px; border-radius: 4px;
+                font: inherit; cursor: pointer; }
+  .tfs button:hover { background: var(--panel); color: var(--fg); }
+  .tfs button.on { color: var(--accent); background: var(--panel); font-weight: 600; }
+  .tfs button:focus-visible { outline: 2px solid var(--accent); }
+  main { flex: 1; min-height: 0; position: relative; }
+  #chart { position: absolute; inset: 0; }
+  #legend { position: absolute; left: 10px; top: 8px; z-index: 5; font-size: 12px; color: var(--muted);
+            font-variant-numeric: tabular-nums; pointer-events: none; }
+  #legend span { margin-right: 10px; } #legend b { font-weight: 600; }
+  #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+         text-align: center; padding: 20px; color: var(--muted); z-index: 6; background: var(--bg); }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">Juno Chart</span>
+  <span class="sym">BTCUSDT <small>Bybit · Perpetual</small></span>
+  <span class="price" id="price">--</span>
+  <span class="stat">24h change<b id="chg">--</b></span>
+  <span class="stat">24h high<b id="hi">--</b></span>
+  <span class="stat">24h low<b id="lo">--</b></span>
+  <span class="stat">24h volume<b id="vol">--</b></span>
+  <span class="spacer"></span>
+  <span id="status"><i></i><span id="stxt">connecting</span></span>
+</header>
+<nav class="tfs" id="tfs" aria-label="Timeframe"></nav>
+<main>
+  <div id="legend"></div>
+  <div id="chart"></div>
+  <div id="msg"></div>
+</main>
+
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SYMBOL = 'BTCUSDT';
+  var REST = 'https://api.bybit.com/v5/market';
+  var WS_URL = 'wss://stream.bybit.com/v5/public/linear';
+  var TFS = [['1m','1'],['5m','5'],['15m','15'],['1h','60'],['4h','240'],['1D','D'],['1W','W']];
+  var tf = '60';
+  try { tf = localStorage.getItem('juno.tf') || '60'; } catch (e) {}
+  if (!TFS.some(function (t) { return t[1] === tf; })) tf = '60';
+
+  var $ = function (id) { return document.getElementById(id); };
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  var fmt = function (n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+
+  // ---------- chart ----------
+  var chart = LightweightCharts.createChart($('chart'), {
+    autoSize: true,
+    layout: { background: { color: css('--bg') }, textColor: css('--muted'), fontSize: 12 },
+    grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
+    rightPriceScale: { borderColor: css('--line') },
+    timeScale: { borderColor: css('--line'), timeVisible: true, secondsVisible: false, rightOffset: 6,
+      tickMarkFormatter: function (t, type) {
+        var d = new Date(t * 1000), p = function (x) { return String(x).padStart(2, '0'); };
+        if (type === 0) return String(d.getFullYear());
+        if (type === 1) return (d.getMonth() + 1) + '/' + d.getDate();
+        if (type === 2) return (d.getMonth() + 1) + '/' + d.getDate();
+        return p(d.getHours()) + ':' + p(d.getMinutes());
+      } },
+    localization: { timeFormatter: function (t) {
+      var d = new Date(t * 1000), p = function (x) { return String(x).padStart(2, '0'); };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+  });
+  var candles = chart.addCandlestickSeries({ priceFormat: { type: 'price', precision: 1, minMove: 0.1 } });
+  var volume = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
+  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
+
+  function applyTheme() {
+    chart.applyOptions({
+      layout: { background: { color: css('--bg') }, textColor: css('--muted') },
+      grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
+      rightPriceScale: { borderColor: css('--line') }, timeScale: { borderColor: css('--line') }
+    });
+    candles.applyOptions({ upColor: css('--up'), downColor: css('--down'), borderVisible: false,
+      wickUpColor: css('--up'), wickDownColor: css('--down') });
+    if (data.length) setVolume();
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+  // ---------- data ----------
+  var data = [];            // ascending by time, seconds
+  var loadingMore = false, noMore = false, gen = 0;
+
+  function rowToBar(r) {
+    return { time: Math.floor(+r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] };
+  }
+  function setVolume() {
+    volume.setData(data.map(function (b) {
+      return { time: b.time, value: b.volume, color: (b.close >= b.open ? css('--up') : css('--down')) + '66' };
+    }));
+  }
+  function showMsg(t) { var m = $('msg'); m.textContent = t || ''; m.style.display = t ? 'flex' : 'none'; }
+  function setStatus(kind, text) { $('status').className = kind; $('stxt').textContent = text; }
+
+  function fetchKlines(end) {
+    var url = REST + '/kline?category=linear&symbol=' + SYMBOL + '&interval=' + tf + '&limit=1000' + (end ? '&end=' + end : '');
+    return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.retCode !== 0) throw new Error(j.retMsg || 'API error');
+      return j.result.list.map(rowToBar).reverse();
+    });
+  }
+
+  function loadInitial() {
+    var my = ++gen;
+    data = []; noMore = false; showMsg('');
+    candles.setData([]); volume.setData([]);
+    fetchKlines().then(function (bars) {
+      if (my !== gen) return;
+      data = bars;
+      candles.setData(data); setVolume();
+      chart.timeScale().fitContent();
+      chart.timeScale().scrollToPosition(6, false);
+      updateLegend(data[data.length - 1]);
+      connectWS();
+    }).catch(function (e) {
+      if (my !== gen) return;
+      showMsg('Could not load Bybit data. ' + (e && e.message ? e.message : '') +
+              ' If you are in a region where Bybit is blocked, a VPN may be needed.');
+      setStatus('err', 'offline');
+    });
+  }
+
+  function loadMore() {
+    if (loadingMore || noMore || !data.length) return;
+    loadingMore = true; var my = gen;
+    fetchKlines(data[0].time * 1000 - 1).then(function (bars) {
+      if (my !== gen) return;
+      if (!bars.length) { noMore = true; return; }
+      var seen = {}; data.forEach(function (b) { seen[b.time] = 1; });
+      data = bars.filter(function (b) { return !seen[b.time]; }).concat(data);
+      candles.setData(data); setVolume();
+    }).catch(function () {}).then(function () { loadingMore = false; });
+  }
+  chart.timeScale().subscribeVisibleLogicalRangeChange(function (r) { if (r && r.from < 30) loadMore(); });
+
+  function upsert(bar) {
+    var last = data[data.length - 1];
+    if (last && bar.time < last.time) return;
+    if (last && bar.time === last.time) data[data.length - 1] = bar; else data.push(bar);
+    candles.update(bar);
+    volume.update({ time: bar.time, value: bar.volume, color: (bar.close >= bar.open ? css('--up') : css('--down')) + '66' });
+  }
+
+  // ---------- legend ----------
+  function updateLegend(b) {
+    if (!b) { $('legend').textContent = ''; return; }
+    var c = b.close >= b.open ? 'up' : 'down';
+    $('legend').innerHTML =
+      '<span>O <b class="' + c + '">' + fmt(b.open, 1) + '</b></span>' +
+      '<span>H <b class="' + c + '">' + fmt(b.high, 1) + '</b></span>' +
+      '<span>L <b class="' + c + '">' + fmt(b.low, 1) + '</b></span>' +
+      '<span>C <b class="' + c + '">' + fmt(b.close, 1) + '</b></span>' +
+      '<span>Vol <b>' + fmt(b.volume, 3) + '</b></span>';
+  }
+  chart.subscribeCrosshairMove(function (p) {
+    var last = data[data.length - 1];
+    if (!p || !p.time || !p.seriesData) return updateLegend(last);
+    var d = p.seriesData.get(candles);
+    if (!d) return updateLegend(last);
+    var v = p.seriesData.get(volume);
+    updateLegend({ open: d.open, high: d.high, low: d.low, close: d.close, volume: v ? v.value : 0 });
+  });
+
+  // ---------- 24h ticker ----------
+  var tk = {};
+  function renderTicker() {
+    if (tk.lastPrice != null) {
+      $('price').textContent = fmt(tk.lastPrice, 1);
+    }
+    if (tk.price24hPcnt != null) {
+      var p = +tk.price24hPcnt * 100;
+      var el = $('chg'); el.textContent = (p >= 0 ? '+' : '') + p.toFixed(2) + '%'; el.className = p >= 0 ? 'up' : 'down';
+      $('price').className = 'price ' + (p >= 0 ? 'up' : 'down');
+    }
+    if (tk.highPrice24h != null) $('hi').textContent = fmt(tk.highPrice24h, 1);
+    if (tk.lowPrice24h != null) $('lo').textContent = fmt(tk.lowPrice24h, 1);
+    if (tk.turnover24h != null) $('vol').textContent = (tk.turnover24h / 1e9).toFixed(2) + 'B USDT';
+  }
+  function loadTicker() {
+    fetch(REST + '/tickers?category=linear&symbol=' + SYMBOL).then(function (r) { return r.json(); }).then(function (j) {
+      var t = j.result && j.result.list && j.result.list[0]; if (!t) return;
+      Object.keys(t).forEach(function (k) { tk[k] = t[k]; });
+      renderTicker();
+    }).catch(function () {});
+  }
+
+  // ---------- websocket ----------
+  var ws = null, pingTimer = null, retry = 0, retryTimer = null, wsTf = null;
+  function connectWS() {
+    clearTimeout(retryTimer);
+    if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} }
+    clearInterval(pingTimer);
+    wsTf = tf;
+    setStatus('', 'connecting');
+    ws = new WebSocket(WS_URL);
+    ws.onopen = function () {
+      retry = 0;
+      ws.send(JSON.stringify({ op: 'subscribe', args: ['kline.' + tf + '.' + SYMBOL, 'tickers.' + SYMBOL] }));
+      pingTimer = setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ op: 'ping' })); }, 20000);
+      setStatus('live', 'live');
+    };
+    ws.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (!m.topic || !m.data) return;
+      if (m.topic.indexOf('kline.') === 0 && wsTf === tf) {
+        m.data.forEach(function (k) {
+          upsert({ time: Math.floor(k.start / 1000), open: +k.open, high: +k.high, low: +k.low, close: +k.close, volume: +k.volume });
+        });
+        var last = data[data.length - 1]; if (last) updateLegend(last);
+      } else if (m.topic.indexOf('tickers.') === 0) {
+        Object.keys(m.data).forEach(function (k) { tk[k] = m.data[k]; });
+        renderTicker();
+      }
+    };
+    ws.onclose = function () {
+      clearInterval(pingTimer);
+      setStatus('err', 'reconnecting');
+      retry = Math.min(retry + 1, 6);
+      retryTimer = setTimeout(connectWS, 1000 * Math.pow(2, retry - 1));
+    };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+
+  // ---------- timeframe buttons ----------
+  function renderTfs() {
+    var nav = $('tfs'); nav.innerHTML = '';
+    TFS.forEach(function (t) {
+      var b = document.createElement('button');
+      b.textContent = t[0]; b.type = 'button';
+      if (t[1] === tf) b.className = 'on';
+      b.onclick = function () {
+        if (tf === t[1]) return;
+        tf = t[1]; try { localStorage.setItem('juno.tf', tf); } catch (e) {}
+        renderTfs(); loadInitial();
+      };
+      nav.appendChild(b);
+    });
+  }
+
+  applyTheme(); renderTfs(); loadTicker(); loadInitial();
+})();
+</script>
+</body>
+</html>
