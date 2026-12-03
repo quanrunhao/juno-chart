@@ -1000,9 +1000,40 @@
     hint(HINTS[t] || ''); Draw.ver++;
   }
   function deleteSelected() { if (sel) { Draw.remove(sel.s, sel.id); sel = null; } }
+  // 키보드로 시간 단위 바꾸기: 숫자(분) + 선택 글자 m/h/d/w. 예) 5, 60, 4h, 1d, w
+  var tfBuf = '', tfTimer = null, tfBox = null;
+  function tfParse(b) {
+    var m = /^(\d*)([mhdw]?)$/.exec(b); if (!m || !b) return null;
+    var n = m[1] ? parseInt(m[1], 10) : 1, u = m[2], min;
+    if (u === 'd') { if (n !== 1) return null; return 'D'; }
+    if (u === 'w') { if (n !== 1) return null; return 'W'; }
+    min = u === 'h' ? n * 60 : n;
+    if (min === 1440) return 'D';
+    return ['1', '5', '15', '60', '240'].indexOf(String(min)) >= 0 ? String(min) : null;
+  }
+  function tfShow(txt, bad) {
+    if (!tfBox) { tfBox = el('div'); tfBox.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:300;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:8px 16px;font-size:20px;font-weight:700;box-shadow:0 6px 20px #0006;pointer-events:none'; document.body.appendChild(tfBox); }
+    tfBox.style.display = txt ? 'block' : 'none'; tfBox.textContent = txt; tfBox.style.color = bad ? 'var(--down)' : 'var(--fg)';
+  }
+  function tfEnd(apply) {
+    clearTimeout(tfTimer); var b = tfBuf; tfBuf = '';
+    var tf = apply ? tfParse(b) : null;
+    if (apply && b && activePanel) {
+      if (tf) { tfShow(tfInfo(tf)[0]); activePanel.setTf(tf); }
+      else tfShow(b + ' · 지원하지 않는 시간', true);
+      tfTimer = setTimeout(function () { tfShow(''); }, 900);
+    } else tfShow('');
+  }
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && activePanel) {
+      var k = e.key.toLowerCase();
+      if (/^[0-9]$/.test(k)) { tfBuf += k; tfShow(tfBuf + ' 분'); clearTimeout(tfTimer); tfTimer = setTimeout(function () { tfEnd(true); }, 900); e.preventDefault(); return; }
+      if (/^[mhdw]$/.test(k) && /^\d*$/.test(tfBuf)) { tfBuf += k; tfEnd(true); e.preventDefault(); return; }
+      if (tfBuf && e.key === 'Enter') { tfEnd(true); e.preventDefault(); return; }
+      if (tfBuf && (e.key === 'Escape' || e.key === 'Backspace')) { if (e.key === 'Backspace' && tfBuf.length > 1) { tfBuf = tfBuf.slice(0, -1); tfShow(tfBuf + ' 분'); } else tfEnd(false); e.preventDefault(); return; }
+    }
     if (e.key === 'Escape') { if (tool !== 'cursor' || creating) setTool('cursor'); else { sel = null; Draw.ver++; } closePicker(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); deleteSelected(); }
   });
