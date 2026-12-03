@@ -12,18 +12,22 @@
     var p = J.active(); if (!p) return '';
     var g = J.getSel();
     return [p.cfg.s, panelsIdx(p), (p.cfg.ind || []).map(function (i) { return i.id + J.indName(i) + (i.vis ? 1 : 0); }).join(','),
-      J.Draw.list(p.cfg.s).map(function (d) { return d.id + (d.hid ? 1 : 0) + (d.txt || '') + (d.col || ''); }).join(','),
+      J.Draw.list(p.cfg.s).map(function (d) { return d.id + (d.hid ? 1 : 0) + (d.lock ? 'L' : '') + (d.txt || '') + (d.col || ''); }).join(','),
       g.draw ? g.draw.id : '', g.ind ? g.ind.ind.id : ''].join('|');
   }
   function panelsIdx(p) { return J.panels().indexOf(p) + 1; }
 
-  function row(label, color, hidden, selected, onSel, onEye, onDel) {
+  function row(label, color, hidden, selected, onSel, onEye, onDel, lock) {
     var r = el('div', 'lyr' + (selected ? ' sel' : '') + (hidden ? ' off' : ''));
     var dot = el('i'); if (color) dot.style.background = color; r.appendChild(dot);
     var nm = el('span', 'nm', ''); nm.textContent = label; r.appendChild(nm);
     var eye = el('button', 'eye', hidden ? EYE_OFF : EYE); eye.type = 'button'; eye.title = hidden ? '보이기' : '숨기기';
     eye.onclick = function (e) { e.stopPropagation(); onEye(); };
     var del = el('button', 'x', '✕'); del.type = 'button'; del.title = '삭제'; del.onclick = function (e) { e.stopPropagation(); onDel(); };
+    if (lock) {
+      var lk = el('button', 'lk', lock.on ? '🔒' : '🔓'); lk.type = 'button'; lk.title = lock.on ? '고정 풀기' : '고정하기'; lk.style.opacity = lock.on ? 1 : .4;
+      lk.onclick = function (e) { e.stopPropagation(); lock.fn(); }; r.appendChild(lk);
+    }
     r.appendChild(eye); r.appendChild(del); r.onclick = onSel;
     return r;
   }
@@ -48,7 +52,7 @@
       list.appendChild(row(drawName(d), d.col || J.css('--accent'), !!d.hid, g.draw && g.draw.id === d.id,
         function () { if (d.hid) { d.hid = false; J.Draw.save(); } J.selectDraw(p.cfg.s, d.id); },
         function () { d.hid = !d.hid; J.Draw.save(); },
-        function () { J.deleteDraw(p.cfg.s, d.id); }));
+        function () { J.deleteDraw(p.cfg.s, d.id); }, { on: !!d.lock, fn: function () { d.lock = !d.lock; J.Draw.save(); } }));
     });
   }
   function start() { if (!timer) timer = setInterval(function () { if (sigOf() !== lastSig) render(); }, 300); }

@@ -946,7 +946,7 @@
       ctx.font = '600 12px sans-serif'; ctx.textAlign = lbl.al; ctx.fillStyle = accent;
       ctx.fillText(d.txt, lbl.x, lbl.y); ctx.textAlign = 'left';
     }
-    if (isSel) {
+    if (isSel && !d.lock) {
       ctx.fillStyle = css('--bg'); ctx.strokeStyle = accent; ctx.lineWidth = 2;
       handles.forEach(function (h) { ctx.beginPath(); ctx.arc(h.x, h.y, (window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 9 : 5, 0, 6.2832); ctx.fill(); ctx.stroke(); });
     }
@@ -1046,7 +1046,7 @@
       if (tool === 'cursor') {
         var h = self.hit(p.x, p.y);
         if (!h) { ov.style.pointerEvents = 'none'; ov.style.cursor = ''; }
-        else ov.style.cursor = h.mode === 'move' ? 'move' : 'pointer';
+        else ov.style.cursor = h.d.lock ? 'default' : h.mode === 'move' ? 'move' : 'pointer';
       }
     });
     ov.addEventListener('pointerleave', function () { self.mouse = null; self.sig = ''; });
@@ -1059,6 +1059,7 @@
         var h = self.hit(p.x, p.y);
         if (!h) { sel = null; Draw.ver++; ov.style.pointerEvents = 'none'; return; }
         sel = { s: self.cfg.s, id: h.d.id }; Draw.ver++;
+        if (h.d.lock) { ov.style.pointerEvents = tool === 'cursor' ? 'none' : 'auto'; return; }   // 고정된 그림은 선택만 되고 움직이지 않음
         self.drag = { d: h.d, mode: h.mode, k: h.k, start: p, orig: JSON.parse(JSON.stringify(h.d.pts)), moved: false };
         return;
       }
@@ -1217,6 +1218,8 @@
       var ml = el('label', '', '중앙선 '), mc = el('input'); mc.type = 'checkbox'; mc.checked = !!d.mid;
       mc.onchange = function () { d.mid = mc.checked; Draw.save(); }; ml.appendChild(mc); box.appendChild(ml);
     }
+    var kl = el('label', '', '🔒 고정 '), kc = el('input'); kc.type = 'checkbox'; kc.checked = !!d.lock; kc.title = '고정하면 실수로 움직이거나 크기가 바뀌지 않습니다';
+    kc.onchange = function () { d.lock = kc.checked; Draw.save(); }; kl.appendChild(kc); box.appendChild(kl);
     var del = el('button', '', '삭제'); del.type = 'button'; del.onclick = deleteSelected; box.appendChild(del);
     box.style.display = 'flex';
     if (focusEditor) { focusEditor = false; setTimeout(function () { ti.focus(); ti.select(); }, 0); }
