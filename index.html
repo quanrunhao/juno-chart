@@ -91,23 +91,35 @@
   .ibtn:hover, .ibtn.on { background: var(--hover); border-color: var(--accent); }
   .legend2 { top: 24px; max-width: calc(100% - 90px); }
   .legend2 span { white-space: nowrap; display: inline-block; }
-  #ind { position: fixed; right: 12px; top: 50px; z-index: 90; width: 330px; max-width: calc(100vw - 24px); max-height: calc(100vh - 70px);
+  .dlg { position: fixed; right: 12px; top: 50px; z-index: 90; width: 330px; max-width: calc(100vw - 24px); max-height: calc(100vh - 70px);
          display: none; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #0007; }
-  #ind .ih { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
-  #ind .ih small { color: var(--muted); font-weight: 400; }
-  #ind .ib { overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  #ind .add { display: flex; gap: 6px; flex-wrap: wrap; }
-  #ind .add button, #ind .x { background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; cursor: pointer; }
-  #ind .add button:hover, #ind .x:hover { background: var(--hover); }
-  #ind .item { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-  #ind .it { display: flex; align-items: center; gap: 8px; }
-  #ind .it b { flex: 1; font-size: 13px; }
-  #ind .ctl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--muted); }
-  #ind .ctl label { display: flex; align-items: center; gap: 4px; }
-  #ind input[type=number], #ind select { width: 62px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; font: inherit; }
-  #ind select { width: auto; }
-  #ind input[type=color] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; border-radius: 4px; }
-  #ind .empty { color: var(--muted); font-size: 13px; padding: 6px 0; }
+  .dlg .ih { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .dlg .ih small { color: var(--muted); font-weight: 400; }
+  .dlg .ib { overflow-y: auto; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .dlg .add { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dlg .add button, .dlg .x { background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; cursor: pointer; }
+  .dlg .add button:hover, .dlg .x:hover { background: var(--hover); }
+  .dlg .item { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .dlg .it { display: flex; align-items: center; gap: 8px; }
+  .dlg .it b { flex: 1; font-size: 13px; }
+  .dlg .ctl { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--muted); }
+  .dlg .ctl label { display: flex; align-items: center; gap: 4px; }
+  .dlg input[type=number], .dlg select { width: 62px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; font: inherit; }
+  .dlg select { width: auto; }
+  .dlg input[type=color] { width: 28px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; border-radius: 4px; }
+  .dlg input[type=text], .dlg textarea { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 5px 8px; font: inherit; width: 100%; }
+  .dlg textarea { height: 90px; resize: vertical; font-size: 11px; }
+  .dlg .pri { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .dlg .pri:hover { background: var(--accent); filter: brightness(1.1); }
+  .dlg .danger { background: var(--down); color: #fff; border-color: var(--down); }
+  .dlg .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dlg .acts button { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+  .dlg .acts button.pri { background: var(--accent); }
+  .dlg .acts button.danger { background: var(--down); }
+  .dlg .sum { font-size: 12px; color: var(--muted); }
+  .dlg .row { display: flex; gap: 6px; }
+  .dlg .chk { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .dlg .empty { color: var(--muted); font-size: 13px; padding: 6px 0; }
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
@@ -116,6 +128,7 @@
 <div id="top">
   <span class="brand">Juno Chart</span>
   <div id="layouts" aria-label="Layout"></div>
+  <button id="tplBtn" class="ibtn" type="button" title="Templates: save and apply whole screen setups">Templates</button>
   <button id="indBtn" class="ibtn" type="button" title="Indicators (applies to the highlighted chart)">fx Indicators</button>
   <span class="sp"></span>
   <span id="status"><i></i><span id="stxt">connecting</span></span>
@@ -124,7 +137,8 @@
   <div id="tools" aria-label="Drawing tools"></div>
   <div id="grid"></div>
 </div>
-<div id="ind"></div>
+<div id="ind" class="dlg"></div>
+<div id="tpl" class="dlg"></div>
 <div id="pick"><input id="pickQ" type="text" placeholder="Search symbol (e.g. SOL)" autocomplete="off"><div id="pickList"></div></div>
 <div id="hint"></div>
 
@@ -1022,12 +1036,133 @@
     return it;
   }
   function toggleInd() {
-    indOpen = !indOpen;
+    var open = !indOpen; closeDialogs();
+    indOpen = open;
     $('ind').style.display = indOpen ? 'flex' : 'none';
     $('indBtn').classList.toggle('on', indOpen);
     if (indOpen) renderInd();
   }
+  function closeDialogs() {
+    indOpen = false; tplOpen = false;
+    $('ind').style.display = 'none'; $('tpl').style.display = 'none';
+    $('indBtn').classList.remove('on'); $('tplBtn').classList.remove('on');
+  }
   $('indBtn').onclick = toggleInd;
+
+  // ---------- templates: whole-screen setups (layout, symbols, timeframes, indicators) ----------
+  var tplOpen = false, tplEdit = null, tplMsg = '';
+  var Tpl = { list: store('juno.tpl') || [], save: function () { store('juno.tpl', this.list); } };
+  if (!Array.isArray(Tpl.list)) Tpl.list = [];
+  var keepSyms = store('juno.tplKeep') === true;
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function snapshot() {
+    var L = LAYOUTS[state.layout];
+    return { layout: state.layout, panels: state.panels.slice(0, L.n).map(function (p) { return clone({ s: p.s, tf: p.tf, ind: p.ind || [] }); }) };
+  }
+  function applyTpl(t) {
+    if (!LAYOUTS[t.layout]) return;
+    var keep = state.panels.map(function (p) { return p.s; });
+    state.layout = t.layout;
+    t.panels.forEach(function (tp, i) {
+      var c = clone(tp); c.tf = tfInfo(c.tf)[1]; if (!Array.isArray(c.ind)) c.ind = [];
+      if (keepSyms) c.s = keep[i];
+      state.panels[i] = c;
+    });
+    saveState(); buildLayoutButtons(); applyLayout();
+    if (indOpen) renderInd();
+  }
+  function tplSummary(t) {
+    var n = 0, parts = t.panels.map(function (p) { n += (p.ind || []).length; return p.s.replace('USDT', '') + ' ' + tfInfo(p.tf)[0]; });
+    return t.panels.length + (t.panels.length === 1 ? ' chart' : ' charts') + ' \u00B7 ' + parts.join(', ') + ' \u00B7 ' + n + (n === 1 ? ' indicator' : ' indicators');
+  }
+  function armBtn(btn, label, action) {
+    btn.onclick = function () {
+      if (btn.dataset.arm === '1') { action(); return; }
+      var old = btn.textContent; btn.dataset.arm = '1'; btn.textContent = label; btn.classList.add('danger');
+      setTimeout(function () { if (btn.isConnected) { btn.dataset.arm = ''; btn.textContent = old; btn.classList.remove('danger'); } }, 2500);
+    };
+  }
+  function renderTpl() {
+    var box = $('tpl'); box.innerHTML = '';
+    var head = el('div', 'ih', 'Templates <small>whole screen setups</small>');
+    head.appendChild(el('span', 'sp'));
+    var close = el('button', 'x', '\u2715'); close.type = 'button'; close.onclick = toggleTpl; head.appendChild(close);
+    var body = el('div', 'ib');
+
+    var row = el('div', 'row'), name = el('input'); name.type = 'text'; name.placeholder = 'New template name (e.g. One-way market)'; name.id = 'tplName';
+    var saveBtn = el('button', 'x pri', 'Save'); saveBtn.type = 'button'; saveBtn.title = 'Save the current screen as a new template';
+    function doSave() {
+      var nm = name.value.trim() || 'Template ' + (Tpl.list.length + 1), sn = snapshot();
+      Tpl.list.push({ id: 't' + Date.now().toString(36), name: nm, layout: sn.layout, panels: sn.panels });
+      Tpl.save(); tplMsg = 'Saved "' + nm + '"'; renderTpl();
+    }
+    saveBtn.onclick = doSave; name.onkeydown = function (e) { if (e.key === 'Enter') doSave(); };
+    row.appendChild(name); row.appendChild(saveBtn); body.appendChild(row);
+
+    var kl = el('label', 'chk'), kc = el('input'); kc.type = 'checkbox'; kc.checked = keepSyms;
+    kc.onchange = function () { keepSyms = kc.checked; store('juno.tplKeep', keepSyms); };
+    kl.appendChild(kc); kl.appendChild(document.createTextNode('Keep my current symbols when applying (use only layout, timeframes and indicators)'));
+    body.appendChild(kl);
+    if (tplMsg) { body.appendChild(el('div', 'sum', tplMsg)); tplMsg = ''; }
+
+    if (!Tpl.list.length) body.appendChild(el('div', 'empty', 'No templates yet. Set up the screen the way you want, type a name above and press Save.'));
+    Tpl.list.forEach(function (t, idx) {
+      var it = el('div', 'item'), top = el('div', 'it');
+      if (tplEdit === t.id) {
+        var ri = el('input'); ri.type = 'text'; ri.value = t.name;
+        function done() { t.name = ri.value.trim() || t.name; tplEdit = null; Tpl.save(); renderTpl(); }
+        ri.onkeydown = function (e) { if (e.key === 'Enter') done(); if (e.key === 'Escape') { tplEdit = null; renderTpl(); } };
+        ri.onblur = done; top.appendChild(ri); setTimeout(function () { ri.focus(); ri.select(); }, 0);
+      } else top.appendChild(el('b', '', '')), top.lastChild.textContent = t.name;
+      it.appendChild(top);
+      it.appendChild(el('div', 'sum', tplSummary(t)));
+      var acts = el('div', 'acts');
+      var ap = el('button', 'pri', 'Apply'); ap.type = 'button'; ap.onclick = function () { applyTpl(t); };
+      var up = el('button', '', 'Update'); up.type = 'button'; up.title = 'Overwrite this template with the current screen';
+      armBtn(up, 'Overwrite?', function () { var sn = snapshot(); t.layout = sn.layout; t.panels = sn.panels; Tpl.save(); tplMsg = 'Updated "' + t.name + '"'; renderTpl(); });
+      var rn = el('button', '', 'Rename'); rn.type = 'button'; rn.onclick = function () { tplEdit = t.id; renderTpl(); };
+      var dl = el('button', '', 'Delete'); dl.type = 'button';
+      armBtn(dl, 'Sure?', function () { Tpl.list.splice(idx, 1); Tpl.save(); renderTpl(); });
+      [ap, up, rn, dl].forEach(function (b) { acts.appendChild(b); });
+      var mv = el('button', '', '\u2191'); mv.type = 'button'; mv.title = 'Move up';
+      mv.onclick = function () { if (idx > 0) { var x = Tpl.list.splice(idx, 1)[0]; Tpl.list.splice(idx - 1, 0, x); Tpl.save(); renderTpl(); } };
+      acts.appendChild(mv);
+      it.appendChild(acts); body.appendChild(it);
+    });
+
+    // move templates between devices as text
+    var io = el('div', 'item'), ta = el('textarea'); ta.placeholder = 'Export: press "Copy all". Import: paste exported text here, then press "Import".';
+    var ia = el('div', 'acts');
+    var ex = el('button', '', 'Copy all'); ex.type = 'button';
+    ex.onclick = function () {
+      ta.value = JSON.stringify(Tpl.list); ta.select();
+      try { navigator.clipboard.writeText(ta.value).then(function () {}, function () {}); } catch (e) {}
+    };
+    var im = el('button', '', 'Import'); im.type = 'button';
+    im.onclick = function () {
+      try {
+        var arr = JSON.parse(ta.value); if (!Array.isArray(arr)) throw new Error('x'); var added = 0;
+        arr.forEach(function (t) {
+          if (t && typeof t.name === 'string' && LAYOUTS[t.layout] && Array.isArray(t.panels) && t.panels.length) {
+            Tpl.list.push({ id: 't' + Date.now().toString(36) + added, name: t.name, layout: t.layout, panels: clone(t.panels) }); added++;
+          }
+        });
+        Tpl.save(); tplMsg = 'Imported ' + added + ' template(s)'; renderTpl();
+      } catch (e) { tplMsg = 'Could not read that text'; renderTpl(); }
+    };
+    ia.appendChild(ex); ia.appendChild(im);
+    io.appendChild(el('div', 'sum', 'Move to another device')); io.appendChild(ta); io.appendChild(ia);
+    body.appendChild(io);
+    box.appendChild(head); box.appendChild(body);
+  }
+  function toggleTpl() {
+    var open = !tplOpen; closeDialogs();
+    tplOpen = open;
+    $('tpl').style.display = tplOpen ? 'flex' : 'none';
+    $('tplBtn').classList.toggle('on', tplOpen);
+    if (tplOpen) renderTpl();
+  }
+  $('tplBtn').onclick = toggleTpl;
 
   // ---------- symbol picker ----------
   var pickFor = null;
