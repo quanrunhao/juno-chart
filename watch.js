@@ -205,29 +205,66 @@
   var hue = function (b) { var h = 0; for (var i = 0; i < b.length; i++) h = (h * 31 + b.charCodeAt(i)) % 360; return h; };
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var PIN = '<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/></svg>';
+  var ICON_OK = {};   // 코인 이름 -> 아이콘이 있으면 true, 없으면 false (없는 아이콘은 다시 요청하지 않는다)
 
-  function rowHtml(r) {
-    if (r.h) return '<div class="wh" data-k="' + r.k + '"><i>' + (r.col ? '▸' : '▾') + '</i>' + r.label + ' <small>' + r.n + (r.sub ? ' · ' + r.sub : '') + '</small></div>';
-    var s = r.s, m = T.map[s], mt = meta(s), a = J.active(), isCur = a && a.cfg.s === s;
-    var pct = m.pct, c = pct >= 0 ? 'up' : 'down';
-    var star = W.favs.indexOf(s) >= 0, pin = W.pins.indexOf(s) >= 0;
-    var img = mt.cls === 'crypto' ? '<img loading="lazy" alt="" src="https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@0.18.1/32/color/' + coreBase(mt.base).toLowerCase() + '.png" onerror="this.remove()">' : '';
-    return '<div class="wr' + (isCur ? ' cur' : '') + '" data-s="' + s + '" title="' + esc(mt.name || mt.base) + '">' +
-      '<button class="wst' + (star ? ' on' : '') + '" data-a="star" title="즐겨찾기">' + (star ? '★' : '☆') + '</button>' +
-      '<span class="wi" style="background:hsl(' + hue(mt.base) + ',45%,42%)">' + esc(mt.base.charAt(0)) + img + '</span>' +
-      '<span class="wn"><b>' + esc(mt.base) + '</b><i class="wt" data-a="tag" title="눌러서 분류 이름 바꾸기">' + esc(mt.tag) + '</i></span>' +
-      '<span class="wp">' + fmtPrice(s, m.last) + '</span>' +
-      '<span class="wc ' + c + '">' + (isFinite(pct) ? (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%' : '--') + '</span>' +
-      '<span class="wv">' + fmtTurn(m.turn) + '</span>' +
-      '<button class="wpin' + (pin ? ' on' : '') + '" data-a="pin" title="맨 위에 고정">' + PIN + '</button></div>';
+  // 줄 요소는 한 번 만들고 계속 재사용한다. 값이 바뀐 칸의 글자만 바꾸므로 아이콘이 깜빡이지 않는다.
+  function mkRow() {
+    var e = el('div', 'wr');
+    e.innerHTML = '<button class="wst" data-a="star" title="즐겨찾기"></button><span class="wi"></span>' +
+      '<span class="wn"><b></b><i class="wt" data-a="tag" title="눌러서 분류 이름 바꾸기"></i></span>' +
+      '<span class="wp"></span><span class="wc"></span><span class="wv"></span>' +
+      '<button class="wpin" data-a="pin" title="맨 위에 고정">' + PIN + '</button>';
+    var k = e.children;
+    e._r = { st: k[0], ic: k[1], b: k[2].children[0], tag: k[2].children[1], p: k[3], c: k[4], v: k[5], pin: k[6] };
+    e._v = {};
+    return e;
   }
+  function setT(e, key, node, val) { if (e._v[key] !== val) { e._v[key] = val; node.textContent = val; } }
+  function setIcon(e, mt) {
+    var ic = e._r.ic, cb = coreBase(mt.base);
+    ic.style.background = 'hsl(' + hue(mt.base) + ',45%,42%)'; ic.textContent = mt.base.charAt(0);
+    if (mt.cls !== 'crypto' || ICON_OK[cb] === false) return;
+    var img = new Image(); img.alt = ''; img.style.opacity = ICON_OK[cb] ? 1 : 0;
+    img.onload = function () { ICON_OK[cb] = true; img.style.opacity = 1; };
+    img.onerror = function () { ICON_OK[cb] = false; img.remove(); };
+    img.src = 'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@0.18.1/32/color/' + cb.toLowerCase() + '.png';
+    ic.appendChild(img);
+  }
+  function fillRow(e, s) {
+    var m = T.map[s], mt = meta(s), a = J.active(), r = e._r, v = e._v;
+    e.dataset.s = s;
+    var cur = !!(a && a.cfg.s === s); if (v.cur !== cur) { v.cur = cur; e.classList.toggle('cur', cur); }
+    var star = W.favs.indexOf(s) >= 0; if (v.star !== star) { v.star = star; r.st.classList.toggle('on', star); r.st.textContent = star ? '★' : '☆'; }
+    var pin = W.pins.indexOf(s) >= 0; if (v.pin !== pin) { v.pin = pin; r.pin.classList.toggle('on', pin); }
+    if (v.base !== mt.base) { v.base = mt.base; r.b.textContent = mt.base; e.title = mt.name || mt.base; setIcon(e, mt); }
+    setT(e, 'tag', r.tag, mt.tag);
+    setT(e, 'p', r.p, fmtPrice(s, m.last));
+    var pct = m.pct, ptxt = isFinite(pct) ? (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%' : '--';
+    setT(e, 'c', r.c, ptxt);
+    var cc = 'wc ' + (pct >= 0 ? 'up' : 'down'); if (v.cc !== cc) { v.cc = cc; r.c.className = cc; }
+    setT(e, 'v', r.v, fmtTurn(m.turn));
+  }
+  var pool = {};
   var raf = 0;
   function paint() {
     var v = els.view, st = v.scrollTop, vh = v.clientHeight;
     var first = Math.max(0, Math.floor(st / H) - 3), last = Math.min(rows.length, Math.ceil((st + vh) / H) + 3);
     els.space.style.height = rows.length * H + 'px';
     els.layer.style.transform = 'translateY(' + first * H + 'px)';
-    els.layer.innerHTML = rows.slice(first, last).map(rowHtml).join('');
+    var np = {}, list = [];
+    rows.slice(first, last).forEach(function (r) {
+      var key = r.h ? 'h' + r.k : 's' + r.s, e = pool[key];
+      if (r.h) {
+        if (!e) { e = el('div', 'wh'); e.dataset.k = r.k; }
+        var h = '<i>' + (r.col ? '▸' : '▾') + '</i>' + r.label + ' <small>' + r.n + (r.sub ? ' · ' + r.sub : '') + '</small>';
+        if (e._h !== h) { e._h = h; e.innerHTML = h; }
+      } else { if (!e) e = mkRow(); fillRow(e, r.s); }
+      np[key] = e; list.push(e);
+    });
+    pool = np;
+    var ref = els.layer.firstChild;
+    list.forEach(function (e) { if (e === ref) ref = ref.nextSibling; else els.layer.insertBefore(e, ref); });
+    while (ref) { var nx = ref.nextSibling; els.layer.removeChild(ref); ref = nx; }
   }
   function refresh() { if (!shown) return; build(); paint(); }
 
