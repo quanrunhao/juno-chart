@@ -147,6 +147,36 @@
   }
   function saveState() { store('juno.state', state); }
 
+  // ---------- API helper: queued, cached, retries when Bybit says "Too many visits" ----------
+  var Api = {
+    q: [], busy: false, last: 0, cool: 0, cache: {},
+    get: function (url, ttl) {
+      var self = this, c = this.cache[url];
+      if (ttl && c && Date.now() - c.t < ttl) return c.p;
+      var p = new Promise(function (res, rej) { self.q.push({ url: url, res: res, rej: rej, tries: 0 }); self.pump(); });
+      if (ttl) { this.cache[url] = { t: Date.now(), p: p }; p.catch(function () { delete self.cache[url]; }); }
+      return p;
+    },
+    pump: function () {
+      var self = this;
+      if (this.busy || !this.q.length) return;
+      this.busy = true;
+      var job = this.q.shift(), wait = Math.max(0, this.last + 120 - Date.now(), this.cool - Date.now());
+      setTimeout(function () {
+        self.last = Date.now();
+        fetch(job.url).then(function (r) {
+          return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { status: r.status, j: j, t: t }; });
+        }).then(function (o) {
+          var limited = o.status === 403 || o.status === 429 || /too many visits|rate limit/i.test(o.t) ||
+                        (o.j && (o.j.retCode === 10006 || o.j.retCode === 10018));
+          if (limited && job.tries < 4) { job.tries++; self.cool = Date.now() + 1500 * job.tries; self.q.unshift(job); }
+          else if (o.j) job.res(o.j);
+          else job.rej(new Error(limited ? 'Bybit rate limit (too many requests)' : 'HTTP ' + o.status));
+        }).catch(function (e) { job.rej(e); }).then(function () { self.busy = false; self.pump(); });
+      }, wait);
+    }
+  };
+
   // ---------- symbols ----------
   var SYMS = ['BTCUSDT', 'ETHUSDT'];
   var INFO = { BTCUSDT: { prec: 1 }, ETHUSDT: { prec: 2 } };
@@ -154,7 +184,7 @@
     var list = [], pages = 0;
     function page(cursor) {
       var url = REST + '/instruments-info?category=linear&limit=1000' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
-      return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      return Api.get(url, 600000).then(function (j) {
         if (j.retCode !== 0) throw new Error('x');
         j.result.list.forEach(function (s) {
           if (s.quoteCoin === 'USDT' && s.contractType === 'LinearPerpetual' && s.status === 'Trading') {
@@ -396,7 +426,7 @@
 
   Panel.prototype.fetchKlines = function (end) {
     var url = REST + '/kline?category=linear&symbol=' + this.cfg.s + '&interval=' + this.cfg.tf + '&limit=1000' + (end ? '&end=' + end : '');
-    return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+    return Api.get(url, end ? 0 : 20000).then(function (j) {
       if (j.retCode !== 0) throw new Error(j.retMsg || 'API error');
       return j.result.list.map(function (r) {
         return { time: Math.floor(+r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] };
@@ -404,9 +434,10 @@
     });
   };
 
-  Panel.prototype.load = function () {
+  Panel.prototype.load = function (attempt, retry) {
     var self = this, my = ++this.gen, sym = this.cfg.s;
-    this.data = []; this.noMore = false; this.showMsg(''); this.vz = 1; this.setProvider();
+    this.data = []; this.noMore = false; this.readyAt = Infinity; this.pages = 0; this.moreAt = 0;
+    if (!retry) this.showMsg(''); this.vz = 1; this.setProvider();
     this.candles.setData([]); this.volume.setData([]); this.setLegend(null);
     this.priceEl.textContent = '--'; this.chgEl.textContent = '';
     if (this.unK) this.unK(); if (this.unT) this.unT();
@@ -429,26 +460,32 @@
       self.data = bars;
       self.applyPrecision();
       self.candles.setData(bars); self.setVolume();
-      self.chart.timeScale().fitContent();
-      self.chart.timeScale().scrollToPosition(6, false);
+      self.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 160), to: bars.length + 8 });
+      self.readyAt = Date.now() + 1500; self.pages = 0;
       self.setLegend(bars[bars.length - 1]);
     }).catch(function (e) {
       if (my !== self.gen) return;
-      self.showMsg('Could not load Bybit data. ' + (e && e.message ? e.message : '') + ' If Bybit is blocked in your region, a VPN may be needed.');
+      attempt = attempt || 0;
+      var why = e && e.message ? e.message : '';
+      if (attempt < 5) {
+        self.showMsg('Bybit is busy or unreachable (' + why + '). Retrying\u2026');
+        setTimeout(function () { if (my === self.gen) self.load(attempt + 1, true); }, 3000 * (attempt + 1));
+      } else self.showMsg('Could not load Bybit data. ' + why + ' If Bybit is blocked in your region, a VPN may be needed. Re-select the symbol to try again.');
     });
   };
 
   Panel.prototype.loadMore = function () {
     var self = this, my = this.gen;
     if (this.loadingMore || this.noMore || !this.data.length) return;
-    this.loadingMore = true;
+    if (Date.now() < this.readyAt || Date.now() < this.moreAt || this.pages >= 8) return;
+    this.loadingMore = true; this.pages++; this.moreAt = Date.now() + 2000;
     this.fetchKlines(this.data[0].time * 1000 - 1).then(function (bars) {
       if (my !== self.gen) return;
       if (!bars.length) { self.noMore = true; return; }
       var seen = {}; self.data.forEach(function (b) { seen[b.time] = 1; });
       self.data = bars.filter(function (b) { return !seen[b.time]; }).concat(self.data);
       self.candles.setData(self.data); self.setVolume();
-    }).catch(function () {}).then(function () { self.loadingMore = false; });
+    }).catch(function () { self.moreAt = Date.now() + 15000; self.pages--; }).then(function () { self.loadingMore = false; });
   };
 
   Panel.prototype.upsert = function (bar) {
@@ -798,7 +835,7 @@
   // ---------- 24h ticker ----------
   var TK = {};
   function loadTicker(sym) {
-    fetch(REST + '/tickers?category=linear&symbol=' + sym).then(function (r) { return r.json(); }).then(function (j) {
+    Api.get(REST + '/tickers?category=linear&symbol=' + sym, 5000).then(function (j) {
       var t = j.result && j.result.list && j.result.list[0]; if (!t) return;
       var s = TK[sym] || (TK[sym] = {});
       Object.keys(t).forEach(function (k) { s[k] = t[k]; });
