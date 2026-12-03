@@ -1093,6 +1093,19 @@
       down(e);
     }, true);
 
+    // 차트 라이브러리는 터치 이벤트로 차트를 움직이므로, 그림을 만질 때는 터치 이벤트도 차트로 못 가게 막는다
+    var blockTouch = false;
+    this.wrap.addEventListener('touchstart', function (e) {
+      blockTouch = false;
+      if (tool !== 'cursor' || e.target === ov || !e.touches.length) return;
+      var r = ov.getBoundingClientRect(), t = e.touches[0]; self.tol = 18;
+      if (self.hit(t.clientX - r.left, t.clientY - r.top)) { blockTouch = true; e.stopPropagation(); e.preventDefault(); }
+    }, { capture: true, passive: false });
+    this.wrap.addEventListener('touchmove', function (e) {
+      if (blockTouch || self.drag) { e.stopPropagation(); e.preventDefault(); }
+    }, { capture: true, passive: false });
+    ['touchend', 'touchcancel'].forEach(function (n) { self.wrap.addEventListener(n, function () { blockTouch = false; }, true); });
+
     ov.addEventListener('pointerup', function (e) {
       var p = pos(e);
       try { ov.releasePointerCapture(e.pointerId); } catch (x) {}
