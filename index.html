@@ -852,6 +852,16 @@
       if (a.x == null) return;
       ctx.beginPath(); ctx.moveTo(a.x, 0); ctx.lineTo(a.x, pl.h); ctx.stroke();
       lbl = { x: a.x + 5, y: 16, al: 'left' };
+    } else if (d.type === 'brush') {
+      ctx.lineWidth = isSel ? (d.w || 2) + 1 : (d.w || 2); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.beginPath(); var started = false;
+      for (i = 0; i < d.pts.length; i++) {
+        var q2 = this.toPx(d.pts[i]);
+        if (q2.x == null || q2.y == null) { started = false; continue; }
+        if (!started) { ctx.moveTo(q2.x, q2.y); started = true; } else ctx.lineTo(q2.x, q2.y);
+      }
+      ctx.stroke(); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+      return;
     } else if (d.type === 'text') {
       if (a.x == null || a.y == null) return;
       var bx = this.textBox(ctx, d, a);
@@ -939,6 +949,16 @@
     var list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid; }), T = this.tol || 7;
     for (var i = list.length - 1; i >= 0; i--) {
       var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
+      if (d.type === 'brush') {
+        var pr = null;
+        for (var bi = 0; bi < d.pts.length; bi++) {
+          var cp = this.toPx(d.pts[bi]);
+          if (cp.x == null || cp.y == null) { pr = null; continue; }
+          if (pr ? distSeg(x, y, pr.x, pr.y, cp.x, cp.y) < T : Math.hypot(x - cp.x, y - cp.y) < T) return { d: d, mode: 'move' };
+          pr = cp;
+        }
+        continue;
+      }
       if (d.type === 'text') { if (a.x != null && a.y != null) { var tb = this.textBox(this.ctx, d, a); if (x >= tb.x && x <= tb.x + tb.w && y >= tb.y && y <= tb.y + tb.h) return { d: d, mode: 'move' }; } continue; }
       if (d.type === 'hline') { if (a.y != null && Math.abs(y - a.y) < T) return { d: d, mode: 'move' }; continue; }
       if (d.type === 'vline') { if (a.x != null && Math.abs(x - a.x) < T) return { d: d, mode: 'move' }; continue; }
@@ -978,6 +998,11 @@
     ov.addEventListener('pointermove', function (e) {
       var p = pos(e); self.mouse = p;
       if (self.drag) { self.moveDrag(p); return; }
+      if (creating && creating.panel === self && creating.d.type === 'brush') {
+        var bq = self.fromPx(p.x, p.y), lp = creating.d.pts[creating.d.pts.length - 1], lx = self.timeToX(lp.t), ly = self.pToY(lp.p);
+        if (bq.t != null && bq.p != null && (lx == null || ly == null || Math.hypot(p.x - lx, p.y - ly) > 2.5)) { creating.d.pts.push(bq); Draw.ver++; }
+        return;
+      }
       if (creating && creating.panel === self && TWO[creating.d.type]) {
         var q = self.fromPx(p.x, p.y); if (q.t != null && q.p != null) creating.d.pts[1] = q; Draw.ver++;
         return;
@@ -1003,6 +1028,7 @@
       }
       var q = self.fromPx(p.x, p.y);
       if (q.t == null || q.p == null) return;
+      if (tool === 'brush') { creating = { panel: self, d: { id: newId(), type: 'brush', pts: [q] } }; Draw.ver++; return; }
       if (creating && creating.panel === self) {                // second click of a two-point shape
         creating.d.pts[1] = q; finishCreate(); return;
       }
@@ -1034,6 +1060,11 @@
       var p = pos(e);
       try { ov.releasePointerCapture(e.pointerId); } catch (x) {}
       if (self.drag) { var m = self.drag.moved; self.drag = null; if (tool === 'cursor') { ov.style.pointerEvents = 'none'; ov.style.cursor = ''; } if (m) Draw.save(); else Draw.ver++; return; }
+      if (creating && creating.panel === self && creating.d.type === 'brush') {
+        var bd = creating.d; creating = null;
+        if (bd.pts.length >= 2) { Draw.list(self.cfg.s).push(bd); sel = { s: self.cfg.s, id: bd.id }; Draw.save(); } else Draw.ver++;
+        return;
+      }
       if (creating && creating.panel === self && creating.d.start) {
         if (Math.hypot(p.x - creating.d.start.x, p.y - creating.d.start.y) > 8) {   // press-drag-release
           var q = self.fromPx(p.x, p.y); if (q.t != null && q.p != null) creating.d.pts[1] = q;
@@ -1080,10 +1111,11 @@
     del: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>',
     text: '<svg viewBox="0 0 24 24"><path d="M6 6h12M12 6v13M9 19h6"/></svg>',
     measure: '<svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3"/></svg>',
+    brush: '<svg viewBox="0 0 24 24"><path d="M4 20c3 0 4-2 4-4l9-9a2.1 2.1 0 013 3l-9 9c-1 1-3 1-4 1z"/></svg>',
     clear: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 4l16 16"/></svg>'
   };
   var TOOLS = [['cursor', '선택 / 이동 (Esc)'], ['trend', '추세선'], ['ray', '연장선 (한쪽으로 계속 이어짐)'], ['hline', '수평선'],
-               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기']];
+               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기'], ['brush', '브러시: 자유롭게 그리기']];
   function buildTools() {
     var box = $('tools');
     TOOLS.forEach(function (t) {
@@ -1104,7 +1136,7 @@
   }
   function hint(t) { var h = $('hint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; }
   var HINTS = { trend: '추세선: 두 점을 클릭하거나, 누른 채 끌었다 놓으세요. Esc로 취소.', ray: '연장선: 두 점을 클릭하세요. Esc로 취소.',
-    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
+    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', brush: '브러시: 누른 채 끌어서 그리세요. 여러 번 그릴 수 있고 Esc로 끝냅니다.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
   function setTool(t) {
     tool = t; creating = null;
     Array.prototype.forEach.call($('tools').querySelectorAll('[data-tool]'), function (b) { b.classList.toggle('on', b.dataset.tool === t); });
