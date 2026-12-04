@@ -4,10 +4,10 @@ import csv, io, json, time, urllib.request
 
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; JunoChartFeed/1.0)'}
 
-def get(url, tries=3):
+def get(url, tries=3, to=25):
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=to) as r:
                 return r.read()
         except Exception as e:
             print('fail', url[:80], e)
@@ -29,7 +29,7 @@ def yahoo(t, rng='5y'):
     return None
 
 def fred(sid):
-    b = get('https://fred.stlouisfed.org/graphs/fredgraph.csv?id=' + sid)
+    b = get('https://fred.stlouisfed.org/graphs/fredgraph.csv?id=' + sid, 2, 60) or get('https://fred.stlouisfed.org/graph/fredgraph.csv?id=' + sid + '&cosd=2023-01-01', 2, 60)
     if not b:
         return None
     try:
@@ -54,6 +54,13 @@ if v:
                   'hi1y': max(c[-250:]), 'lo1y': min(c[-250:]), 'spark': [round(x, 2) for x in c[-60:]], 'asof': v[-1][0]}
 w = yahoo('^W5000')
 g = fred('GDP')
+if not g:
+    try:
+        o = json.load(open('data/fear.json'))['buffett']
+        g = [(o['gdpdate'], o['gdp'])]  # 새로 못 받으면 지난번 GDP 값을 재사용
+        print('GDP 재사용')
+    except Exception:
+        g = None
 if w and g:
     gdp = g[-1][1]  # 십억 달러(최근 분기)
     cap = [x[1] for x in w]  # 윌셔5000 지수 ≈ 시총(십억 달러)
