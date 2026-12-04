@@ -1,0 +1,74 @@
+/* 인사이트 > 청산: 바이비트 공개 시세로 비트·이더 실제 청산을 모아 보여주고, 코인글래스 청산맵 링크를 둔다.
+   청산 기록을 주는 무료 과거 자료가 없어서, 이 화면을 켜 둔 동안 받은 것만 쌓인다(최근 24시간분을 이 기기에 보관). */
+(function () {
+  'use strict';
+  var J = window.Juno, el = J.el, box, ws = null, pingT = null, retry = null, sym = J.store('juno.liqsym') || 'BTCUSDT', win = J.store('juno.liqwin') || 3600;
+  var SYMS = [['BTCUSDT', '비트코인'], ['ETHUSDT', '이더리움']];
+  var WINS = [[900, '15분'], [3600, '1시간'], [14400, '4시간'], [86400, '24시간']];
+  var EV = (J.store('juno.liq') || []).filter(function (e) { return Date.now() - e.t < 86400000; }), since = EV.length ? EV[0].t : null, state = '연결 중...', saveT = null;
+  var BIG = { BTCUSDT: 500000, ETHUSDT: 200000 };
+  function usd(v) { return v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(1) + 'K' : '$' + v.toFixed(0); }
+  function tm(t) { var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+  function persist() { clearTimeout(saveT); saveT = setTimeout(function () { var cut = Date.now() - 86400000; EV = EV.filter(function (e) { return e.t >= cut; }); if (EV.length > 3000) EV = EV.slice(-3000); J.store('juno.liq', EV); }, 3000); }
+  function onMsg(m) {
+    if (!m.topic || m.topic.indexOf('allLiquidation.') !== 0 || !m.data) return;
+    m.data.forEach(function (x) {
+      var p = parseFloat(x.p), q = parseFloat(x.v); if (!(p > 0 && q > 0)) return;
+      // S: Buy = 롱 포지션이 청산됨, Sell = 숏 포지션이 청산됨
+      EV.push({ t: x.T || Date.now(), s: x.s, side: x.S === 'Buy' ? 'L' : 'S', p: p, v: p * q });
+      if (!since) since = Date.now();
+    });
+    persist(); schedule();
+  }
+  var drawT = null; function schedule() { if (drawT) return; drawT = setTimeout(function () { drawT = null; draw(); }, 500); }
+  function stop() { if (retry) { clearTimeout(retry); retry = null; } if (pingT) { clearInterval(pingT); pingT = null; } if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; } }
+  function start() {
+    if (ws || !box || !box.offsetParent) return;
+    try { ws = new WebSocket('wss://stream.bybit.com/v5/public/linear'); } catch (e) { state = '연결하지 못했어요.'; draw(); return; }
+    ws.onopen = function () { state = '실시간 연결됨'; ws.send(JSON.stringify({ op: 'subscribe', args: SYMS.map(function (s) { return 'allLiquidation.' + s[0]; }) })); pingT = setInterval(function () { try { ws.send('{"op":"ping"}'); } catch (e) {} if (!box || !box.offsetParent) stop(); }, 20000); draw(); };
+    ws.onmessage = function (e) { try { onMsg(JSON.parse(e.data)); } catch (x) {} };
+    ws.onerror = function () { state = '연결 오류 (브라우저나 네트워크가 막았을 수 있어요)'; };
+    ws.onclose = function () { ws = null; if (pingT) { clearInterval(pingT); pingT = null; } state = '연결이 끊겨 다시 연결 중...'; draw(); if (box && box.offsetParent) retry = setTimeout(start, 3000); };
+  }
+  function draw() {
+    if (!box) return; box.innerHTML = '';
+    var h = el('div', 'inshead'), t = el('h2'); t.textContent = '청산'; h.appendChild(t); h.appendChild(el('span', 'sp'));
+    var s1 = el('div', 'seg2'); SYMS.forEach(function (x) { var b = el('button', x[0] === sym ? 'on' : '', x[1]); b.type = 'button'; b.onclick = function () { sym = x[0]; J.store('juno.liqsym', sym); draw(); }; s1.appendChild(b); }); h.appendChild(s1);
+    var s2 = el('div', 'seg2'); s2.style.marginLeft = '8px'; WINS.forEach(function (x) { var b = el('button', x[0] === win ? 'on' : '', x[1]); b.type = 'button'; b.onclick = function () { win = x[0]; J.store('juno.liqwin', win); draw(); }; s2.appendChild(b); }); h.appendChild(s2);
+    box.appendChild(h);
+    // 청산맵 링크
+    var lk = el('div', 'liqlinks'); lk.appendChild(el('span', 'muted', '앞으로 청산이 몰린 가격대(추정 청산맵)는 코인글래스에서 볼 수 있어요:'));
+    [['청산맵 열기 ↗', 'https://www.coinglass.com/pro/futures/LiquidationMap'], ['청산 히트맵 ↗', 'https://www.coinglass.com/liquidation-heatmap']].forEach(function (x) { var a = document.createElement('a'); a.href = x[1]; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x[0]; lk.appendChild(a); });
+    box.appendChild(lk);
+    var cut = Date.now() - win * 1000, ev = EV.filter(function (e) { return e.s === sym && e.t >= cut; });
+    var L = 0, S = 0, nl = 0, ns = 0; ev.forEach(function (e) { if (e.side === 'L') { L += e.v; nl++; } else { S += e.v; ns++; } });
+    var tot = L + S, cards = el('div', 'icards');
+    var cd = function (a, b, c, k) { var d = el('div', 'icard'); d.innerHTML = '<small></small><b></b><span></span>'; d.children[0].textContent = a; d.children[1].textContent = b; d.children[2].textContent = c; if (k) d.children[2].className = k; return d; };
+    cards.appendChild(cd('롱 청산 (롱 포지션이 강제 정리)', usd(L), nl + '건', 'dn'));
+    cards.appendChild(cd('숏 청산 (숏 포지션이 강제 정리)', usd(S), ns + '건', 'up'));
+    cards.appendChild(cd('합계', usd(tot), tot ? (L > S ? '롱 쪽이 더 많이 터졌어요' : S > L ? '숏 쪽이 더 많이 터졌어요' : '비슷해요') : '아직 없음'));
+    box.appendChild(cards);
+    if (tot) { var bar = el('div', 'liqbar'); bar.innerHTML = '<i></i><i></i>'; bar.children[0].style.cssText = 'width:' + (L / tot * 100) + '%;background:var(--down)'; bar.children[1].style.cssText = 'width:' + (S / tot * 100) + '%;background:var(--up)'; box.appendChild(bar); }
+    // 가격대별 막대
+    if (ev.length) {
+      var mn = Math.min.apply(null, ev.map(function (e) { return e.p; })), mx = Math.max.apply(null, ev.map(function (e) { return e.p; })), raw = Math.max((mx - mn) / 20, mx * 0.0005), mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 5, 10].map(function (k) { return k * mag; }).filter(function (v) { return v >= raw; })[0];
+      var bk = {}; ev.forEach(function (e) { var k = Math.floor(e.p / step) * step; (bk[k] = bk[k] || { L: 0, S: 0 })[e.side] += e.v; });
+      var keys = Object.keys(bk).map(Number).sort(function (a, b) { return b - a; }), top = Math.max.apply(null, keys.map(function (k) { return bk[k].L + bk[k].S; }));
+      var hd = el('div', 'liqh'); hd.textContent = '가격대별 청산 금액'; box.appendChild(hd);
+      var hs = el('div', 'liqhist'); keys.forEach(function (k) {
+        var r = el('div', 'liqrow'), v = bk[k]; r.innerHTML = '<span></span><div><i></i><i></i></div><em></em>';
+        r.children[0].textContent = k.toLocaleString('en-US'); r.children[1].children[0].style.cssText = 'width:' + (v.L / top * 100) + '%;background:var(--down)'; r.children[1].children[1].style.cssText = 'width:' + (v.S / top * 100) + '%;background:var(--up)'; r.children[2].textContent = usd(v.L + v.S); hs.appendChild(r);
+      }); box.appendChild(hs);
+      // 최근 목록
+      var h3 = el('div', 'liqh'); h3.textContent = '최근 청산'; box.appendChild(h3);
+      var tb = el('table', 'itbl'), big = BIG[sym];
+      ev.slice(-30).reverse().forEach(function (e) {
+        var tr = el('tr', e.v >= big ? 'liqbig' : ''), c = function (x, k) { var td = el('td', k || ''); td.textContent = x; tr.appendChild(td); };
+        c(tm(e.t)); c(e.side === 'L' ? '롱 청산' : '숏 청산', e.side === 'L' ? 'dn' : 'up'); c(e.p.toLocaleString('en-US')); c(usd(e.v)); tb.appendChild(tr);
+      });
+      var wr = el('div', 'itwrap'); wr.appendChild(tb); box.appendChild(wr);
+    } else box.appendChild(el('div', 'muted', '이 기간에 받은 청산이 아직 없어요. 화면을 켜 두면 실시간으로 쌓여요.'));
+    var f = el('div', 'muted'); f.textContent = state + ' · 바이비트 USDT 무기한 계약 기준 · ' + (since ? tm(since) + ' (' + new Date(since).toLocaleDateString('ko-KR') + ')부터 수집한 자료' : '수집 시작 전') + ' · 과거 청산 자료는 받을 수 없어서 이 기기에서 켜 둔 동안만 쌓이고 최근 24시간만 보관해요. 큰 청산(' + usd(BIG[sym]) + ' 이상)은 굵게 표시돼요. 청산 규모는 참고 자료이며 매매 신호가 아닙니다.'; box.appendChild(f);
+  }
+  J.insight.register('liq', { label: '청산', order: 40, mount: function (c) { box = el('div', 'inswrap'); c.appendChild(box); draw(); start(); }, onShow: function () { start(); draw(); } });
+})();

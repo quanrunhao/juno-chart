@@ -378,3 +378,10 @@ details[open] > * { margin-top: 6px; }
 .shhd { display: flex; align-items: baseline; gap: 8px; } .shhd small { color: var(--muted); font-size: 11px; flex: 1; }
 .shx { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; }
 @media (max-width: 900px) { .domlay { flex-direction: column; } .domside { width: 100%; max-height: none; } .domlay .domfr { height: 55vh; } }
+/* 인사이트 > 청산 */
+.liqlinks { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; margin-bottom: 12px; } .liqlinks a { color: var(--accent); text-decoration: none; font-weight: 600; } .liqlinks a:hover { text-decoration: underline; }
+.liqbar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; margin: 12px 0 16px; background: var(--line); } .liqbar i { display: block; height: 100%; }
+.liqh { font-weight: 600; font-size: 14px; margin: 14px 0 8px; }
+.liqhist { display: flex; flex-direction: column; gap: 3px; } .liqrow { display: grid; grid-template-columns: 90px 1fr 70px; gap: 10px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.liqrow div { display: flex; height: 14px; } .liqrow div i { display: block; height: 100%; } .liqrow em { font-style: normal; color: var(--muted); text-align: right; }
+.itbl tr.liqbig td { font-weight: 700; }
