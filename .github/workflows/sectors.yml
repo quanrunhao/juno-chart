@@ -1,0 +1,22 @@
+name: 섹터 시세 갱신
+on:
+  schedule:
+    - cron: '10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: feeds
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/fetch_sectors.py
+      - name: 바뀐 게 있으면 저장
+        run: |
+          git config user.name "Juno Bot"
+          git config user.email "noreply@github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "섹터 데이터 갱신" && git pull --rebase -q && git push -q)

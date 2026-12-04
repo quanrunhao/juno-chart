@@ -311,3 +311,31 @@ details[open] > * { margin-top: 6px; }
 .lkctl { display: flex; gap: 2px; justify-content: space-between; } .lkctl button { flex: 1; background: var(--hover); border: 0; border-radius: 6px; padding: 3px 0; cursor: pointer; color: var(--muted); font-size: 12px; }
 .lkctl button:hover { color: var(--fg); }
 .sbtn.on { background: var(--hover); border-color: var(--accent); }
+
+/* 인사이트 */
+#insight { background: var(--bg); overflow: hidden; }
+.insnav { flex: none; width: 150px; padding: 14px 10px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 4px; }
+.insnav button { text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.insnav button:hover { background: var(--hover); color: var(--fg); } .insnav button.on { background: var(--hover); color: var(--fg); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
+.insbody { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+.inssec { padding: 22px 26px 40px; max-width: 1180px; }
+.inswrap { display: flex; flex-direction: column; gap: 18px; }
+.inshead { display: flex; align-items: center; gap: 12px; } .inshead h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; } .inshead .sp { flex: 1; }
+.seg2 { display: flex; gap: 2px; padding: 2px; background: var(--hover); border-radius: 8px; }
+.seg2 button { background: none; border: 0; border-radius: 6px; padding: 5px 13px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; } .seg2 button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px #0002; }
+.imood { padding: 12px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; line-height: 1.55; }
+.icards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.icard { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); min-width: 0; }
+.icard small { color: var(--muted); font-size: 12px; } .icard b { font-size: 16px; } .icard span { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.icard .up, .itbl .up { color: var(--up); } .icard .dn, .itbl .dn { color: var(--down); } .icard .hot { color: var(--down); } .icard .cold { color: var(--up); }
+.iheat { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.itile { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); min-width: 0; }
+.itile b { font-size: 15px; } .itile small { color: var(--muted); font-size: 12px; } .itile strong { font-size: 19px; margin-top: 6px; font-variant-numeric: tabular-nums; } .itile em { font-style: normal; font-size: 11px; color: var(--muted); }
+.itile.hot, .itile.cold { box-shadow: inset 0 0 0 2px var(--accent); } .itile.hot em::after { content: ' · 과매수'; color: var(--fg); font-weight: 700; } .itile.cold em::after { content: ' · 과매도'; color: var(--fg); font-weight: 700; }
+.itwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.itbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.itbl th { text-align: right; color: var(--muted); font-weight: 500; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); } .itbl td { text-align: right; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.itbl th:first-child, .itbl td:first-child { text-align: left; } .itbl td small { color: var(--muted); margin-left: 4px; } .itbl tr.mk td { background: var(--panel); }
+.itbl td.rsi { min-width: 150px; } .rbar { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--up) 40%, var(--hover)) 0 30%, var(--hover) 30% 70%, color-mix(in srgb, var(--down) 40%, var(--hover)) 70% 100%); margin-bottom: 4px; }
+.rbar i { position: absolute; top: -3px; width: 4px; height: 12px; border-radius: 2px; background: var(--fg); transform: translateX(-2px); } .itbl td.rsi span { font-size: 12px; } .itbl td.rsi.hot span { color: var(--down); font-weight: 700; } .itbl td.rsi.cold span { color: var(--up); font-weight: 700; }
+@media (max-width: 760px) { #insight { flex-direction: column; } .insnav { width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; } .inssec { padding: 16px 14px 40px; } #viewsw button { padding: 4px 9px; } }
