@@ -29,7 +29,7 @@ def yahoo(t, rng='5y'):
     return None
 
 def fred(sid):
-    b = get('https://fred.stlouisfed.org/graphs/fredgraph.csv?id=' + sid, 2, 60) or get('https://fred.stlouisfed.org/graph/fredgraph.csv?id=' + sid + '&cosd=2023-01-01', 2, 60)
+    b = get('https://fred.stlouisfed.org/graphs/fredgraph.csv?id=' + sid, 1, 15)
     if not b:
         return None
     try:
@@ -54,6 +54,15 @@ if v:
                   'hi1y': max(c[-250:]), 'lo1y': min(c[-250:]), 'spark': [round(x, 2) for x in c[-60:]], 'asof': v[-1][0]}
 w = yahoo('^W5000')
 g = fred('GDP')
+if not g:  # FRED가 막히면 세계은행의 연간 GDP(최신 연도)를 사용
+    b = get('https://api.worldbank.org/v2/country/USA/indicator/NY.GDP.MKTP.CD?format=json&per_page=8', 2, 30)
+    try:
+        rows = [x for x in json.loads(b)[1] if x['value']]
+        g = [(rows[0]['date'] + '-01-01', rows[0]['value'] / 1e9)]
+        print('세계은행 GDP', g)
+    except Exception as e:
+        print('bad worldbank', e)
+        g = None
 if not g:
     try:
         o = json.load(open('data/fear.json'))['buffett']
