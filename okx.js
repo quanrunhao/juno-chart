@@ -82,7 +82,7 @@
     var set = el('details'); set.open = !connected(); var sm = el('summary', '', connected() ? 'API 설정' : 'API 연결하기'); set.appendChild(sm);
     var warn = el('div', 'muted', '⚠ OKX에서 API 키를 만들 때 권한은 "읽기"만 체크하세요. 거래·출금 권한은 절대 주지 마세요. 키는 이 기기에만 저장되고 백업에 들어가지 않습니다.'); set.appendChild(warn);
     [['key', 'API 키'], ['secret', '시크릿 키'], ['pass', '패스프레이즈']].forEach(function (f) {
-      var i = el('input', 'sinp'); i.type = f[0] === 'key' ? 'text' : 'password'; i.placeholder = f[1]; i.value = CFG[f[0]] || ''; i.autocomplete = 'off'; i.oninput = function () { CFG[f[0]] = i.value.trim(); }; set.appendChild(i);
+      var i = el('input', 'sinp'); i.type = f[0] === 'key' ? 'text' : 'password'; i.placeholder = f[1]; i.value = CFG[f[0]] || ''; i.autocomplete = 'new-password'; i.name = 'juno-okx-' + f[0]; i.spellcheck = false; i.oninput = function () { CFG[f[0]] = i.value.trim(); }; set.appendChild(i);
     });
     var lb = el('label', 'frm'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!CFG.demo; cb.onchange = function () { CFG.demo = cb.checked; }; lb.appendChild(cb); lb.appendChild(document.createTextNode('모의투자 계정 (데모 키)')); set.appendChild(lb);
     var row = el('div', 'frm'), sv = el('button', 'sbtn pri', '저장하고 연결'), dc = el('button', 'sbtn danger', '연결 끊기 (키 삭제)'); sv.type = dc.type = 'button';
