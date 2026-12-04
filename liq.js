@@ -6,7 +6,7 @@
   var SYMS = [['BTCUSDT', '비트코인'], ['ETHUSDT', '이더리움']];
   var WINS = [[900, '15분'], [3600, '1시간'], [14400, '4시간'], [86400, '24시간']];
   var EV = (J.store('juno.liq') || []).filter(function (e) { return Date.now() - e.t < 86400000; }), since = EV.length ? EV[0].t : null, saveT = null;
-  var BIG = { BTCUSDT: 500000, ETHUSDT: 200000 };
+  var helpOn = !!J.store('juno.liqhelp'), BIG = { BTCUSDT: 500000, ETHUSDT: 200000 };
   function usd(v) { return v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(1) + 'K' : '$' + v.toFixed(0); }
   function tm(t) { var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
   function persist() { clearTimeout(saveT); saveT = setTimeout(function () { var cut = Date.now() - 86400000; EV = EV.filter(function (e) { return e.t >= cut; }); if (EV.length > 3000) EV = EV.slice(-3000); J.store('juno.liq', EV); }, 3000); }
@@ -43,6 +43,36 @@
     var c = CONN.N; if (!c || !c.ws || ST.N !== '연결됨' || GOT.N > 0 || !OPENAT.N || Date.now() - OPENAT.N < 240000 || GOT.B + GOT.O < 5) return;
     ni = (ni + 1) % NURL.length; OPENAT.N = Date.now(); try { c.ws.close(); } catch (e) {}
   }, 30000);
+
+  var HELP = [
+    '청산은 레버리지(빌린 돈)로 거래하던 사람이 손실이 커져 증거금이 바닥나면 거래소가 포지션을 강제로 정리하는 것입니다.',
+    '롱 청산 = 가격이 떨어져서 "오른다에 걸었던 사람"이 정리된 것. 숏 청산 = 가격이 올라서 "내린다에 걸었던 사람"이 정리된 것입니다.',
+    '롱 청산이 많다 = 최근 가격이 내려가며 롱이 쓸려 나가는 중. 숏 청산이 많다 = 가격이 올라가며 숏이 쓸려 나가는 중입니다.',
+    '청산은 강제 매도(롱)나 강제 매수(숏)라서 가격 움직임을 더 키웁니다. 한 번 터지면 다음 청산을 부르는 "연쇄 청산"이 생기기도 합니다.',
+    '청산이 한 번에 크게 몰린 뒤에는 쏠림이 정리돼 움직임이 잠잠해지거나 반대로 튀는 경우가 많지만, 그게 곧 바닥·천장이라는 보장은 없습니다.',
+    '가격대별 막대에서 긴 곳은 그 가격 근처에서 포지션이 많이 쓸려 나간 자리입니다. 그 가격이 어떤 사람들에게 위험했는지를 보여주는 기록입니다.',
+    '청산은 이미 일어난 결과입니다. 앞으로를 알려주는 신호가 아니라 지금 시장이 얼마나 과열됐는지 가늠하는 참고 자료로 보세요.'
+  ];
+  function analyze(ev, tot, L, S, nl, ns) {
+    var out = [];
+    if (!tot) return ['이 기간에는 아직 청산이 없어요. 시장이 비교적 조용하거나, 막 수집을 시작한 상태입니다.'];
+    var lr = L / tot * 100;
+    if (lr >= 65) out.push('롱 청산이 ' + lr.toFixed(0) + '%로 우세합니다. 가격이 내려가며 오른다에 걸었던 사람들이 정리되고 있다는 뜻이에요. 하락 압력이 이어지는 중이거나, 한 번 크게 밀린 뒤일 수 있습니다.');
+    else if (lr <= 35) out.push('숏 청산이 ' + (100 - lr).toFixed(0) + '%로 우세합니다. 가격이 올라가며 내린다에 걸었던 사람들이 정리되고 있다는 뜻이에요. 급하게 오르는 "숏 스퀴즈" 모습일 수 있습니다.');
+    else out.push('롱 ' + lr.toFixed(0) + '% · 숏 ' + (100 - lr).toFixed(0) + '%로 한쪽으로 크게 기울지 않았습니다. 위아래로 크게 흔들리며 양쪽이 모두 털리는 장일 수 있습니다.');
+    // 평소 대비 규모 (이 기간 길이로 쪼갠 과거 구간 평균과 비교)
+    var now = Date.now(), n = 0, sum = 0, spanOk = EV.length && now - EV[0].t > win * 1000 * 3;
+    if (spanOk) { for (var k = 1; k <= 6; k++) { var a = now - (k + 1) * win * 1000, b = now - k * win * 1000; if (a < EV[0].t) break; var v = 0; EV.forEach(function (e) { if (e.s === sym && e.t >= a && e.t < b) v += e.v; }); sum += v; n++; } }
+    if (n >= 2 && sum > 0) { var ratio = tot / (sum / n); out.push(ratio >= 3 ? '직전 구간들 평균의 ' + ratio.toFixed(1) + '배로 청산이 폭발적으로 많습니다. 시장이 크게 요동치는 때입니다.' : ratio >= 1.5 ? '직전 구간들 평균보다 ' + ratio.toFixed(1) + '배 많습니다. 평소보다 시장이 불안정합니다.' : ratio <= 0.5 ? '직전 구간들 평균의 절반 이하라 평소보다 조용합니다.' : '직전 구간들과 비슷한 수준입니다.'); }
+    else out.push('"평소보다 많은지"는 자료가 더 쌓여야 비교할 수 있어요. (최소 기간의 3배 이상 모여야 해요)');
+    // 가격 집중
+    var by = {}; ev.forEach(function (e) { var k = Math.round(e.p / (sym === 'BTCUSDT' ? 200 : 10)) * (sym === 'BTCUSDT' ? 200 : 10); by[k] = (by[k] || 0) + e.v; });
+    var bk = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; })[0];
+    if (bk && by[bk] / tot >= 0.3 && ev.length >= 8) out.push(Number(bk).toLocaleString('en-US') + ' 부근에 청산의 ' + (by[bk] / tot * 100).toFixed(0) + '%가 몰렸습니다. 이 가격대가 많은 사람들에게 위험 구간이었다는 뜻입니다.');
+    var big = ev.filter(function (e) { return e.v >= BIG[sym]; }).length;
+    if (big) out.push('큰 청산(' + usd(BIG[sym]) + ' 이상)이 ' + big + '건 있었습니다. 큰 포지션이 한 번에 정리되면 가격이 더 크게 출렁일 수 있습니다.');
+    return out;
+  }
   function draw() {
     if (!box) return; box.innerHTML = '';
     var h = el('div', 'inshead'), t = el('h2'); t.textContent = '청산'; h.appendChild(t); h.appendChild(el('span', 'sp'));
@@ -63,6 +93,11 @@
     box.appendChild(cards);
     var per = { B: 0, N: 0, O: 0 }; ev.forEach(function (e) { per[e.x || 'B'] += e.v; });
     var pl = el('div', 'muted'); pl.textContent = '거래소별 · ' + DESC.map(function (k) { return XN[k] + ' ' + usd(per[k]) + ' (' + ST[k] + (ST[k] === '연결됨' ? ' · 수신 ' + GOT[k] + '건' : '') + ')'; }).join(' · '); box.appendChild(pl);
+    var mean = el('div', 'fmean'); mean.style.borderColor = 'var(--accent)'; mean.innerHTML = '<b></b><ul></ul>'; mean.children[0].textContent = '지금 상태가 뜻하는 것 (' + WINS.filter(function (w) { return w[0] === win; })[0][1] + ' 기준)';
+    analyze(ev, tot, L, S, nl, ns).forEach(function (x) { var li = el('li'); li.textContent = x; mean.children[1].appendChild(li); });
+    var hb = el('button', 'sbtn', helpOn ? '보는 법 접기' : '? 청산 보는 법'); hb.type = 'button'; hb.onclick = function () { helpOn = !helpOn; J.store('juno.liqhelp', helpOn ? 1 : 0); draw(); }; mean.appendChild(hb);
+    if (helpOn) { var hu = el('ul', 'liqhelp'); HELP.forEach(function (x) { var li = el('li'); li.textContent = x; hu.appendChild(li); }); mean.appendChild(hu); }
+    box.appendChild(mean);
     if (tot) { var bar = el('div', 'liqbar'); bar.innerHTML = '<i></i><i></i>'; bar.children[0].style.cssText = 'width:' + (L / tot * 100) + '%;background:var(--down)'; bar.children[1].style.cssText = 'width:' + (S / tot * 100) + '%;background:var(--up)'; box.appendChild(bar); }
     // 가격대별 막대
     if (ev.length) {

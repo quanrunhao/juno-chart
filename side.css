@@ -387,3 +387,6 @@ details[open] > * { margin-top: 6px; }
 .itbl tr.liqbig td { font-weight: 700; }
 .shpin { opacity: .35; filter: grayscale(1); } .shpin.on { opacity: 1; filter: none; } .shpin:hover { opacity: .8; }
 .shitem.pinned { border-color: var(--accent); }
+.liqhelp, .fmean ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; } .liqhelp { color: var(--muted); }
+.fmean .sbtn { margin-top: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.fmean { margin: 14px 0 4px; }
