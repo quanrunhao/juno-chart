@@ -390,3 +390,6 @@ details[open] > * { margin-top: 6px; }
 .liqhelp, .fmean ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; } .liqhelp { color: var(--muted); }
 .fmean .sbtn { margin-top: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
 .fmean { margin: 14px 0 4px; }
+/* 호가보조 */
+.bawl { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; } .bawl .icard { min-width: 260px; }
+.bawall { display: grid; grid-template-columns: 90px 70px 1fr; gap: 8px; align-items: baseline; font-size: 13px; font-variant-numeric: tabular-nums; } .bawall em { font-style: normal; } .bawall small { color: var(--muted); font-size: 11px; text-align: right; }

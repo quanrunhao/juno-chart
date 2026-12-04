@@ -3,7 +3,7 @@
   'use strict';
   var J = window.Juno, el = J.el;
   var PREFIX = 'JUNO1:';
-  var SKIP = { 'juno.side': 1, 'juno.alertlog': 1, 'juno.okx': 1, 'juno.liq': 1 };   // juno.okx = OKX API 키 (절대 백업에 넣지 않음)          // 기기마다 다른 값은 제외
+  var SKIP = { 'juno.side': 1, 'juno.alertlog': 1, 'juno.okx': 1, 'juno.liq': 1, 'juno.whale': 1 };   // juno.okx = OKX API 키 (절대 백업에 넣지 않음)          // 기기마다 다른 값은 제외
   var SECRET = 'juno.alertcfg';                                  // 텔레그램 토큰 등
 
   function collect(withAlerts) {
