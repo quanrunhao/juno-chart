@@ -362,3 +362,4 @@ details[open] > * { margin-top: 6px; }
 .flive small { color: var(--muted); font-size: 12px; width: 100%; } .flive b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .flive em { font-style: normal; font-size: 13px; } .flive .up { color: var(--up); } .flive .dn { color: var(--down); }
 .flive i { font-style: normal; color: var(--muted); font-size: 12px; flex: 1 1 100%; line-height: 1.5; }
+.domfr { width: 100%; height: calc(100vh - 260px); min-height: 380px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }

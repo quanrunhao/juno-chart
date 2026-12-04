@@ -17,6 +17,13 @@
     [190, '고평가', '#ee8a3a', '꽤 비싼 구간입니다. 악재에 약하고 조정이 깊어질 수 있습니다.'],
     [1e9, '매우 고평가', '#e5484d', '역사적으로 매우 높은 수준입니다. 곧 떨어진다는 뜻은 아니지만 오래 이어지기 어려운 수준이라는 경고입니다.']
   ];
+  var CFG = [
+    [25, '극단적 공포', '#e5484d', '투자자들이 크게 겁먹은 상태입니다. 투매가 나오기 쉽고, 역사적으로 바닥 근처에서 나온 적도 많지만 더 내려갈 수도 있습니다.'],
+    [45, '공포', '#ee8a3a', '분위기가 위축돼 있습니다. 사려는 사람이 적고 작은 악재에도 흔들리기 쉽습니다.'],
+    [56, '중립', '#e0b030', '공포도 탐욕도 크지 않은 균형 구간입니다.'],
+    [76, '탐욕', '#7bbf4a', '낙관이 커지고 있습니다. 상승이 이어지기도 하지만 과열로 넘어가는지 지켜볼 구간입니다.'],
+    [101, '극단적 탐욕', '#2ea66b', '모두가 들떠 있는 과열 구간입니다. 급락 직전에 나오는 경우도 있어 추격 매수는 조심해야 합니다.']
+  ];
   function lvl(T, v) { for (var i = 0; i < T.length; i++) if (v < T[i][0]) return i; return T.length - 1; }
   function spark(arr, color) {
     var w = 300, h = 60, mn = Math.min.apply(null, arr), mx = Math.max.apply(null, arr), r = mx - mn || 1;
@@ -98,13 +105,21 @@
         [['시가총액(추정)', (bf.cap / 1000).toFixed(1) + '조 달러'], ['GDP(' + bf.gdpdate.slice(0, 4) + '년 기준)', (bf.gdp / 1000).toFixed(1) + '조 달러'], ['5년 중 위치', '상위 ' + Math.max(1, 100 - bf.pct5y).toFixed(0) + '%']], bf.spark,
         '시가총액은 윌셔5000 지수로 추정했고 GDP는 가장 최근 연도 값이라 실제보다 비율이 높게 나올 수 있고 정확한 비율과는 차이가 있을 수 있습니다. 단계 기준은 참고선이며, 버핏지수는 몇 년 단위로 천천히 움직이므로 단기 매매 신호로 쓰기 어렵습니다.'));
     }
+    var c = data.cfg;
+    if (c) {
+      var d3 = c.last - c.prev;
+      box.appendChild(block('코인 공포·탐욕 지수', '비트코인 시장의 심리를 0(극단적 공포)~100(극단적 탐욕)으로 나타낸 지수 (alternative.me)', CFG, c.last, String(c.last), (d3 >= 0 ? '▲ ' : '▼ ') + Math.abs(d3) + ' (전일 대비)', d3 >= 0 ? 'up' : 'dn',
+        ['0~24', '25~44', '45~55', '56~75', '76~100'],
+        [['1주 전', String(c.w1)], ['1개월 전', String(c.m1)], ['90일 평균', c.avg90.toFixed(0)], ['90일 최고 / 최저', c.hi90 + ' / ' + c.lo90]], c.spark,
+        '변동성·거래량·SNS·비트코인 점유율 등을 합쳐 하루 한 번 계산하는 지수입니다. 최근 60일 흐름 · 참고용이며 매수·매도 신호가 아닙니다.'));
+    }
     var f = el('div', 'muted'); f.textContent = '자료 갱신 ' + new Date(data.updated).toLocaleString('ko-KR') + ' · 지연된 자료입니다.'; box.appendChild(f);
     liveDraw(); liveStart();
   }
   function load() {
     var base = location.pathname.replace(/[^\/]*$/, '');
     fetch(base + 'data/fear.json?' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j.vix && !j.buffett) throw new Error('x'); data = j; msg = ''; render();
+      if (!j.vix && !j.buffett && !j.cfg) throw new Error('x'); data = j; msg = ''; render();
     }).catch(function () { msg = '공포지수 자료가 아직 없습니다. 서버가 자료를 모으는 중일 수 있어요. (최대 1시간 정도 걸려요)'; render(); });
   }
   J.insight.register('fear', { label: '공포지수', order: 20, mount: function (c) { box = el('div', 'inswrap'); c.appendChild(box); render(); load(); }, onShow: function () { liveStart(); if (!data || Date.now() - data.updated > 10 * 60000) load(); } });

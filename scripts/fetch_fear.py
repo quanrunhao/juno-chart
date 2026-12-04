@@ -76,8 +76,15 @@ if w and g:
     ratio = [x / gdp * 100 for x in cap]
     out['buffett'] = {'last': ratio[-1], 'prev': ratio[-2], 'cap': cap[-1], 'gdp': gdp, 'gdpdate': g[-1][0],
                       'pct5y': pctile(ratio, ratio[-1]), 'spark': [round(x, 1) for x in ratio[-120:]], 'asof': w[-1][0]}
+try:  # 코인 공포·탐욕 지수 (alternative.me)
+    j = json.loads(get('https://api.alternative.me/fng/?limit=90', 2, 30))['data']
+    v = [int(x['value']) for x in j]  # 최신이 앞
+    out['cfg'] = {'last': v[0], 'prev': v[1], 'w1': v[7], 'm1': v[30], 'avg90': sum(v) / len(v), 'hi90': max(v), 'lo90': min(v),
+                  'spark': v[:60][::-1], 'asof': int(j[0]['timestamp'])}
+except Exception as e:
+    print('bad cfg', e)
 print({k: (v if not isinstance(v, dict) else {a: b for a, b in v.items() if a != 'spark'}) for k, v in out.items()})
-if 'vix' in out or 'buffett' in out:
+if 'vix' in out or 'buffett' in out or 'cfg' in out:
     json.dump(out, open('data/fear.json', 'w'), ensure_ascii=False)
 else:
     raise SystemExit('no data')
