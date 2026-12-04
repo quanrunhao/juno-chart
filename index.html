@@ -853,7 +853,11 @@
       while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (d[mid].time <= t) lo = mid; else hi = mid; }
       idx = lo + (t - d[lo].time) / (d[lo + 1].time - d[lo].time);
     }
-    return this.chart.timeScale().logicalToCoordinate(idx);
+    // 라이브러리가 소수점 위치(봉과 봉 사이)를 주면 0을 돌려주는 문제가 있어서, 정수 위치 둘 사이를 직접 보간한다
+    var ts = this.chart.timeScale(), f = Math.floor(idx), fr = idx - f, c0 = ts.logicalToCoordinate(f);
+    if (fr < 1e-9 || c0 == null) return c0;
+    var c1 = ts.logicalToCoordinate(f + 1); if (c1 == null) return c0;
+    return c0 + (c1 - c0) * fr;
   };
   Panel.prototype.xToTime = function (x) {
     var d = this.data, n = d.length; if (!n) return null;
