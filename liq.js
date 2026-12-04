@@ -19,23 +19,30 @@
     N: function (m) { var o = m.data && m.data.o; if (!o || (o.s !== 'BTCUSDT' && o.s !== 'ETHUSDT')) return; var p = parseFloat(o.ap) > 0 ? parseFloat(o.ap) : parseFloat(o.p), q = parseFloat(o.z) > 0 ? parseFloat(o.z) : parseFloat(o.q); add('N', o.s, o.S === 'SELL' ? 'L' : 'S', p, p * q); },
     O: function (m) { if (!m.data || !m.arg || m.arg.channel !== 'liquidation-orders') return; m.data.forEach(function (d) { var k = CT[d.instId]; if (!k) return; (d.details || []).forEach(function (x) { var p = parseFloat(x.bkPx); add('O', d.instId === 'BTC-USDT-SWAP' ? 'BTCUSDT' : 'ETHUSDT', (x.posSide === 'short' || (x.posSide !== 'long' && x.side === 'buy')) ? 'S' : 'L', p, p * parseFloat(x.sz) * k); }); }); }
   };
-  var URLS = { B: 'wss://stream.bybit.com/v5/public/linear', N: 'wss://fstream.binance.com/stream?streams=btcusdt@forceOrder/ethusdt@forceOrder', O: 'wss://ws.okx.com:8443/ws/v5/public' };
+  // 바이낸스는 선물 웹소켓 주소 체계를 /market 등으로 나눴다고 해서 새 주소를 먼저 쓰고, 안 되면 예전 주소를 번갈아 시도한다
+  var NURL = ['wss://fstream.binance.com/market/stream?streams=btcusdt@forceOrder/ethusdt@forceOrder', 'wss://fstream.binance.com/stream?streams=btcusdt@forceOrder/ethusdt@forceOrder'], ni = 0, GOT = { B: 0, N: 0, O: 0 }, OPENAT = {};
+  var URLS = { B: 'wss://stream.bybit.com/v5/public/linear', O: 'wss://ws.okx.com:8443/ws/v5/public' };
   var DESC = ['B', 'N', 'O'];
   var drawT = null; function schedule() { if (drawT || !box || !box.offsetParent) return; drawT = setTimeout(function () { drawT = null; draw(); }, 500); }
   function connect(k) {
     var c = CONN[k] = CONN[k] || { ws: null, ping: null, retry: null }; if (c.ws) return;
-    var w; try { w = new WebSocket(URLS[k]); } catch (e) { ST[k] = '연결 실패'; return; } c.ws = w;
+    var w; try { w = new WebSocket(k === 'N' ? NURL[ni] : URLS[k]); } catch (e) { ST[k] = '연결 실패'; return; } c.ws = w;
     w.onopen = function () {
-      ST[k] = '연결됨';
+      ST[k] = '연결됨'; OPENAT[k] = Date.now();
       if (k === 'B') { w.send(JSON.stringify({ op: 'subscribe', args: SYMS.map(function (s) { return 'allLiquidation.' + s[0]; }) })); c.ping = setInterval(function () { try { w.send('{"op":"ping"}'); } catch (e) {} }, 20000); }
       if (k === 'O') { w.send(JSON.stringify({ op: 'subscribe', args: [{ channel: 'liquidation-orders', instType: 'SWAP' }] })); c.ping = setInterval(function () { try { w.send('ping'); } catch (e) {} }, 25000); }
       schedule();
     };
-    w.onmessage = function (e) { if (e.data === 'pong') return; try { PARSE[k](JSON.parse(e.data)); } catch (x) {} };
-    w.onerror = function () { ST[k] = '연결 오류'; };
+    w.onmessage = function (e) { if (e.data === 'pong') return; GOT[k]++; try { PARSE[k](JSON.parse(e.data)); } catch (x) {} };
+    w.onerror = function () { ST[k] = '연결 오류'; if (k === 'N') ni = (ni + 1) % NURL.length; };
     w.onclose = function () { c.ws = null; if (c.ping) { clearInterval(c.ping); c.ping = null; } if (ST[k] === '연결됨') ST[k] = '끊김'; schedule(); c.retry = setTimeout(function () { connect(k); }, ST[k] === '연결 오류' ? 15000 : 3000); };
   }
   function start() { DESC.forEach(connect); }
+  // 바이낸스가 연결은 됐는데 한참 아무것도 안 오고 다른 거래소는 계속 오면, 주소를 바꿔 다시 연결한다
+  setInterval(function () {
+    var c = CONN.N; if (!c || !c.ws || ST.N !== '연결됨' || GOT.N > 0 || !OPENAT.N || Date.now() - OPENAT.N < 240000 || GOT.B + GOT.O < 5) return;
+    ni = (ni + 1) % NURL.length; OPENAT.N = Date.now(); try { c.ws.close(); } catch (e) {}
+  }, 30000);
   function draw() {
     if (!box) return; box.innerHTML = '';
     var h = el('div', 'inshead'), t = el('h2'); t.textContent = '청산'; h.appendChild(t); h.appendChild(el('span', 'sp'));
@@ -55,7 +62,7 @@
     cards.appendChild(cd('합계', usd(tot), tot ? (L > S ? '롱 쪽이 더 많이 터졌어요' : S > L ? '숏 쪽이 더 많이 터졌어요' : '비슷해요') : '아직 없음'));
     box.appendChild(cards);
     var per = { B: 0, N: 0, O: 0 }; ev.forEach(function (e) { per[e.x || 'B'] += e.v; });
-    var pl = el('div', 'muted'); pl.textContent = '거래소별 · ' + DESC.map(function (k) { return XN[k] + ' ' + usd(per[k]) + ' (' + ST[k] + ')'; }).join(' · '); box.appendChild(pl);
+    var pl = el('div', 'muted'); pl.textContent = '거래소별 · ' + DESC.map(function (k) { return XN[k] + ' ' + usd(per[k]) + ' (' + ST[k] + (ST[k] === '연결됨' ? ' · 수신 ' + GOT[k] + '건' : '') + ')'; }).join(' · '); box.appendChild(pl);
     if (tot) { var bar = el('div', 'liqbar'); bar.innerHTML = '<i></i><i></i>'; bar.children[0].style.cssText = 'width:' + (L / tot * 100) + '%;background:var(--down)'; bar.children[1].style.cssText = 'width:' + (S / tot * 100) + '%;background:var(--up)'; box.appendChild(bar); }
     // 가격대별 막대
     if (ev.length) {
