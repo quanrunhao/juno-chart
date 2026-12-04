@@ -12,7 +12,6 @@
     try { var x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; }
   }
   function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
-  function open(u) { var w = window.open(u, '_blank', 'noopener,noreferrer'); if (!w) location.href = u; }
   function mv(i, d) { var j = i + d; if (j < 0 || j >= L.length) return; var t = L[i]; L[i] = L[j]; L[j] = t; save(); render(); }
 
   function editor(idx) {                               // idx: 수정할 번호, null이면 새로 추가
@@ -49,11 +48,10 @@
     var grid = el('div', 'lkgrid');
     L.forEach(function (x, i) {
       var c = el('div', 'lkcard');
-      var b = el('button', 'lkbtn', ''); b.type = 'button'; b.title = x.u;
+      var b = el('a', 'lkbtn', ''); b.href = x.u; b.target = '_blank'; b.rel = 'noopener noreferrer'; b.title = x.u;     // 진짜 링크(새 탭)로 열어서 주노 차트 화면은 그대로 둔다
       var ic = el('img'); ic.alt = ''; ic.width = ic.height = 18; ic.loading = 'lazy'; ic.src = 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(host(x.u));
       ic.onerror = function () { ic.style.visibility = 'hidden'; };
       var nm = el('span'); nm.textContent = x.n; b.appendChild(ic); b.appendChild(nm);
-      b.onclick = function () { open(x.u); };
       c.appendChild(b);
       if (edit) {
         var ct = el('div', 'lkctl');
