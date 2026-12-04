@@ -461,10 +461,15 @@
     this.ro = new ResizeObserver(function () { self.sizeOverlay(); }); this.ro.observe(wrap);
 
     root.addEventListener('pointerdown', function () { setActive(self); }, true);
+    wrap.addEventListener('pointerdown', function (e) {      // 차트를 끌어 이동할 때도 세로가 따라 움직이지 않게
+      var r = wrap.getBoundingClientRect(), axW = 70;
+      try { axW = self.chart.priceScale('right').width() || 70; } catch (x) {}
+      if (e.target !== self.ov && e.clientX < r.right - axW) self.freezeV();
+    }, true);
     wrap.addEventListener('wheel', function (e) {
       var r = wrap.getBoundingClientRect(), axW = 70;
       try { axW = self.chart.priceScale('right').width() || 70; } catch (x) {}
-      if (!e.shiftKey && e.clientX < r.right - axW) return;   // 가격 축 위에서는 휠만으로도 세로 확대/축소
+      if (!e.shiftKey && e.clientX < r.right - axW) { self.freezeV(); return; }   // 차트 위 휠: 가로 줌만 (세로 자동 맞춤 끔)
       e.preventDefault(); e.stopPropagation();
       self.zoomV((e.deltaY || e.deltaX) > 0 ? 1.12 : 0.89);
     }, { capture: true, passive: false });
@@ -555,6 +560,10 @@
     if (this.logBtn) { this.logBtn.style.background = on ? 'var(--accent)' : ''; this.logBtn.style.color = on ? '#fff' : ''; }
     this.sig = '';
   };
+  // 사용자가 직접 줌/이동하면 세로 자동 맞춤을 꺼서 지금 보이는 가격 범위를 그대로 둔다 ('A' 버튼으로 다시 자동)
+  Panel.prototype.freezeV = function () {
+    try { var ps = this.chart.priceScale('right'); if (ps.options().autoScale) ps.applyOptions({ autoScale: false }); } catch (e) {}
+  };
   Panel.prototype.zoomV = function (f) {
     this.vz = f === 0 ? 1 : Math.min(40, Math.max(0.05, this.vz * f));
     this.chart.priceScale('right').applyOptions({ autoScale: true });
@@ -617,7 +626,7 @@
     var self = this, my = ++this.gen, sym = this.cfg.s;
     if (!retry) Bus.emit('chartchange');
     this.data = []; this.noMore = false; this.readyAt = Infinity; this.pages = 0; this.moreAt = 0;
-    if (!retry) this.showMsg(''); this.vz = 1; this.setProvider();
+    if (!retry) this.showMsg(''); this.vz = 1; try { this.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {} this.setProvider();
     this.candles.setData([]); this.volume.setData([]); this.setLegend(null); this.indDirty = true;
     this.priceEl.textContent = '--'; this.chgEl.textContent = '';
     if (this.unK) this.unK(); if (this.unT) this.unT();
