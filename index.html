@@ -451,7 +451,7 @@
       var g = self.indS[+li.dataset.i]; if (!g) return;
       if (e.target.classList && e.target.classList.contains('gear')) { if (window.Juno.SD) window.Juno.SD.openInd(self, g.ind); return; }
       if (e.target.tagName === 'INPUT') { g.ind.vis = e.target.checked; saveState(); self.rebuildInd(); if (indOpen) renderInd(); return; }
-      selInd = { panel: self, ind: g.ind }; panels.forEach(function (p) { p.legKey = ''; p.setIndLegend(null); });
+      selInd = { panel: self, ind: g.ind }; if (sel) { sel = null; Draw.ver++; } panels.forEach(function (p) { p.legKey = ''; p.setIndLegend(null); });
     });
     this.legend2.addEventListener('dblclick', function (e) {
       var li = e.target.closest ? e.target.closest('.li') : null; if (!li || e.target.tagName === 'INPUT') return;
@@ -850,7 +850,7 @@
     if (this.legKey !== key) {
       this.legKey = key;
       this.legend2.innerHTML = this.indS.map(function (g, i) {
-        return '<span class="li' + (g.off ? ' off' : '') + (selInd && selInd.ind === g.ind ? ' sel' : '') + '" data-i="' + i + '" title="클릭해서 선택 · Ctrl+C 복사 · 다른 차트에서 Ctrl+V 붙여넣기"><input type="checkbox"' + (g.ind.vis ? ' checked' : '') + ' title="차트에 표시 / 숨기기">' + g.name + ' <span class="vals"></span> <span class="gear" title="설정 열기">⚙</span></span>';
+        return '<span class="li' + (g.off ? ' off' : '') + (selInd && selInd.ind === g.ind ? ' sel' : '') + '" data-i="' + i + '" title="클릭해서 선택 · Delete 삭제 · Ctrl+C 복사 · 다른 차트에서 Ctrl+V 붙여넣기"><input type="checkbox"' + (g.ind.vis ? ' checked' : '') + ' title="차트에 표시 / 숨기기">' + g.name + ' <span class="vals"></span> <span class="gear" title="설정 열기">⚙</span></span>';
       }).join('');
     }
     var spans = this.legend2.querySelectorAll('.vals');
@@ -1220,6 +1220,7 @@
         var h = self.hit(p.x, p.y);
         if (!h) { sel = null; Draw.ver++; ov.style.pointerEvents = 'none'; return; }
         sel = { s: self.cfg.s, id: h.d.id }; Draw.ver++;
+        if (selInd) { selInd = null; panels.forEach(function (q) { q.legKey = ''; }); }
         var nt = Date.now();
         if (self.lastTap && self.lastTap.id === h.d.id && nt - self.lastTap.t < 450 && window.Juno.SD) {
           self.lastTap = null; window.Juno.SD.openDraw(self.cfg.s, h.d.id); return;
@@ -1467,6 +1468,13 @@
     }
     if (e.key === 'Escape') { if (tool !== 'cursor' || creating) setTool('cursor'); else { sel = null; Draw.ver++; } closePicker(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); deleteSelected(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && selInd) {          // 선택한 지표 삭제
+      e.preventDefault(); var sp = selInd.panel, sg = selInd.ind;
+      if (sp && sp.cfg.ind && sp.cfg.ind.indexOf(sg) >= 0) {
+        sp.cfg.ind = sp.cfg.ind.filter(function (x) { return x !== sg; }); selInd = null;
+        commit(sp, !!indOpen); flash('지표를 삭제했습니다: ' + indName(sg) + ' (Ctrl+Z로 되돌리기)');
+      }
+    }
   });
 
   function setActive(p) {
@@ -1767,8 +1775,8 @@
     refreshInd: function () { panels.forEach(function (p) { p.rebuildInd(); }); if (indOpen) renderInd(); },
     addIndicator: function (type) { var p = activePanel || panels[0]; if (!p) return; p.cfg.ind = p.cfg.ind || []; p.cfg.ind.push(newInd(type, p)); commit(p, true); },
     getSel: function () { return { draw: sel, ind: selInd }; },
-    selectDraw: function (s, id) { sel = id ? { s: s, id: id } : null; Draw.ver++; },
-    selectInd: function (p, ind) { selInd = { panel: p, ind: ind }; panels.forEach(function (q) { q.legKey = ''; q.setIndLegend(null); }); },
+    selectDraw: function (s, id) { sel = id ? { s: s, id: id } : null; if (id && selInd) { selInd = null; panels.forEach(function (q) { q.legKey = ''; }); } Draw.ver++; },
+    selectInd: function (p, ind) { selInd = { panel: p, ind: ind }; if (ind && sel) { sel = null; Draw.ver++; } panels.forEach(function (q) { q.legKey = ''; q.setIndLegend(null); }); },
     deleteDraw: function (s, id) { if (sel && sel.id === id) sel = null; Draw.remove(s, id); Draw.ver++; },
     commitInd: function (p) { commit(p, !!indOpen); },
     showInd: showInd, showTpl: showTpl, on: function (e, f) { Bus.on(e, f); }, emit: function (e, a) { Bus.emit(e, a); }
