@@ -39,6 +39,45 @@
     var nt = el('div', 'muted'); nt.textContent = note; b.appendChild(nt);
     return b;
   }
+
+  // ---- UVXY 실시간 보조칸 (OKX 공개 시세: 로그인·키 필요 없음) ----
+  var OKX = 'https://www.okx.com', live = { id: null, ws: null, last: null, open: null, state: '찾는 중...', timer: null, tries: 0 };
+  function liveDraw() {
+    var d = box && box.querySelector('.flive'); if (!d) return;
+    var p = live.last, ch = p != null && live.open ? (p / live.open - 1) * 100 : null;
+    d.innerHTML = '<small></small><b></b><em></em><i></i>';
+    d.children[0].textContent = 'UVXY (VIX 1.5배 ETF · OKX 실시간)';
+    d.children[1].textContent = p != null ? '$' + p.toFixed(2) : '-';
+    d.children[2].textContent = ch != null ? (ch >= 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(2) + '% (24시간)' : '';
+    d.children[2].className = ch == null ? '' : ch >= 0 ? 'dn' : 'up';
+    d.children[3].textContent = p != null ? '공포가 커지면 오르고 작아지면 내려요. VIX 숫자 자체는 아니며 시간이 갈수록 가격이 깎이는 상품이라 변화 방향만 참고하세요.' : live.state;
+  }
+  function liveStop() { if (live.ws) { try { live.ws.onclose = null; live.ws.close(); } catch (e) {} live.ws = null; } if (live.timer) { clearInterval(live.timer); live.timer = null; } }
+  function liveFind() {
+    return fetch(OKX + '/api/v5/public/instruments?instType=SPOT').then(function (r) { return r.json(); }).then(function (j) {
+      var m = (j.data || []).filter(function (x) { return /UVXY/i.test(x.instId); });
+      m.sort(function (a, b) { return (/USDT$/.test(b.instId) ? 1 : 0) - (/USDT$/.test(a.instId) ? 1 : 0); });
+      return m.length ? m[0].instId : null;
+    });
+  }
+  function liveTick(t) { var p = parseFloat(t.last), o = parseFloat(t.open24h); if (p > 0) { live.last = p; if (o > 0) live.open = o; liveDraw(); } }
+  function liveConnect() {
+    live.ws = new WebSocket('wss://ws.okx.com:8443/ws/v5/public');
+    live.ws.onopen = function () { live.ws.send(JSON.stringify({ op: 'subscribe', args: [{ channel: 'tickers', instId: live.id }] })); };
+    live.ws.onmessage = function (e) { try { var m = JSON.parse(e.data); if (m.data && m.data[0] && m.arg && m.arg.channel === 'tickers') liveTick(m.data[0]); } catch (x) {} };
+    live.ws.onclose = function () { live.ws = null; if (box && box.offsetParent) setTimeout(liveStart, 3000); };
+  }
+  function liveStart() {
+    if (live.ws || !box || !box.offsetParent) return;
+    var go = function () {
+      fetch(OKX + '/api/v5/market/ticker?instId=' + encodeURIComponent(live.id)).then(function (r) { return r.json(); }).then(function (j) { if (j.data && j.data[0]) liveTick(j.data[0]); }).catch(function () {});
+      liveConnect();
+      if (!live.timer) live.timer = setInterval(function () { if (!box || !box.offsetParent) liveStop(); }, 4000);
+    };
+    if (live.id) return go();
+    liveFind().then(function (id) { if (!id) { live.state = 'OKX에서 UVXY 종목을 찾지 못했어요.'; liveDraw(); return; } live.id = id; go(); })
+      .catch(function () { live.state = 'OKX에 연결하지 못했어요. (브라우저·네트워크가 막았을 수 있어요)'; liveDraw(); });
+  }
   function render() {
     if (!box) return; box.innerHTML = '';
     var h = el('div', 'inshead'), t = el('h2'); t.textContent = '공포지수'; h.appendChild(t); box.appendChild(h);
@@ -50,6 +89,7 @@
         ['~15', '15~20', '20~25', '25~35', '35~'],
         [['1년 평균', v.avg1y.toFixed(1)], ['1년 최고', v.hi1y.toFixed(1)], ['1년 최저', v.lo1y.toFixed(1)], ['5년 중 위치', '상위 ' + Math.max(1, 100 - v.pct5y).toFixed(0) + '%']], v.spark,
         'VIX는 숫자가 높을수록 불안이 크다는 뜻입니다. 최근 60거래일 흐름 · 단계 기준은 일반적으로 쓰는 참고선이며 매수·매도 신호가 아닙니다.'));
+      box.appendChild(el('div', 'flive'));
     }
     if (bf) {
       var d2 = bf.last - bf.prev;
@@ -59,6 +99,7 @@
         '시가총액은 윌셔5000 지수로 추정했고 GDP는 가장 최근 연도 값이라 실제보다 비율이 높게 나올 수 있고 정확한 비율과는 차이가 있을 수 있습니다. 단계 기준은 참고선이며, 버핏지수는 몇 년 단위로 천천히 움직이므로 단기 매매 신호로 쓰기 어렵습니다.'));
     }
     var f = el('div', 'muted'); f.textContent = '자료 갱신 ' + new Date(data.updated).toLocaleString('ko-KR') + ' · 지연된 자료입니다.'; box.appendChild(f);
+    liveDraw(); liveStart();
   }
   function load() {
     var base = location.pathname.replace(/[^\/]*$/, '');
@@ -66,5 +107,5 @@
       if (!j.vix && !j.buffett) throw new Error('x'); data = j; msg = ''; render();
     }).catch(function () { msg = '공포지수 자료가 아직 없습니다. 서버가 자료를 모으는 중일 수 있어요. (최대 1시간 정도 걸려요)'; render(); });
   }
-  J.insight.register('fear', { label: '공포지수', order: 20, mount: function (c) { box = el('div', 'inswrap'); c.appendChild(box); render(); load(); }, onShow: function () { if (!data || Date.now() - data.updated > 10 * 60000) load(); } });
+  J.insight.register('fear', { label: '공포지수', order: 20, mount: function (c) { box = el('div', 'inswrap'); c.appendChild(box); render(); load(); }, onShow: function () { liveStart(); if (!data || Date.now() - data.updated > 10 * 60000) load(); } });
 })();

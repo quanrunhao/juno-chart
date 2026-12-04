@@ -358,3 +358,7 @@ details[open] > * { margin-top: 6px; }
 .ffacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .ffacts div { display: flex; flex-direction: column; gap: 2px; } .ffacts small { color: var(--muted); font-size: 11px; } .ffacts b { font-size: 14px; }
 @media (max-width: 700px) { .fstep span { font-size: 9px; } .fbig b { font-size: 28px; } }
+.flive { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 12px 16px; margin: -6px 0 16px; border: 1px dashed var(--line); border-radius: 12px; }
+.flive small { color: var(--muted); font-size: 12px; width: 100%; } .flive b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.flive em { font-style: normal; font-size: 13px; } .flive .up { color: var(--up); } .flive .dn { color: var(--down); }
+.flive i { font-style: normal; color: var(--muted); font-size: 12px; flex: 1 1 100%; line-height: 1.5; }
