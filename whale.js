@@ -47,10 +47,14 @@
   function start() { ['B', 'N', 'O'].forEach(connect); }
   setInterval(function () { var c = CONN.N; if (!c || !c.ws || ST.N !== '연결됨' || GOT.N > 0 || !OPENAT.N || Date.now() - OPENAT.N < 120000 || GOT.B + GOT.O < 50) return; ni = (ni + 1) % NURL.length; OPENAT.N = Date.now(); try { c.ws.close(); } catch (e) {} }, 30000);
 
-  // ---- ② 온체인 (GitHub Actions가 모아 둔 data/whale_btc.json) ----
+  // ---- ② 온체인 (브라우저가 Blockchair 공개 API에서 직접 받음) ----
   function loadChain() {
-    var base = location.pathname.replace(/[^\/]*$/, '');
-    fetch(base + 'data/whale_btc.json?' + Date.now()).then(function (r) { return r.json(); }).then(function (j) { if (!j.items || !j.items.length) throw 0; onchain = j; draw(); }).catch(function () { ocMsg = '온체인 자료가 아직 없어요. 서버가 모으는 중이거나 자료를 받지 못했을 수 있어요.'; draw(); });
+    if (onchain && Date.now() - onchain.updated < 600000) return;
+    var since = new Date(Date.now() - 86400000).toISOString().slice(0, 19).replace('T', ' ');
+    fetch('https://api.blockchair.com/bitcoin/transactions?q=' + encodeURIComponent('time(' + since + '..)') + '&s=' + encodeURIComponent('output_total(desc)') + '&limit=20').then(function (r) { return r.json(); }).then(function (j) {
+      var items = (j.data || []).map(function (r) { return { hash: r.hash, t: Date.parse(r.time.replace(' ', 'T') + 'Z') / 1000, btc: r.output_total / 1e8, usd: r.output_total_usd }; });
+      if (!items.length) throw 0; onchain = { updated: Date.now(), items: items }; draw();
+    }).catch(function () { ocMsg = '온체인 자료를 받지 못했어요. (무료 공개 서비스의 요청 제한이나 브라우저 제한일 수 있어요. 잠시 뒤 다시 열어보세요.)'; draw(); });
   }
   // ---- ③ 큰 계정 롱·숏 비율 (바이낸스 공개 통계) ----
   function loadRatios() {
@@ -94,7 +98,7 @@
     var n1 = el('div', 'muted'); n1.textContent = (since ? new Date(since).toLocaleString('ko-KR') + '부터 수집' : '수집 시작 전') + ' · 주노 차트를 켜 둔 동안만 쌓이고 최근 24시간만 보관해요. 바이낸스는 집계 체결(aggTrade) 기준입니다.'; s1.appendChild(n1);
 
     // ② 온체인
-    var s2 = sec('② 비트코인 온체인 대형 전송', '최근 24시간 동안 블록체인에서 큰 금액이 오간 거래 (서버가 매시간 갱신)'); box.appendChild(s2);
+    var s2 = sec('② 비트코인 온체인 대형 전송', '최근 24시간 동안 블록체인에서 큰 금액이 오간 거래 (Blockchair 공개 자료, 이 화면을 열 때 불러옴)'); box.appendChild(s2);
     if (!onchain) s2.appendChild(el('div', 'muted', ocMsg)); else {
       var tb2 = el('table', 'itbl'), hr = el('tr'); ['시각', '금액(BTC)', '금액(USD)', '거래'].forEach(function (x) { var th = el('th'); th.textContent = x; hr.appendChild(th); }); tb2.appendChild(hr);
       onchain.items.slice(0, 15).forEach(function (r) { var tr = el('tr'), c = function (x) { var td = el('td'); td.textContent = x; tr.appendChild(td); return td; }; c(new Date(r.t * 1000).toLocaleString('ko-KR')); c(Math.round(r.btc).toLocaleString('en-US')); c(r.usd ? usd(r.usd) : '-'); var td = el('td'), a = document.createElement('a'); a.href = 'https://mempool.space/tx/' + r.hash; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = r.hash.slice(0, 8) + '… ↗'; td.appendChild(a); tr.appendChild(td); tb2.appendChild(tr); });

@@ -15,8 +15,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/fetch_sectors.py
       - run: python3 scripts/fetch_fear.py
-      - run: python3 scripts/fetch_whale.py
-        continue-on-error: true
       - name: 바뀐 게 있으면 저장
         run: |
           git config user.name "Juno Bot"
