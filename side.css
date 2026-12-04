@@ -270,3 +270,5 @@ details[open] > * { margin-top: 6px; }
 .jf textarea { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; resize: vertical; width: 100%; box-sizing: border-box; }
 .jview { position: fixed; inset: 0; z-index: 300; background: #000d; display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
 .jview img { max-width: 96vw; max-height: 96vh; }
+.jtabs { display: flex; gap: 6px; padding: 8px 12px 0; } .jtabs .sbtn { flex: 1; padding: 7px 10px; }
+.jday { min-height: 44px; }

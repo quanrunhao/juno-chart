@@ -8,7 +8,7 @@
   var MOODS = ['😄', '🙂', '😐', '😟', '😡'];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   var cur = new Date(), view = new Date(cur.getFullYear(), cur.getMonth(), 1), selDay = key(cur);
-  var calEl, edEl, urls = {}, timer = null;
+  var calEl, edEl, tabEl, urls = {}, timer = null, mode = 'rec';
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -32,7 +32,7 @@
 
   function addBlob(blob) {
     var id = 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), e = entry(selDay);
-    return putImg(id, blob).then(function () { e.imgs.push(id); save(); renderCal(); renderEd(); }).catch(function () { alert('이미지를 저장하지 못했어요. (브라우저가 저장을 막았을 수 있어요)'); });
+    return putImg(id, blob).then(function () { e.imgs.push(id); save(); renderEd(); }).catch(function () { alert('이미지를 저장하지 못했어요. (브라우저가 저장을 막았을 수 있어요)'); });
   }
   function shrink(src, label) {      // 이미지/캔버스를 가로 1200px 이하 JPEG로 줄여서 저장
     var w = src.width, h = src.height, k = Math.min(1, 1200 / w), c = document.createElement('canvas');
@@ -65,7 +65,7 @@
     tt.textContent = view.getFullYear() + '년 ' + (view.getMonth() + 1) + '월';
     pv.onclick = function () { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); renderCal(); };
     nx.onclick = function () { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); renderCal(); };
-    td.onclick = function () { var n = new Date(); view = new Date(n.getFullYear(), n.getMonth(), 1); selDay = key(n); renderCal(); renderEd(); };
+    td.onclick = function () { var n = new Date(); view = new Date(n.getFullYear(), n.getMonth(), 1); selDay = key(n); renderCal(); };
     h.appendChild(pv); h.appendChild(tt); h.appendChild(nx); h.appendChild(td); calEl.appendChild(h);
     var g = el('div', 'jgrid');
     WD.forEach(function (w) { var c = el('div', 'jwd'); c.textContent = w; g.appendChild(c); });
@@ -76,7 +76,7 @@
       var c = el('button', 'jday' + (k === selDay ? ' sel' : '') + (k === tk ? ' today' : '') + (on ? ' has' : '')); c.type = 'button';
       var n = el('span'); n.textContent = d; c.appendChild(n);
       if (on) { var m = el('i'); m.textContent = e.mood != null ? MOODS[e.mood] : '●'; c.appendChild(m); }
-      c.onclick = function () { selDay = k; renderCal(); renderEd(); };
+      c.onclick = function () { selDay = k; mode = 'rec'; layout(); };
       g.appendChild(c);
     })(d);
     calEl.appendChild(g);
@@ -90,7 +90,11 @@
   function renderEd() {
     if (!edEl) return; edEl.innerHTML = '';
     var e = DATA[selDay] || { imgs: [] }, dd = new Date(selDay + 'T00:00:00');
-    var h = el('h4'); h.textContent = (dd.getMonth() + 1) + '월 ' + dd.getDate() + '일 (' + WD[dd.getDay()] + ') 기록'; edEl.appendChild(h);
+    var nv = el('div', 'jhead'), pb = el('button', 'sbtn', '◀ 전날'), nb = el('button', 'sbtn', '다음날 ▶'), h = el('b');
+    pb.type = nb.type = 'button'; h.textContent = (dd.getMonth() + 1) + '월 ' + dd.getDate() + '일 (' + WD[dd.getDay()] + ')';
+    function go(n) { var x = new Date(dd.getFullYear(), dd.getMonth(), dd.getDate() + n); selDay = key(x); view = new Date(x.getFullYear(), x.getMonth(), 1); renderEd(); }
+    pb.onclick = function () { go(-1); }; nb.onclick = function () { go(1); };
+    nv.appendChild(pb); nv.appendChild(h); nv.appendChild(nb); edEl.appendChild(nv);
     var mr = el('div', 'jmood'); mr.appendChild(document.createTextNode('오늘 기분 '));
     MOODS.forEach(function (m, i) {
       var b = el('button', e.mood === i ? 'on' : ''); b.type = 'button'; b.textContent = m;
@@ -122,9 +126,18 @@
       dl.onclick = function () { if (!confirm('이 날의 기록과 이미지를 모두 삭제할까요?')) return; (e.imgs || []).forEach(function (id) { delImg(id); delete urls[id]; }); delete DATA[selDay]; save(); renderCal(); renderEd(); };
       edEl.appendChild(dl); }
   }
+  function layout() {
+    tabEl.innerHTML = '';
+    [['rec', '매매기록'], ['cal', '캘린더']].forEach(function (m) {
+      var b = el('button', 'sbtn' + (mode === m[0] ? ' pri' : ''), m[1]); b.type = 'button';
+      b.onclick = function () { mode = m[0]; layout(); }; tabEl.appendChild(b);
+    });
+    calEl.style.display = mode === 'cal' ? '' : 'none'; edEl.style.display = mode === 'rec' ? '' : 'none';
+    if (mode === 'cal') renderCal(); else renderEd();
+  }
   J.side.register('journal', { label: '기록', title: '매매 기록', icon: 'note', order: 64,
     mount: function (c) {
-      var sc = el('div', 'dscroll'); calEl = el('div', 'sec'); edEl = el('div', 'sec jed'); sc.appendChild(calEl); sc.appendChild(edEl); c.appendChild(sc);
-      renderCal(); renderEd();
-    }, onShow: function () { renderCal(); } });
+      tabEl = el('div', 'jtabs'); var sc = el('div', 'dscroll'); calEl = el('div', 'sec'); edEl = el('div', 'sec jed'); sc.appendChild(calEl); sc.appendChild(edEl);
+      c.appendChild(tabEl); c.appendChild(sc); layout();
+    }, onShow: function () { if (mode === 'cal') renderCal(); } });
 })();
