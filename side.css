@@ -272,3 +272,13 @@ details[open] > * { margin-top: 6px; }
 .jview img { max-width: 96vw; max-height: 96vh; }
 .jtabs { display: flex; gap: 6px; padding: 8px 12px 0; } .jtabs .sbtn { flex: 1; padding: 7px 10px; }
 .jday { min-height: 44px; }
+
+/* OKX 포지션 */
+.okp { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); cursor: pointer; }
+.okp:hover { background: var(--hover); }
+.okh { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; } .okh b { flex: 1; font-size: 13px; }
+.okh .tg { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; } .tg.l { background: #26a69a33; color: #26a69a; } .tg.s { background: #ef535033; color: #ef5350; }
+.okr { display: flex; justify-content: space-between; font-size: 12px; padding: 1px 0; } .okr span:first-child { color: var(--muted); }
+.okr .up { color: #26a69a; font-weight: 600; } .okr .dn { color: #ef5350; font-weight: 600; }
+.okline { border-bottom: 1px dashed var(--line); padding: 3px 0; }
+.okerr { color: var(--down); font-size: 12px; line-height: 1.5; }

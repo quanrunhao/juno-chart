@@ -915,6 +915,7 @@
     ctx.beginPath(); ctx.rect(0, 0, pl.w, pl.h); ctx.clip();
     this.drawFills(ctx, pl);
     if (window.Juno && window.Juno.econDraw) { try { window.Juno.econDraw(this, ctx, pl); } catch (x) {} }
+    if (window.Juno && window.Juno.okxDraw) { try { window.Juno.okxDraw(this, ctx, pl); } catch (x) {} }
     this.shapes().forEach(function (d) {
       var isSel = sel && sel.id === d.id && sel.s === self.cfg.s;
       self.drawShape(ctx, d, pl, accent, isSel);
@@ -1798,6 +1799,7 @@ document.getElementById('reload').onclick = function () {
 <script src="news.js"></script>
 <script src="econ.js"></script>
 <script src="journal.js"></script>
+<script src="okx.js"></script>
 <script src="bar.js"></script>
 </body>
 </html>
