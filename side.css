@@ -226,3 +226,18 @@ body.dock-closed #dres, body.dock-closed #dock { display: none; }
 #chartset:hover { background: var(--hover); }
 .gearbtn { background: none; border: 0; cursor: pointer; color: var(--muted); font-size: 15px; padding: 2px 5px; border-radius: 4px; }
 .gearbtn:hover { background: var(--hover); color: var(--fg); }
+
+/* 뉴스 / 경제지표 */
+.nwl { display: flex; flex-direction: column; gap: 6px; }
+.nws { display: block; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); text-decoration: none; }
+.nws:hover { background: var(--hover); }
+.nws .nt { font-size: 13px; line-height: 1.4; }
+.nws .nm2 { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.nws .nm2 b { background: var(--down); color: #fff; border-radius: 3px; padding: 0 4px; margin-right: 5px; font-size: 10px; }
+.evr { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 13px; }
+.evr.past { opacity: .5; }
+.evr .imp { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.evr .nm { flex: 1; min-width: 0; }
+.evr .nm small { display: block; color: var(--muted); font-size: 11px; }
+.evr .dd { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.evr button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; }
