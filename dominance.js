@@ -54,10 +54,11 @@
     add.appendChild(sv); sideEl.appendChild(add);
     var ls = el('div', 'shlist'); sideEl.appendChild(ls);
     if (!LIST.length) ls.appendChild(el('div', 'muted', '아직 기록이 없어요.'));
-    LIST.forEach(function (r) {
-      var c = el('div', 'shitem'), hd = el('div', 'shhd'); hd.innerHTML = '<b></b><small></small>'; hd.children[0].textContent = r.sym; hd.children[1].textContent = when(r.t);
+    LIST.slice().sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.t - a.t; }).forEach(function (r) {
+      var c = el('div', 'shitem' + (r.pin ? ' pinned' : '')), hd = el('div', 'shhd'); hd.innerHTML = '<b></b><small></small>'; hd.children[0].textContent = (r.pin ? '고정 · ' : '') + r.sym; hd.children[1].textContent = when(r.t);
       var x = el('button', 'shx', '✕'); x.type = 'button'; x.title = '삭제'; x.onclick = function () { if (!confirm('이 기록을 삭제할까요?')) return; LIST = LIST.filter(function (q) { return q.id !== r.id; }); if (r.img) { sdel(r.id); delete urls[r.id]; } lsave(); drawSide(); };
-      hd.appendChild(x); c.appendChild(hd);
+      var pb = el('button', 'shx shpin' + (r.pin ? ' on' : ''), '📌'); pb.type = 'button'; pb.title = r.pin ? '고정 해제' : '위에 고정'; pb.onclick = function () { r.pin = !r.pin; lsave(); drawSide(); };
+      hd.appendChild(pb); hd.appendChild(x); c.appendChild(hd);
       if (r.img) { var im = el('img'); im.onclick = function () { enlarge(r.id); }; surl(r.id).then(function (u) { if (u) im.src = u; }); c.appendChild(im); }
       var nt = el('textarea'); nt.rows = 2; nt.value = r.note; nt.placeholder = '설명 없음'; nt.oninput = function () { r.note = nt.value; lsave(); }; c.appendChild(nt);
       ls.appendChild(c);
