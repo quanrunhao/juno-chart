@@ -55,8 +55,8 @@
       var d2 = bf.last - bf.prev;
       box.appendChild(block('버핏지수', '미국 주식 전체 시가총액 ÷ 미국 GDP (주식이 경제 규모에 비해 얼마나 비싼지)', BUF, bf.last, bf.last.toFixed(0) + '%', (d2 >= 0 ? '▲ ' : '▼ ') + Math.abs(d2).toFixed(1) + '%p (전일 대비)', d2 >= 0 ? 'up' : 'dn',
         ['~90%', '90~120%', '120~150%', '150~190%', '190%~'],
-        [['시가총액(추정)', (bf.cap / 1000).toFixed(1) + '조 달러'], ['GDP(' + bf.gdpdate.slice(0, 7) + ' 분기)', (bf.gdp / 1000).toFixed(1) + '조 달러'], ['5년 중 위치', '상위 ' + Math.max(1, 100 - bf.pct5y).toFixed(0) + '%']], bf.spark,
-        '시가총액은 윌셔5000 지수로 추정했고 GDP는 가장 최근 발표 분기 값이라 정확한 비율과는 차이가 있을 수 있습니다. 단계 기준은 참고선이며, 버핏지수는 몇 년 단위로 천천히 움직이므로 단기 매매 신호로 쓰기 어렵습니다.'));
+        [['시가총액(추정)', (bf.cap / 1000).toFixed(1) + '조 달러'], ['GDP(' + bf.gdpdate.slice(0, 4) + '년 기준)', (bf.gdp / 1000).toFixed(1) + '조 달러'], ['5년 중 위치', '상위 ' + Math.max(1, 100 - bf.pct5y).toFixed(0) + '%']], bf.spark,
+        '시가총액은 윌셔5000 지수로 추정했고 GDP는 가장 최근 연도 값이라 실제보다 비율이 높게 나올 수 있고 정확한 비율과는 차이가 있을 수 있습니다. 단계 기준은 참고선이며, 버핏지수는 몇 년 단위로 천천히 움직이므로 단기 매매 신호로 쓰기 어렵습니다.'));
     }
     var f = el('div', 'muted'); f.textContent = '자료 갱신 ' + new Date(data.updated).toLocaleString('ko-KR') + ' · 지연된 자료입니다.'; box.appendChild(f);
   }
