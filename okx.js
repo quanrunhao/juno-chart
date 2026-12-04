@@ -36,7 +36,7 @@
         S.eq = r[4][0] ? +r[4][0].totalEq : null; S.err = ''; S.t = Date.now();
       }).catch(function (e) {
         S.err = /Failed to fetch|NetworkError|Load failed/i.test(String(e.message)) ? 'OKX에 연결하지 못했어요. 인터넷 문제이거나, 브라우저에서 OKX로 직접 요청이 막혀 있을 수 있어요.' : e.message;
-      }).then(function () { S.busy = false; J.Draw.ver++; render(); });
+      }).then(function () { S.busy = false; J.Draw.ver++; render(); renderBottom(); });
   }
   function start() { clearInterval(timer); if (connected()) { timer = setInterval(function () { if (!document.hidden) load(); }, 10000); load(); } }
 
@@ -86,13 +86,15 @@
     });
     var lb = el('label', 'frm'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!CFG.demo; cb.onchange = function () { CFG.demo = cb.checked; }; lb.appendChild(cb); lb.appendChild(document.createTextNode('모의투자 계정 (데모 키)')); set.appendChild(lb);
     var row = el('div', 'frm'), sv = el('button', 'sbtn pri', '저장하고 연결'), dc = el('button', 'sbtn danger', '연결 끊기 (키 삭제)'); sv.type = dc.type = 'button';
-    sv.onclick = function () { save(); S.err = ''; start(); render(); };
-    dc.onclick = function () { if (!confirm('저장된 API 키를 이 기기에서 삭제할까요?')) return; CFG.key = CFG.secret = CFG.pass = ''; save(); clearInterval(timer); S = { pos: [], ord: [], algo: [], eq: null, err: '', t: 0, busy: false }; J.Draw.ver++; render(); };
+    sv.onclick = function () { save(); S.err = ''; start(); render(); renderBottom(); };
+    dc.onclick = function () { if (!confirm('저장된 API 키를 이 기기에서 삭제할까요?')) return; CFG.key = CFG.secret = CFG.pass = ''; save(); clearInterval(timer); S = { pos: [], ord: [], algo: [], eq: null, err: '', t: 0, busy: false }; J.Draw.ver++; render(); renderBottom(); };
     row.appendChild(sv); if (connected()) row.appendChild(dc); set.appendChild(row); body.appendChild(set);
     if (!connected()) return;
     var top = el('div', 'frm'), lb2 = el('label'), c2 = el('input'); c2.type = 'checkbox'; c2.checked = !!CFG.line;
     c2.onchange = function () { CFG.line = c2.checked; save(); J.Draw.ver++; }; lb2.appendChild(c2); lb2.appendChild(document.createTextNode('차트에 선으로 표시'));
     var rb = el('button', 'sbtn', '새로고침'); rb.type = 'button'; rb.onclick = load; top.appendChild(lb2); top.appendChild(rb); body.appendChild(top);
+    var tp = el('div', 'frm'), l3 = el('label'), c3 = el('input'); c3.type = 'checkbox'; c3.checked = CFG.bottom !== false;
+    c3.onchange = function () { CFG.bottom = c3.checked; save(); renderBottom(); }; l3.appendChild(c3); l3.appendChild(document.createTextNode('차트 아래에 표로 보기')); tp.appendChild(l3); body.appendChild(tp);
     var st = el('div', 'muted'); st.textContent = S.err ? '' : (S.t ? '10초마다 자동 갱신 · ' + new Date(S.t).toLocaleTimeString('ko-KR') + (S.eq != null ? ' · 총 자산 ' + S.eq.toFixed(2) + ' USD' : '') : '불러오는 중...'); body.appendChild(st);
     if (S.err) { var er = el('div', 'okerr'); er.textContent = S.err; body.appendChild(er); }
     if (S.t && !S.pos.length) body.appendChild(el('div', 'muted', '열려 있는 포지션이 없습니다.'));
@@ -102,7 +104,66 @@
     S.ord.forEach(function (o) { var d = el('div', 'okr okline'); d.textContent = o.instId + ' · ' + (o.side === 'buy' ? '매수' : '매도') + ' ' + o.sz + ' @ ' + o.px; body.appendChild(d); });
     S.algo.forEach(function (o) { var d = el('div', 'okr okline'); d.textContent = o.instId + ' · ' + (o.tpTriggerPx ? '익절 ' + o.tpTriggerPx + ' ' : '') + (o.slTriggerPx ? '손절 ' + o.slTriggerPx : '') + (o.triggerPx && !o.tpTriggerPx && !o.slTriggerPx ? '조건 ' + o.triggerPx : ''); body.appendChild(d); });
   }
+
+  // ----- 차트 아래 패널 (거래소처럼 표로 보기) -----
+  var bp, bpHead, bpBody, tab = 'pos';
+  function mountBottom() {
+    var grid = document.getElementById('grid'); if (!grid || bp) return;
+    var center = el('div'); center.id = 'center'; grid.parentNode.insertBefore(center, grid); center.appendChild(grid);
+    bp = el('div'); bp.id = 'bpanel'; bp.style.display = 'none';
+    var rz = el('div', 'bprz'); rz.title = '끌어서 높이 조절';
+    rz.onpointerdown = function (e) {
+      e.preventDefault(); var y0 = e.clientY, h0 = CFG.bh || 200; rz.setPointerCapture(e.pointerId);
+      rz.onpointermove = function (ev) { CFG.bh = Math.max(90, Math.min(window.innerHeight * 0.7, h0 + (y0 - ev.clientY))); bp.style.height = CFG.bh + 'px'; };
+      rz.onpointerup = function () { rz.onpointermove = rz.onpointerup = null; save(); };
+    };
+    bpHead = el('div', 'bphead'); bpBody = el('div', 'bpbody');
+    bp.appendChild(rz); bp.appendChild(bpHead); bp.appendChild(bpBody); center.appendChild(bp);
+  }
+  function tbl(cols, rows, onRow) {
+    var t = el('table', 'bpt'), th = el('tr');
+    cols.forEach(function (c) { var h = el('th'); h.textContent = c; th.appendChild(h); }); t.appendChild(th);
+    rows.forEach(function (r) {
+      var tr = el('tr'); if (onRow) { tr.style.cursor = 'pointer'; tr.onclick = function () { onRow(r); }; }
+      r.cells.forEach(function (c) { var td = el('td'); td.textContent = c.t; if (c.c) td.className = c.c; tr.appendChild(td); }); t.appendChild(tr);
+    });
+    return t;
+  }
+  function ts(ms) { var d = new Date(+ms); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function num(v, d) { v = +v; return isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: d == null ? 4 : d }) : '-'; }
+  function renderBottom() {
+    mountBottom(); if (!bp) return;
+    var show = connected() && CFG.bottom !== false; bp.style.display = show ? 'flex' : 'none';
+    if (!show) { J.panels().forEach(function (p) { p.sizeOverlay && p.sizeOverlay(); }); return; }
+    bp.style.height = (CFG.min ? 30 : (CFG.bh || 200)) + 'px'; bp.classList.toggle('min', !!CFG.min);
+    bpHead.innerHTML = '';
+    [['pos', '포지션 (' + S.pos.length + ')'], ['ord', '미체결 주문 (' + S.ord.length + ')'], ['algo', '익절·손절 / 조건 주문 (' + S.algo.length + ')']].forEach(function (t) {
+      var b = el('button', tab === t[0] ? 'on' : '', t[1]); b.type = 'button'; b.onclick = function () { tab = t[0]; CFG.min = false; save(); renderBottom(); }; bpHead.appendChild(b);
+    });
+    var sp = el('span', 'sp'); bpHead.appendChild(sp);
+    var info = el('span', 'muted'); info.textContent = S.err ? '⚠ 연결 오류 (오른쪽 포지션 탭 확인)' : (S.eq != null ? '총 자산 ' + S.eq.toFixed(2) + ' USD' : ''); bpHead.appendChild(info);
+    var mb = el('button', 'x', CFG.min ? '▲' : '▼'); mb.type = 'button'; mb.title = CFG.min ? '펼치기' : '접기'; mb.onclick = function () { CFG.min = !CFG.min; save(); renderBottom(); }; bpHead.appendChild(mb);
+    var cb = el('button', 'x', '✕'); cb.type = 'button'; cb.title = '아래 패널 닫기 (오른쪽 포지션 탭에서 다시 켤 수 있음)'; cb.onclick = function () { CFG.bottom = false; save(); renderBottom(); render(); }; bpHead.appendChild(cb);
+    bpBody.innerHTML = '';
+    var open = function (r) { J.openSymbol(sym(r.id)); };
+    if (tab === 'pos') {
+      bpBody.appendChild(S.pos.length ? tbl(['종목', '방향', '수량', '평단', '현재가', '청산가', '증거금', '미실현 손익', '수익률', '배율', '마진'], S.pos.map(function (x) {
+        var long = x.posSide === 'long' || (x.posSide === 'net' && +x.pos > 0), upl = +x.upl, c = upl >= 0 ? 'up' : 'dn';
+        return { id: x.instId, cells: [{ t: x.instId }, { t: long ? '롱' : '숏', c: long ? 'up' : 'dn' }, { t: num(Math.abs(+x.pos)) }, { t: num(x.avgPx, 2) }, { t: num(x.markPx, 2) }, { t: +x.liqPx ? num(x.liqPx, 2) : '-' },
+          { t: num(x.imr || x.margin, 2) }, { t: (upl >= 0 ? '+' : '') + upl.toFixed(2), c: c }, { t: x.uplRatio !== '' && x.uplRatio != null ? (x.uplRatio * 100).toFixed(2) + '%' : '-', c: c }, { t: x.lever ? x.lever + 'x' : '-' }, { t: x.mgnMode === 'isolated' ? '격리' : x.mgnMode === 'cross' ? '교차' : (x.mgnMode || '-') }] };
+      }), open) : el('div', 'muted bpe', S.t ? '열려 있는 포지션이 없습니다.' : '불러오는 중...'));
+    } else if (tab === 'ord') {
+      bpBody.appendChild(S.ord.length ? tbl(['종목', '방향', '유형', '가격', '수량', '체결', '시간'], S.ord.map(function (o) {
+        return { id: o.instId, cells: [{ t: o.instId }, { t: o.side === 'buy' ? '매수' : '매도', c: o.side === 'buy' ? 'up' : 'dn' }, { t: o.ordType === 'limit' ? '지정가' : o.ordType === 'market' ? '시장가' : o.ordType }, { t: num(o.px, 2) }, { t: num(o.sz) }, { t: num(o.accFillSz) }, { t: ts(o.cTime) }] };
+      }), open) : el('div', 'muted bpe', '미체결 주문이 없습니다.'));
+    } else {
+      bpBody.appendChild(S.algo.length ? tbl(['종목', '방향', '익절가', '손절가', '발동가', '수량', '시간'], S.algo.map(function (o) {
+        return { id: o.instId, cells: [{ t: o.instId }, { t: o.side === 'buy' ? '매수' : o.side === 'sell' ? '매도' : '-', c: o.side === 'buy' ? 'up' : 'dn' }, { t: +o.tpTriggerPx ? num(o.tpTriggerPx, 2) : '-' }, { t: +o.slTriggerPx ? num(o.slTriggerPx, 2) : '-' }, { t: +o.triggerPx ? num(o.triggerPx, 2) : '-' }, { t: o.sz === '-1' ? '전체' : num(o.sz) }, { t: ts(o.cTime) }] };
+      }), open) : el('div', 'muted bpe', '익절·손절·조건 주문이 없습니다.'));
+    }
+    J.panels().forEach(function (p) { p.sizeOverlay && p.sizeOverlay(); });
+  }
   J.side.register('okx', { label: '포지션', title: 'OKX 내 포지션 (읽기 전용)', icon: 'pos', order: 65,
     mount: function (c) { var sc = el('div', 'dscroll'); body = el('div', 'sec'); sc.appendChild(body); c.appendChild(sc); render(); }, onShow: function () { render(); if (connected()) load(); } });
-  setTimeout(start, 1500);
+  setTimeout(function () { mountBottom(); renderBottom(); start(); }, 1500);
 })();
