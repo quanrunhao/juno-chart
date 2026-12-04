@@ -1,5 +1,5 @@
 /* 인사이트 > 청산: 바이비트 공개 시세로 비트·이더 실제 청산을 모아 보여주고, 코인글래스 청산맵 링크를 둔다.
-   청산 기록을 주는 무료 과거 자료가 없어서, 이 화면을 켜 둔 동안 받은 것만 쌓인다(최근 24시간분을 이 기기에 보관). */
+   청산 기록을 주는 무료 과거 자료가 없어서, 주노 차트를 켜 둔 동안 받은 것만 쌓인다(최근 24시간분을 이 기기에 보관). */
 (function () {
   'use strict';
   var J = window.Juno, el = J.el, box, ws = null, pingT = null, retry = null, sym = J.store('juno.liqsym') || 'BTCUSDT', win = J.store('juno.liqwin') || 3600;
@@ -20,15 +20,15 @@
     });
     persist(); schedule();
   }
-  var drawT = null; function schedule() { if (drawT) return; drawT = setTimeout(function () { drawT = null; draw(); }, 500); }
+  var drawT = null; function schedule() { if (drawT || !box || !box.offsetParent) return; drawT = setTimeout(function () { drawT = null; draw(); }, 500); }
   function stop() { if (retry) { clearTimeout(retry); retry = null; } if (pingT) { clearInterval(pingT); pingT = null; } if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; } }
   function start() {
-    if (ws || !box || !box.offsetParent) return;
+    if (ws) return;
     try { ws = new WebSocket('wss://stream.bybit.com/v5/public/linear'); } catch (e) { state = '연결하지 못했어요.'; draw(); return; }
-    ws.onopen = function () { state = '실시간 연결됨'; ws.send(JSON.stringify({ op: 'subscribe', args: SYMS.map(function (s) { return 'allLiquidation.' + s[0]; }) })); pingT = setInterval(function () { try { ws.send('{"op":"ping"}'); } catch (e) {} if (!box || !box.offsetParent) stop(); }, 20000); draw(); };
+    ws.onopen = function () { state = '실시간 연결됨'; ws.send(JSON.stringify({ op: 'subscribe', args: SYMS.map(function (s) { return 'allLiquidation.' + s[0]; }) })); pingT = setInterval(function () { try { ws.send('{"op":"ping"}'); } catch (e) {} }, 20000); draw(); };
     ws.onmessage = function (e) { try { onMsg(JSON.parse(e.data)); } catch (x) {} };
     ws.onerror = function () { state = '연결 오류 (브라우저나 네트워크가 막았을 수 있어요)'; };
-    ws.onclose = function () { ws = null; if (pingT) { clearInterval(pingT); pingT = null; } state = '연결이 끊겨 다시 연결 중...'; draw(); if (box && box.offsetParent) retry = setTimeout(start, 3000); };
+    ws.onclose = function () { ws = null; if (pingT) { clearInterval(pingT); pingT = null; } state = '연결이 끊겨 다시 연결 중...'; draw(); retry = setTimeout(start, 3000); };
   }
   function draw() {
     if (!box) return; box.innerHTML = '';
@@ -67,8 +67,9 @@
         c(tm(e.t)); c(e.side === 'L' ? '롱 청산' : '숏 청산', e.side === 'L' ? 'dn' : 'up'); c(e.p.toLocaleString('en-US')); c(usd(e.v)); tb.appendChild(tr);
       });
       var wr = el('div', 'itwrap'); wr.appendChild(tb); box.appendChild(wr);
-    } else box.appendChild(el('div', 'muted', '이 기간에 받은 청산이 아직 없어요. 화면을 켜 두면 실시간으로 쌓여요.'));
-    var f = el('div', 'muted'); f.textContent = state + ' · 바이비트 USDT 무기한 계약 기준 · ' + (since ? tm(since) + ' (' + new Date(since).toLocaleDateString('ko-KR') + ')부터 수집한 자료' : '수집 시작 전') + ' · 과거 청산 자료는 받을 수 없어서 이 기기에서 켜 둔 동안만 쌓이고 최근 24시간만 보관해요. 큰 청산(' + usd(BIG[sym]) + ' 이상)은 굵게 표시돼요. 청산 규모는 참고 자료이며 매매 신호가 아닙니다.'; box.appendChild(f);
+    } else box.appendChild(el('div', 'muted', '이 기간에 받은 청산이 아직 없어요. 주노 차트를 켜 두면 실시간으로 쌓여요.'));
+    var f = el('div', 'muted'); f.textContent = state + ' · 바이비트 USDT 무기한 계약 기준 · ' + (since ? tm(since) + ' (' + new Date(since).toLocaleDateString('ko-KR') + ')부터 수집한 자료' : '수집 시작 전') + ' · 과거 청산 자료는 받을 수 없어서 주노 차트를 켜 둔 동안(탭이 열려 있는 동안)만 쌓이고 최근 24시간만 보관해요. 큰 청산(' + usd(BIG[sym]) + ' 이상)은 굵게 표시돼요. 청산 규모는 참고 자료이며 매매 신호가 아닙니다.'; box.appendChild(f);
   }
-  J.insight.register('liq', { label: '청산', order: 40, mount: function (c) { box = el('div', 'inswrap'); c.appendChild(box); draw(); start(); }, onShow: function () { start(); draw(); } });
+  J.insight.register('liq', { label: '청산', order: 40, mount: function (c) { box = el('div', 'inswrap'); c.appendChild(box); draw(); }, onShow: function () { start(); draw(); } });
+  setTimeout(start, 1500);   // 화면을 안 열어도 주노 차트가 켜져 있는 동안 계속 모은다
 })();

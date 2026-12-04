@@ -258,6 +258,8 @@
   }
 
   J.on('chartchange', function () { if (everShown) start(); });
+  // 호가 창을 열지 않아도, 차트가 뜨면 바로 호가·체결 흐름을 모으기 시작한다 (열어 보면 그동안 쌓인 평균이 보인다)
+  var boot = setInterval(function () { if (!J.active()) return; clearInterval(boot); everShown = true; start(); if (!sampler) sampler = setInterval(takeSample, 5000); }, 1000);
   J.side.register('book', {
     label: '호가', title: '호가', icon: 'book', order: 20, mount: mount,
     onShow: function () {
