@@ -40,6 +40,7 @@ if events:
     print('calendar', len(events))
 
 items = []
+per = {}
 for sid, name, u in NEWS:
     b = get(u)
     if not b:
@@ -54,7 +55,8 @@ for sid, name, u in NEWS:
             t = int(parsedate_to_datetime(it.findtext('pubDate')).timestamp() * 1000)
         except Exception:
             t = int(time.time() * 1000)
-        if title and link:
+        if title and link and per.get(sid, 0) < 50:
+            per[sid] = per.get(sid, 0) + 1
             items.append({'title': re.sub(r'\s+', ' ', title), 'link': link, 't': t, 'src': name, 'sid': sid})
 if items:
     items.sort(key=lambda x: -x['t'])
