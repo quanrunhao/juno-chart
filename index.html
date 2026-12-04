@@ -438,6 +438,10 @@
       if (e.target.tagName === 'INPUT') { g.ind.vis = e.target.checked; saveState(); self.rebuildInd(); if (indOpen) renderInd(); return; }
       selInd = { panel: self, ind: g.ind }; panels.forEach(function (p) { p.legKey = ''; p.setIndLegend(null); });
     });
+    this.legend2.addEventListener('dblclick', function (e) {
+      var li = e.target.closest ? e.target.closest('.li') : null; if (!li || e.target.tagName === 'INPUT') return;
+      var g = self.indS[+li.dataset.i]; if (g && window.Juno.SD) window.Juno.SD.openInd(self, g.ind);
+    });
     var vz = el('div', 'vz');
     [['+', '세로로 확대', 0.8], ['−', '세로로 축소', 1.25], ['A', '가격 축 자동 맞춤', 0]].forEach(function (c) {
       var b = el('button', '', c[0]); b.type = 'button'; b.title = c[1];
@@ -1173,6 +1177,11 @@
         var h = self.hit(p.x, p.y);
         if (!h) { sel = null; Draw.ver++; ov.style.pointerEvents = 'none'; return; }
         sel = { s: self.cfg.s, id: h.d.id }; Draw.ver++;
+        var nt = Date.now();
+        if (self.lastTap && self.lastTap.id === h.d.id && nt - self.lastTap.t < 450 && window.Juno.SD) {
+          self.lastTap = null; window.Juno.SD.openDraw(self.cfg.s, h.d.id); return;
+        }
+        self.lastTap = { id: h.d.id, t: nt };
         if (h.d.lock) { ov.style.pointerEvents = tool === 'cursor' ? 'none' : 'auto'; return; }   // 고정된 그림은 선택만 되고 움직이지 않음
         self.drag = { d: h.d, mode: h.mode, k: h.k, start: p, orig: JSON.parse(JSON.stringify(h.d.pts)), moved: false };
         return;
