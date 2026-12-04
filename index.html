@@ -4,19 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Juno Chart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<script>try { var __t = localStorage.getItem('juno.theme'); if (__t === 'light' || __t === 'dark') document.documentElement.setAttribute('data-theme', __t); } catch (e) {}</script>
 <style>
+  /* 색: 화이트(코랄 포인트) / 블랙(블루 포인트). 설정은 상단 ☀/☾ 버튼으로 바꾸고 이 기기에 저장 */
   :root {
-    --bg: #ffffff; --panel: #f4f6f9; --fg: #131722; --muted: #6a7384; --line: #e1e5ec;
-    --up: #089981; --down: #f23645; --accent: #2962ff; --hover: #e8ecf3;
+    --bg: #ffffff; --panel: #fbfbfa; --fg: #181a20; --muted: #7a7f8c; --line: #e7e8ea;
+    --up: #0f9d73; --down: #e5484d; --accent: #ff5a3c; --hover: #f1f1ef; --onacc: #ffffff;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0e1117; --panel: #161b24; --fg: #e6e9ef; --muted: #8a93a6; --line: #232a36;
-            --up: #26a69a; --down: #ef5350; --accent: #4c8dff; --hover: #1f2633; color-scheme: dark; }
+    :root:not([data-theme="light"]) { --bg: #0b0d12; --panel: #11141b; --fg: #e9edf6; --muted: #8791a8; --line: #212633;
+            --up: #2fd3a0; --down: #ff5c70; --accent: #4c8dff; --hover: #1a1f2b; color-scheme: dark; }
   }
+  :root[data-theme="dark"] { --bg: #0b0d12; --panel: #11141b; --fg: #e9edf6; --muted: #8791a8; --line: #212633;
+            --up: #2fd3a0; --down: #ff5c70; --accent: #4c8dff; --hover: #1a1f2b; color-scheme: dark; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; overflow: hidden; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
   body { background: var(--bg); color: var(--fg); display: flex; flex-direction: column;
-         font: 14px/1.4 -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
+         font: 14px/1.4 "IBM Plex Sans KR", -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
   button { font: inherit; color: inherit; }
   .up { color: var(--up) !important; } .down { color: var(--down) !important; }
 
@@ -46,7 +51,7 @@
   .tbtn { width: 32px; height: 32px; flex: none; display: grid; place-items: center; background: none; border: 0;
           border-radius: 5px; cursor: pointer; color: var(--muted); }
   .tbtn:hover { background: var(--hover); color: var(--fg); }
-  .tbtn.on { background: var(--accent); color: #fff; }
+  .tbtn.on { background: var(--accent); color: var(--onacc, #fff); }
   .tbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .tsep { height: 1px; background: var(--line); margin: 4px 2px; flex: none; }
   #grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 2px; background: var(--line); }
@@ -66,7 +71,7 @@
   .tfbtns { display: flex; gap: 1px; }
   .tfbtns button { background: none; border: 0; color: var(--muted); padding: 3px 8px; border-radius: 4px; cursor: pointer; }
   .tfbtns button:hover { background: var(--hover); color: var(--fg); }
-  .tfbtns button.on { color: var(--accent); background: var(--hover); font-weight: 600; }
+  .tfbtns button.on { color: var(--fg); background: none; font-weight: 600; border-radius: 0; box-shadow: inset 0 -2px 0 var(--accent); }
   .tfsel { display: none; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 3px 4px; font: inherit; }
   @container (max-width: 560px) { .tfbtns { display: none; } .tfsel { display: block; } .psub { display: none; } }
   .cwrap { flex: 1; min-height: 0; position: relative; overflow: hidden; }
@@ -151,6 +156,7 @@
   <span class="brand">Juno Chart</span>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
+  <button id="themebtn" type="button" title="화이트 / 블랙 모드 바꾸기" aria-label="화이트 블랙 모드 바꾸기"></button>
   <button id="reload" type="button" title="새로고침 (최신 업데이트 불러오기)" aria-label="새로고침">↻ 새로고침</button>
   <span id="status"><i></i><span id="stxt">연결 중</span></span>
 </div>
@@ -1715,9 +1721,19 @@
     setTool('cursor');
   }
 
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+  function isDark() { var t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches; }
+  function themeRefresh() {
+    var b = $('themebtn'); if (b) { b.textContent = isDark() ? '☀' : '☾'; b.title = isDark() ? '화이트 모드로 바꾸기' : '블랙 모드로 바꾸기'; }
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', css('--panel') || '#ffffff');
     panels.forEach(function (p) { p.applyTheme(); }); Draw.ver++;
-  });
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeRefresh);
+  $('themebtn').onclick = function () {
+    var next = isDark() ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next); try { localStorage.setItem('juno.theme', next); } catch (e) {}
+    themeRefresh();
+  };
+  var tb0 = $('themebtn'); if (tb0) { tb0.textContent = isDark() ? '☀' : '☾'; }
 
   // redraw drawings only when something changed
   (function loop() { panels.forEach(function (p) { p.tick(); }); requestAnimationFrame(loop); })();

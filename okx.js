@@ -50,7 +50,7 @@
   }
   J.okxDraw = function (p, ctx, pl) {
     if (!CFG.line || !connected()) return;
-    var s = p.cfg.s, up = '#26a69a', dn = '#ef5350';
+    var s = p.cfg.s, up = J.css('--up'), dn = J.css('--down');
     S.pos.forEach(function (x) {
       if (sym(x.instId) !== s) return;
       var long = x.posSide === 'long' || (x.posSide === 'net' && +x.pos > 0), upl = +x.upl, sz = Math.abs(+x.pos);
