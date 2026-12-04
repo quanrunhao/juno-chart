@@ -141,6 +141,11 @@
 
   function render() {
     if (!shown || !box.asks) return;
+    if (sym && box.ft) {
+      var sec = Math.floor((Date.now() - hist(sym).since) / 1000), h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), ss = sec % 60;
+      var tx = '읽은 시간 ' + (h ? h + '시간 ' : '') + (h || m ? m + '분 ' : '') + ss + '초';
+      if (box.ft.textContent !== tx) box.ft.textContent = tx;
+    }
     if (Date.now() - cardAt > 2000) { cardAt = Date.now(); renderFlow(); }
     if (dirty) {
       dirty = false;
@@ -225,9 +230,10 @@
     help.style.display = C.help ? 'block' : 'none';
     helpB.onclick = function () { C.help = !C.help; help.style.display = C.help ? 'block' : 'none'; saveC(); };
     var flow = el('div', 'flow'), fh = el('div', 'fh2', '호가 흐름 <small>(큰 흐름 · 천천히 바뀜)</small>');
+    var ft = el('div', 'fts', '읽은 시간 0초');
     var fv = el('div', 'fv', '데이터 모으는 중…'), fs = el('div', 'fs muted'), fr = el('div', 'frs'), fn = el('div', 'muted');
     fn.style.fontSize = '11px';
-    [fh, fv, fs, fr, fn].forEach(function (n) { flow.appendChild(n); });
+    [fh, ft, fv, fs, fr, fn].forEach(function (n) { flow.appendChild(n); });
     var sum = el('div', 'bsum', '호가를 불러오는 중…');
     var ratio = el('div', 'bratio'), rb = el('div', 'rb'), ra = el('div', 'ra'), rbT = el('span'), raT = el('span');
     rb.appendChild(rbT); ra.appendChild(raT); ratio.appendChild(rb); ratio.appendChild(ra);
@@ -247,7 +253,7 @@
     var tr = el('div', 'trs');
     [top, help, flow, sum, ratio, ctl, head, ah, mid, bh, el('div', 'bsep', '실시간 체결'), trsum, th, tr].forEach(function (n) { wrap.appendChild(n); });
     c.appendChild(wrap);
-    box = { flow: flow, fv: fv, fs: fs, fr: fr, fn: fn, title: title, asks: ah, bids: bh, last: last, spread: spread, rb: rb, ra: ra, rbT: rbT, raT: raT, sum: sum, gsel: gsel, tr: tr, trsum: trsum, dec: null, sym: null };
+    box = { ft: ft, flow: flow, fv: fv, fs: fs, fr: fr, fn: fn, title: title, asks: ah, bids: bh, last: last, spread: spread, rb: rb, ra: ra, rbT: rbT, raT: raT, sum: sum, gsel: gsel, tr: tr, trsum: trsum, dec: null, sym: null };
     buildGroupSel(0.01, 2);
   }
 
