@@ -363,3 +363,18 @@ details[open] > * { margin-top: 6px; }
 .flive em { font-style: normal; font-size: 13px; } .flive .up { color: var(--up); } .flive .dn { color: var(--down); }
 .flive i { font-style: normal; color: var(--muted); font-size: 12px; flex: 1 1 100%; line-height: 1.5; }
 .domfr { width: 100%; height: calc(100vh - 260px); min-height: 380px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+/* 도미넌스 스크린샷 기록 */
+.domlay { display: flex; gap: 14px; align-items: flex-start; }
+.domleft { flex: 1; min-width: 0; } .domlay .domfr { height: calc(100vh - 250px); }
+.domside { width: 320px; flex: none; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 250px); overflow: auto; }
+.tvlink { margin-left: 10px; font-size: 13px; color: var(--accent); text-decoration: none; white-space: nowrap; } .tvlink:hover { text-decoration: underline; }
+.shadd, .shitem { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.shdrop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 14px 10px; text-align: center; display: flex; flex-direction: column; gap: 4px; min-height: 50px; justify-content: center; }
+.shdrop small { color: var(--muted); font-size: 11px; } .shdrop img, .shitem img { width: 100%; border-radius: 8px; display: block; cursor: zoom-in; }
+.shrow { display: flex; gap: 6px; } .shrow button, .shsave { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; }
+.shsave { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; font-size: 13px; padding: 8px; }
+.shadd textarea, .shitem textarea { width: 100%; box-sizing: border-box; resize: vertical; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; padding: 6px 8px; }
+.shlist { display: flex; flex-direction: column; gap: 10px; }
+.shhd { display: flex; align-items: baseline; gap: 8px; } .shhd small { color: var(--muted); font-size: 11px; flex: 1; }
+.shx { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; }
+@media (max-width: 900px) { .domlay { flex-direction: column; } .domside { width: 100%; max-height: none; } .domlay .domfr { height: 55vh; } }
