@@ -5,7 +5,7 @@
   var J = window.Juno, el = J.el;
   var CFG = J.store('juno.okx') || { key: '', secret: '', pass: '', demo: false, line: true };
   var BASE = 'https://www.okx.com';
-  var S = { pos: [], ord: [], algo: [], eq: null, err: '', t: 0, busy: false };
+  var S = { pos: [], ord: [], algo: [], eq: null, err: '', t: 0, busy: false, fund: {} };
   var body, timer = null;
 
   function sym(instId) { return String(instId).replace(/-(SWAP|\d{6})$/, '').replace(/-/g, ''); }
@@ -34,9 +34,30 @@
       .then(function (r) {
         S.pos = r[0].filter(function (p) { return +p.pos !== 0; }); S.ord = r[1]; S.algo = r[2].concat(r[3]);
         S.eq = r[4][0] ? +r[4][0].totalEq : null; S.err = ''; S.t = Date.now();
+        return loadFunding();
       }).catch(function (e) {
         S.err = /Failed to fetch|NetworkError|Load failed/i.test(String(e.message)) ? 'OKX에 연결하지 못했어요. 인터넷 문제이거나, 브라우저에서 OKX로 직접 요청이 막혀 있을 수 있어요.' : e.message;
       }).then(function () { S.busy = false; J.Draw.ver++; render(); renderBottom(); });
+  }
+  // 펀딩비: OKX 공개 정보(서명 필요 없음). 포지션이 있는 종목만 불러온다.
+  function loadFunding() {
+    var ids = {}; S.pos.forEach(function (x) { ids[x.instId] = 1; });
+    return Promise.all(Object.keys(ids).map(function (id) {
+      return fetch(BASE + '/api/v5/public/funding-rate?instId=' + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (j) {
+        var d = j.data && j.data[0]; if (d) S.fund[id] = { rate: +d.fundingRate, time: +d.fundingTime };
+      }).catch(function () {});
+    }));
+  }
+  // 이번 정산에서 내 포지션이 받는(+)/내는(-) 예상 금액
+  function fundPay(x) {
+    var f = S.fund[x.instId]; if (!f || !isFinite(f.rate)) return null;
+    var long = x.posSide === 'long' || (x.posSide === 'net' && +x.pos > 0), notional = Math.abs(+x.notionalUsd) || Math.abs(+x.pos) * (+x.markPx);
+    return (long ? -1 : 1) * notional * f.rate;
+  }
+  function fundTxt(x) {
+    var f = S.fund[x.instId]; if (!f) return '-';
+    var pay = fundPay(x), left = Math.max(0, f.time - Date.now()), h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000), d = new Date(f.time);
+    return { rate: (f.rate * 100 >= 0 ? '+' : '') + (f.rate * 100).toFixed(4) + '%', next: h + '시간 ' + m + '분 후 (' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ')', pay: pay, who: f.rate > 0 ? '롱→숏 지급' : f.rate < 0 ? '숏→롱 지급' : '지급 없음' };
   }
   function start() { clearInterval(timer); if (connected()) { timer = setInterval(function () { if (!document.hidden) load(); }, 10000); load(); } }
 
@@ -72,8 +93,8 @@
     var long = x.posSide === 'long' || (x.posSide === 'net' && +x.pos > 0), upl = +x.upl, c = el('div', 'okp');
     var h = el('div', 'okh'), nm = el('b'); nm.textContent = x.instId; var tg = el('span', 'tg ' + (long ? 'l' : 's')); tg.textContent = (long ? '롱' : '숏') + (x.lever ? ' ' + x.lever + 'x' : '');
     h.appendChild(nm); h.appendChild(tg); c.appendChild(h);
-    var rows = [['수량', Math.abs(+x.pos)], ['평단', x.avgPx], ['현재가', x.markPx], ['청산가', +x.liqPx ? x.liqPx : '-'], ['미실현 손익', (upl >= 0 ? '+' : '') + upl.toFixed(2) + (x.uplRatio ? ' (' + (x.uplRatio * 100).toFixed(1) + '%)' : '')]];
-    rows.forEach(function (r) { var d = el('div', 'okr'), a = el('span'), v = el('span'); a.textContent = r[0]; v.textContent = r[1]; if (r[0].indexOf('손익') >= 0) v.className = upl >= 0 ? 'up' : 'dn'; d.appendChild(a); d.appendChild(v); c.appendChild(d); });
+    var rows = [['수량', Math.abs(+x.pos)], ['평단', x.avgPx], ['현재가', x.markPx], ['청산가', +x.liqPx ? x.liqPx : '-'], ['미실현 손익', (upl >= 0 ? '+' : '') + upl.toFixed(2) + (x.uplRatio ? ' (' + (x.uplRatio * 100).toFixed(1) + '%)' : '')]].concat((function () { var f = fundTxt(x); if (f === '-') return []; return [['펀딩비', f.rate + ' · ' + f.who], ['다음 정산', f.next], ['예상 정산금', (f.pay >= 0 ? '+' : '') + f.pay.toFixed(3) + ' USD' + (f.pay >= 0 ? ' (받음)' : ' (냄)')]]; })());
+    rows.forEach(function (r) { var d = el('div', 'okr'), a = el('span'), v = el('span'); a.textContent = r[0]; v.textContent = r[1]; if (r[0].indexOf('손익') >= 0) v.className = upl >= 0 ? 'up' : 'dn'; if (r[0] === '예상 정산금') v.className = String(r[1]).charAt(0) === '+' ? 'up' : 'dn'; d.appendChild(a); d.appendChild(v); c.appendChild(d); });
     c.onclick = function () { J.openSymbol(sym(x.instId)); };
     return c;
   }
@@ -87,7 +108,7 @@
     var lb = el('label', 'frm'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!CFG.demo; cb.onchange = function () { CFG.demo = cb.checked; }; lb.appendChild(cb); lb.appendChild(document.createTextNode('모의투자 계정 (데모 키)')); set.appendChild(lb);
     var row = el('div', 'frm'), sv = el('button', 'sbtn pri', '저장하고 연결'), dc = el('button', 'sbtn danger', '연결 끊기 (키 삭제)'); sv.type = dc.type = 'button';
     sv.onclick = function () { save(); S.err = ''; start(); render(); renderBottom(); };
-    dc.onclick = function () { if (!confirm('저장된 API 키를 이 기기에서 삭제할까요?')) return; CFG.key = CFG.secret = CFG.pass = ''; save(); clearInterval(timer); S = { pos: [], ord: [], algo: [], eq: null, err: '', t: 0, busy: false }; J.Draw.ver++; render(); renderBottom(); };
+    dc.onclick = function () { if (!confirm('저장된 API 키를 이 기기에서 삭제할까요?')) return; CFG.key = CFG.secret = CFG.pass = ''; save(); clearInterval(timer); S = { pos: [], ord: [], algo: [], eq: null, err: '', t: 0, busy: false, fund: {} }; J.Draw.ver++; render(); renderBottom(); };
     row.appendChild(sv); if (connected()) row.appendChild(dc); set.appendChild(row); body.appendChild(set);
     if (!connected()) return;
     var top = el('div', 'frm'), lb2 = el('label'), c2 = el('input'); c2.type = 'checkbox'; c2.checked = !!CFG.line;
@@ -147,10 +168,10 @@
     bpBody.innerHTML = '';
     var open = function (r) { J.openSymbol(sym(r.id)); };
     if (tab === 'pos') {
-      bpBody.appendChild(S.pos.length ? tbl(['종목', '방향', '수량', '평단', '현재가', '청산가', '증거금', '미실현 손익', '수익률', '배율', '마진'], S.pos.map(function (x) {
+      bpBody.appendChild(S.pos.length ? tbl(['종목', '방향', '수량', '평단', '현재가', '청산가', '증거금', '미실현 손익', '수익률', '배율', '마진', '펀딩비', '다음 정산', '예상 정산금'], S.pos.map(function (x) {
         var long = x.posSide === 'long' || (x.posSide === 'net' && +x.pos > 0), upl = +x.upl, c = upl >= 0 ? 'up' : 'dn';
         return { id: x.instId, cells: [{ t: x.instId }, { t: long ? '롱' : '숏', c: long ? 'up' : 'dn' }, { t: num(Math.abs(+x.pos)) }, { t: num(x.avgPx, 2) }, { t: num(x.markPx, 2) }, { t: +x.liqPx ? num(x.liqPx, 2) : '-' },
-          { t: num(x.imr || x.margin, 2) }, { t: (upl >= 0 ? '+' : '') + upl.toFixed(2), c: c }, { t: x.uplRatio !== '' && x.uplRatio != null ? (x.uplRatio * 100).toFixed(2) + '%' : '-', c: c }, { t: x.lever ? x.lever + 'x' : '-' }, { t: x.mgnMode === 'isolated' ? '격리' : x.mgnMode === 'cross' ? '교차' : (x.mgnMode || '-') }] };
+          { t: num(x.imr || x.margin, 2) }, { t: (upl >= 0 ? '+' : '') + upl.toFixed(2), c: c }, { t: x.uplRatio !== '' && x.uplRatio != null ? (x.uplRatio * 100).toFixed(2) + '%' : '-', c: c }, { t: x.lever ? x.lever + 'x' : '-' }, { t: x.mgnMode === 'isolated' ? '격리' : x.mgnMode === 'cross' ? '교차' : (x.mgnMode || '-') }].concat((function () { var f = fundTxt(x); if (f === '-') return [{ t: '-' }, { t: '-' }, { t: '-' }]; return [{ t: f.rate + ' (' + f.who + ')' }, { t: f.next }, { t: (f.pay >= 0 ? '+' : '') + f.pay.toFixed(3), c: f.pay >= 0 ? 'up' : 'dn' }]; })()) };
       }), open) : el('div', 'muted bpe', S.t ? '열려 있는 포지션이 없습니다.' : '불러오는 중...'));
     } else if (tab === 'ord') {
       bpBody.appendChild(S.ord.length ? tbl(['종목', '방향', '유형', '가격', '수량', '체결', '시간'], S.ord.map(function (o) {

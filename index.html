@@ -68,6 +68,9 @@
   .symbtn small { color: var(--muted); font-weight: 400; margin-left: 4px; }
   .pprice { font-weight: 700; font-variant-numeric: tabular-nums; }
   .pchg { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .pfund { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pfund.pos::before { content: '●'; color: var(--up); margin-right: 4px; font-size: 9px; } .pfund.neg::before { content: '●'; color: var(--down); margin-right: 4px; font-size: 9px; }
+  @container (max-width: 640px) { .pfund { display: none; } }
   .tfbtns { display: flex; gap: 1px; }
   .tfbtns button { background: none; border: 0; color: var(--muted); padding: 3px 8px; border-radius: 4px; cursor: pointer; }
   .tfbtns button:hover { background: var(--hover); color: var(--fg); }
@@ -421,7 +424,7 @@
     root.style.gridArea = area;
     var head = el('div', 'phead');
     this.symBtn = el('button', 'symbtn'); this.symBtn.type = 'button';
-    this.priceEl = el('span', 'pprice', '--'); this.chgEl = el('span', 'pchg', '');
+    this.priceEl = el('span', 'pprice', '--'); this.chgEl = el('span', 'pchg', ''); this.fundEl = el('span', 'pfund', '');
     this.sub = el('span', 'psub', '<small style="color:var(--muted)">바이비트 · 무기한</small>');
     var sp = el('span', 'sp');
     this.tfBtns = el('div', 'tfbtns');
@@ -433,7 +436,7 @@
       var o = el('option', '', t[0]); o.value = t[1]; self.tfSel.appendChild(o);
     });
     this.tfSel.onchange = function () { self.setTf(self.tfSel.value); };
-    head.appendChild(this.symBtn); head.appendChild(this.priceEl); head.appendChild(this.chgEl);
+    head.appendChild(this.symBtn); head.appendChild(this.priceEl); head.appendChild(this.chgEl); head.appendChild(this.fundEl);
     head.appendChild(this.sub); head.appendChild(sp); head.appendChild(this.tfBtns); head.appendChild(this.tfSel);
     this.symBtn.onclick = function (e) { e.stopPropagation(); openPicker(self); };
 
@@ -706,6 +709,19 @@
       this.chgEl.textContent = (p >= 0 ? '+' : '') + p.toFixed(2) + '%';
       this.chgEl.className = 'pchg ' + c; this.priceEl.className = 'pprice ' + c;
     }
+    this.renderFund();
+  };
+  // 펀딩비: 퍼센트, 누가 누구에게 내는지, 다음 정산까지 남은 시간
+  Panel.prototype.renderFund = function () {
+    var t = TK[this.cfg.s], e = this.fundEl; if (!e) return;
+    var r = t && t.fundingRate !== '' && t.fundingRate != null ? +t.fundingRate : NaN, nx = t ? +t.nextFundingTime : 0;
+    if (!isFinite(r)) { if (e.textContent) e.textContent = ''; return; }
+    var pc = r * 100, left = nx ? Math.max(0, nx - Date.now()) : 0, hh = Math.floor(left / 3600000), mm = Math.floor(left % 3600000 / 60000), ss = Math.floor(left % 60000 / 1000);
+    var who = r > 0 ? '롱 → 숏 지급' : r < 0 ? '숏 → 롱 지급' : '지급 없음';
+    var at = nx ? new Date(nx) : null;
+    e.textContent = '펀딩 ' + (pc >= 0 ? '+' : '') + pc.toFixed(4) + '% · ' + who + (nx ? ' · ' + hh + ':' + p2(mm) + ':' + p2(ss) + ' 남음 (' + p2(at.getHours()) + ':' + p2(at.getMinutes()) + ')' : '');
+    e.title = '펀딩비: ' + (r > 0 ? '롱 포지션이 숏 포지션에게' : r < 0 ? '숏 포지션이 롱 포지션에게' : '서로 주고받지 않음') + ' 정산금을 냅니다.' + (t.fundingIntervalHour ? ' (' + t.fundingIntervalHour + '시간마다 정산)' : '');
+    e.className = 'pfund ' + (r > 0 ? 'pos' : r < 0 ? 'neg' : '');
   };
 
   Panel.prototype.destroy = function () {
@@ -1734,6 +1750,8 @@
     themeRefresh();
   };
   var tb0 = $('themebtn'); if (tb0) { tb0.textContent = isDark() ? '☀' : '☾'; }
+
+  setInterval(function () { panels.forEach(function (p) { p.renderFund(); }); }, 1000);
 
   // redraw drawings only when something changed
   (function loop() { panels.forEach(function (p) { p.tick(); }); requestAnimationFrame(loop); })();
