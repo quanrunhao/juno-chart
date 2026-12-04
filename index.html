@@ -379,6 +379,7 @@
   function indName(ind) {
     var p = ind.p;
     if (window.JunoInd && window.JunoInd.defs[ind.type]) return window.JunoInd.defs[ind.type].name(ind);
+    if (['ma', 'vwma', 'alligator'].indexOf(ind.type) < 0) return '(내 지표 불러오는 중 / 삭제됨)';
     if (ind.type === 'ma') return MA_NAMES[p.kind] + ' ' + p.len;
     if (ind.type === 'vwma') return 'VWMA ' + p.len;
     return '엘리게이터 ' + [p.jl, p.jo, p.tl, p.to, p.ll, p.lo].join(' ');
@@ -669,6 +670,7 @@
     this.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 + subs.length * bh } });
     (this.cfg.ind || []).forEach(function (ind) {
       var g = { ind: ind, name: indName(ind), lines: [] }, p = ind.p, def = JI && JI.defs[ind.type];
+      if (!def && ['ma', 'vwma', 'alligator'].indexOf(ind.type) < 0) { g.name = '(내 지표 불러오는 중 / 삭제됨)'; g.ind = ind; self.indS.push(g); return; }
       if (!ind.vis) { self.indS.push(g); return; }
       function add(color, calc, off, width) {
         var s = self.chart.addLineSeries({ color: color, lineWidth: width || ind.w || 1, priceLineVisible: false,
@@ -1337,7 +1339,15 @@
         JI.order.filter(function (k) { return JI.defs[k].group === gr[0]; }).forEach(function (k) { var o = el('option', '', JI.defs[k].label); o.value = k; og.appendChild(o); });
         ps.appendChild(og);
       });
-      ps.onchange = function () { if (!ps.value) return; panel.cfg.ind.push(newInd(ps.value, panel)); commit(panel, true); };
+      var cs = window.Juno && window.Juno.Custom ? window.Juno.Custom.specs() : [];
+      var og2 = el('optgroup'); og2.label = '내 지표';
+      cs.forEach(function (c) { var o = el('option', '', c.name); o.value = c.key; og2.appendChild(o); });
+      var on = el('option', '', '＋ 새 내 지표 만들기…'); on.value = '__new'; og2.appendChild(on); ps.appendChild(og2);
+      ps.onchange = function () {
+        if (!ps.value) return;
+        if (ps.value === '__new') { window.Juno.Custom.edit(null); return; }
+        panel.cfg.ind.push(newInd(ps.value, panel)); commit(panel, true);
+      };
       add.appendChild(ps);
     }
     body.appendChild(add);
@@ -1400,6 +1410,9 @@
       [['턱 길이 ', 'jl', 1], ['이동 ', 'jo', 0], ['이빨 길이 ', 'tl', 1], ['이동 ', 'to', 0], ['입술 길이 ', 'll', 1], ['이동 ', 'lo', 0]].forEach(function (f) {
         ctl.appendChild(num(f[0], ind, f[1], f[2], f[2] ? 500 : 100, panel, title));
       });
+    }
+    if (jdef && jdef.custom && window.Juno.Custom) {
+      var eb = el('button', '', '코드 고치기'); eb.type = 'button'; eb.onclick = function () { window.Juno.Custom.edit(window.Juno.Custom.get(ind.type)); }; ctl.appendChild(eb);
     }
     var wl = el('label', '', '굵기 '), ws = el('select');
     [1, 2, 3, 4].forEach(function (w) { var o = el('option', '', String(w)); o.value = w; ws.appendChild(o); });
@@ -1598,7 +1611,9 @@
     symbols: function () { return SYMS; }, mergeSymbols: mergeSymbols,
     panels: function () { return panels; }, active: function () { return activePanel || panels[0]; },
     openSymbol: function (sym) { var p = activePanel || panels[0]; if (p) p.setSymbol(sym); },
-    Draw: Draw, indName: indName,
+    Draw: Draw, indName: indName, renderInd: function () { renderInd(); },
+    refreshInd: function () { panels.forEach(function (p) { p.rebuildInd(); }); if (indOpen) renderInd(); },
+    addIndicator: function (type) { var p = activePanel || panels[0]; if (!p) return; p.cfg.ind = p.cfg.ind || []; p.cfg.ind.push(newInd(type, p)); commit(p, true); },
     getSel: function () { return { draw: sel, ind: selInd }; },
     selectDraw: function (s, id) { sel = id ? { s: s, id: id } : null; Draw.ver++; },
     selectInd: function (p, ind) { selInd = { panel: p, ind: ind }; panels.forEach(function (q) { q.legKey = ''; q.setIndLegend(null); }); },
@@ -1661,6 +1676,7 @@ document.getElementById('reload').onclick = function () {
 <script src="tree.js"></script>
 <script src="layers.js"></script>
 <script src="sync.js"></script>
+<script src="custom.js"></script>
 <script src="bar.js"></script>
 </body>
 </html>

@@ -12,10 +12,23 @@
   function saveCfg() { J.store('juno.alertcfg', CFG); }
   function nid() { return 'a' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
   function tfLabel(v) { return J.tfInfo(v)[0]; }
+  function lineName(a) {
+    if (a.type !== 'custom') return J.MA_NAMES[a.kind] + ' ' + a.len;
+    var s = J.Custom && J.Custom.get(a.key), m = s && J.Custom.meta(a.key);
+    return (s ? s.name : '(삭제된 지표)') + (m && m.plots.length > 1 && m.plots[a.line] ? ' · ' + m.plots[a.line].name : '');
+  }
+  function lineArr(a, r) {
+    if (a.type === 'custom') {
+      var L = J.Custom && J.Custom.calc(a.key, { o: r.o, h: r.h, l: r.l, c: r.c, v: r.v, t: r.t, tf: a.tf });
+      return L ? (L[a.line] || L[0]) : r.c.map(function () { return null; });
+    }
+    return J.MA_FN[a.kind](r.c, a.len);
+  }
   function condLabel(c) { return c === 'up' ? '위로 돌파' : c === 'down' ? '아래로 돌파' : '터치'; }
   function describe(a) {
     var b = J.baseOf(a.sym);
     if (a.type === 'price') return b + ' 가격이 ' + fmt(a.value, 4).replace(/\.?0+$/, '') + ' ' + condLabel(a.dir);
+    if (a.type === 'custom') return b + ' ' + tfLabel(a.tf) + '봉 ' + lineName(a) + ' ' + condLabel(a.dir) + (a.closeOnly ? ' (봉 마감 때)' : '');
     return b + ' ' + tfLabel(a.tf) + '봉 ' + J.MA_NAMES[a.kind] + ' ' + a.len + ' ' + condLabel(a.dir) + (a.closeOnly ? ' (봉 마감 때)' : '');
   }
 
@@ -71,9 +84,9 @@
       if (rt[a.id] !== r || j.retCode !== 0) return;
       var rows = j.result.list.slice().reverse();
       r.t = rows.map(function (x) { return Math.floor(+x[0] / 1000); }); r.o = rows.map(function (x) { return +x[1]; });
-      r.h = rows.map(function (x) { return +x[2]; }); r.l = rows.map(function (x) { return +x[3]; }); r.c = rows.map(function (x) { return +x[4]; });
+      r.v = rows.map(function (x) { return +x[5]; }); r.h = rows.map(function (x) { return +x[2]; }); r.l = rows.map(function (x) { return +x[3]; }); r.c = rows.map(function (x) { return +x[4]; });
       r.forming = true;
-      var ma = J.MA_FN[a.kind](r.c, a.len), n = r.c.length - 1;
+      var ma = lineArr(a, r), n = r.c.length - 1;
       if (ma[n] != null) r.side = r.c[n] > ma[n] ? 1 : -1;
       if (n >= 1 && ma[n - 1] != null) r.closedSide = r.c[n - 1] > ma[n - 1] ? 1 : -1;
       r.ready = true;
@@ -85,19 +98,19 @@
     var closedNow = false;
     m.data.forEach(function (k) {
       var t = Math.floor(k.start / 1000), n = r.t.length - 1;
-      if (t === r.t[n]) { r.o[n] = +k.open; r.h[n] = +k.high; r.l[n] = +k.low; r.c[n] = +k.close; }
-      else if (t > r.t[n]) { r.t.push(t); r.o.push(+k.open); r.h.push(+k.high); r.l.push(+k.low); r.c.push(+k.close); if (r.t.length > 600) { ['t', 'o', 'h', 'l', 'c'].forEach(function (x) { r[x].shift(); }); } }
+      if (t === r.t[n]) { r.o[n] = +k.open; r.h[n] = +k.high; r.l[n] = +k.low; r.c[n] = +k.close; r.v[n] = +k.volume; }
+      else if (t > r.t[n]) { r.t.push(t); r.o.push(+k.open); r.h.push(+k.high); r.l.push(+k.low); r.c.push(+k.close); r.v.push(+k.volume); if (r.t.length > 600) { ['t', 'o', 'h', 'l', 'c', 'v'].forEach(function (x) { r[x].shift(); }); } }
       else return;
       if (k.confirm) closedNow = true;
     });
-    var ma = J.MA_FN[a.kind](r.c, a.len), n = r.c.length - 1; if (ma[n] == null) return;
-    var price = r.c[n], msgTail = ' (이평선 ' + J.fmtPrice(a.sym, ma[n]) + ', 현재 ' + J.fmtPrice(a.sym, price) + ')';
-    var base = J.baseOf(a.sym) + ' ' + tfLabel(a.tf) + '봉 종가가 ' + J.MA_NAMES[a.kind] + ' ' + a.len + ' ';
+    var ma = lineArr(a, r), n = r.c.length - 1; if (ma[n] == null) return;
+    var price = r.c[n], msgTail = ' (' + (a.type === 'custom' ? '지표선 ' : '이평선 ') + J.fmtPrice(a.sym, ma[n]) + ', 현재 ' + J.fmtPrice(a.sym, price) + ')';
+    var base = J.baseOf(a.sym) + ' ' + tfLabel(a.tf) + '봉 종가가 ' + lineName(a) + ' ';
     var gap = a.once ? 0 : 60000;
     if (a.dir === 'touch') {
       if (a.closeOnly && !closedNow) return;
       if (r.key === r.t[n]) return;
-      if (r.l[n] <= ma[n] && ma[n] <= r.h[n] && Date.now() - (a.last || 0) > gap) { r.key = r.t[n]; fire(a, J.baseOf(a.sym) + ' ' + tfLabel(a.tf) + '봉이 ' + J.MA_NAMES[a.kind] + ' ' + a.len + '에 닿음' + msgTail); }
+      if (r.l[n] <= ma[n] && ma[n] <= r.h[n] && Date.now() - (a.last || 0) > gap) { r.key = r.t[n]; fire(a, J.baseOf(a.sym) + ' ' + tfLabel(a.tf) + '봉이 ' + lineName(a) + '에 닿음' + msgTail); }
       return;
     }
     var side = price > ma[n] ? 1 : -1;
@@ -157,7 +170,7 @@
     var cur = el('button', 'sbtn', '현재 차트 종목'); cur.type = 'button'; cur.onclick = function () { var a = J.active(); if (a) { sym.value = a.cfg.s; } };
     var a0 = J.active(); sym.value = a0 ? a0.cfg.s : 'BTCUSDT';
     fS.appendChild(lab('종목', sym)); fS.appendChild(cur); fS.appendChild(dl);
-    var type = sel([['price', '가격'], ['ma', '이평선']], 'ma'); fS.appendChild(lab('종류', type));
+    var type = sel([['price', '가격'], ['ma', '이평선'], ['custom', '내 지표']], 'ma'); fS.appendChild(lab('종류', type));
     var fP = el('div', 'frm'), pdir = sel([['up', '위로 돌파'], ['down', '아래로 돌파']], 'up'), pval = el('input', 'sinp n'); pval.type = 'number'; pval.step = 'any'; pval.style.width = '110px';
     fP.appendChild(lab('조건', pdir)); fP.appendChild(lab('가격', pval));
     var fM = el('div', 'frm'), tf = sel(J.TFS.map(function (t) { return [t[1], t[0]]; }), '60'),
@@ -167,9 +180,25 @@
     fM.appendChild(lab('시간봉', tf)); fM.appendChild(lab('종류', kind)); fM.appendChild(lab('기간', len)); fM.appendChild(lab('조건', mdir));
     var lcl = el('label', '', ''); lcl.appendChild(cl); lcl.appendChild(document.createTextNode(' 봉이 마감됐을 때만 확인'));
     fM.appendChild(lcl);
+    var fC = el('div', 'frm'), cKey = sel([], ''), cLine = sel([], ''), cTf = sel(J.TFS.map(function (t) { return [t[1], t[0]]; }), '60'),
+      cDir = sel([['up', '종가가 위로 돌파'], ['down', '종가가 아래로 돌파'], ['touch', '캔들이 지표선에 닿음']], 'up'), cCl = el('input');
+    cCl.type = 'checkbox';
+    function fillCustom() {
+      var list = J.Custom ? J.Custom.specs() : [], old = cKey.value; cKey.innerHTML = '';
+      list.forEach(function (s) { var o = el('option', '', s.name); o.value = s.key; cKey.appendChild(o); });
+      if (old) cKey.value = old; fillLines();
+    }
+    function fillLines() {
+      var m = cKey.value && J.Custom ? J.Custom.meta(cKey.value) : null; cLine.innerHTML = '';
+      (m ? m.plots : []).forEach(function (p, i) { var o = el('option', '', p.name); o.value = i; cLine.appendChild(o); });
+    }
+    cKey.onchange = fillLines; fillCustom(); J.on('custom', fillCustom);
+    var cNote = el('div', 'muted', '"내 지표"가 없으면 지표 탭에서 먼저 만들어 주세요. (지표 탭 → 인기 지표 추가 → 새 내 지표 만들기)');
+    var lcc = el('label', '', ''); lcc.appendChild(cCl); lcc.appendChild(document.createTextNode(' 봉이 마감됐을 때만 확인'));
+    fC.appendChild(lab('지표', cKey)); fC.appendChild(lab('선', cLine)); fC.appendChild(lab('시간봉', cTf)); fC.appendChild(lab('조건', cDir)); fC.appendChild(lcc); fC.appendChild(cNote);
     var fR = el('div', 'frm'), rep = sel([['once', '한 번만 울림'], ['repeat', '계속 울림 (1분 간격 이상)']], 'once'); fR.appendChild(lab('반복', rep));
     var add = el('button', 'sbtn pri', '알림 추가'); add.type = 'button'; var msg = el('div', 'muted', '');
-    function toggleType() { fP.style.display = type.value === 'price' ? 'flex' : 'none'; fM.style.display = type.value === 'ma' ? 'flex' : 'none'; }
+    function toggleType() { fP.style.display = type.value === 'price' ? 'flex' : 'none'; fM.style.display = type.value === 'ma' ? 'flex' : 'none'; fC.style.display = type.value === 'custom' ? 'flex' : 'none'; }
     type.onchange = toggleType; toggleType();
     add.onclick = function () {
       var s = sym.value.trim().toUpperCase();
@@ -178,12 +207,15 @@
       if (a.type === 'price') {
         a.dir = pdir.value; a.value = +pval.value;
         if (!isFinite(a.value) || pval.value === '') { msg.textContent = '가격을 입력해 주세요.'; return; }
+      } else if (a.type === 'custom') {
+        if (!cKey.value) { msg.textContent = '먼저 지표 탭에서 내 지표를 만들어 주세요.'; return; }
+        a.key = cKey.value; a.line = +cLine.value || 0; a.tf = cTf.value; a.dir = cDir.value; a.closeOnly = cCl.checked;
       } else {
         a.tf = tf.value; a.kind = kind.value; a.len = Math.max(1, Math.round(+len.value) || 1); a.dir = mdir.value; a.closeOnly = cl.checked;
       }
       A.push(a); save(); start(a); render(); msg.textContent = '추가했습니다.';
     };
-    mk.appendChild(fS); mk.appendChild(fP); mk.appendChild(fM); mk.appendChild(fR); mk.appendChild(add); mk.appendChild(msg);
+    mk.appendChild(fS); mk.appendChild(fP); mk.appendChild(fM); mk.appendChild(fC); mk.appendChild(fR); mk.appendChild(add); mk.appendChild(msg);
     sc.appendChild(mk);
 
     var ls = el('div', 'sec'); ls.appendChild(el('h4', '', '내 알림')); listEl = el('div'); ls.appendChild(listEl); sc.appendChild(ls);
