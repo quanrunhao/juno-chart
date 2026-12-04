@@ -664,7 +664,7 @@
   Panel.prototype.rebuildInd = function () {
     var self = this, JI = window.JunoInd;
     (this.indS || []).forEach(function (g) { g.lines.forEach(function (L) { self.chart.removeSeries(L.series); }); });
-    this.indS = [];
+    this.indS = []; this._colKey = '';
     var subs = (this.cfg.ind || []).filter(function (i) { return i.vis && JI && JI.defs[i.type] && JI.defs[i.type].group === 'sub'; });
     var bh = subs.length ? Math.min(0.17, 0.5 / subs.length) : 0, si = 0;
     this.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 + subs.length * bh } });
@@ -737,7 +737,28 @@
         L.series.setData(pts); L.pts = pts;
       });
     });
+    this.applyIndExtras(D, tAt);
     this.setIndLegend(null);
+  };
+  // 지표가 요구하는 캔들 색칠 / 신호 표시(마커)
+  Panel.prototype.applyIndExtras = function (D, tAt) {
+    var JI = window.JunoInd, self = this, markers = [], cols = null, n = D.c.length;
+    this.indS.forEach(function (g) {
+      var def = JI && JI.defs[g.ind.type]; if (!def || !g.ind.vis || !n) return;
+      if (def.markers) def.markers(g.ind, D).forEach(function (m) {
+        markers.push({ time: tAt(m.i), position: m.pos === 'above' ? 'aboveBar' : 'belowBar', color: m.color, shape: m.shape, text: m.text });
+      });
+      if (def.barColors && !cols) cols = def.barColors(g.ind, D);
+    });
+    try { this.candles.setMarkers(markers); } catch (e) {}
+    function colored(b, i) { var c = cols[i]; return c ? { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, color: c, wickColor: c, borderColor: c } : b; }
+    if (cols) {
+      var key = this.data.length + '|' + this.data[0].time + '|' + this.cfg.s + this.cfg.tf;
+      if (this._colored && this._colKey === key) {          // 마지막 봉만 갱신 (전체를 다시 그리지 않는다)
+        this.candles.update(colored(this.data[n - 1], n - 1));
+      } else { this.candles.setData(this.data.map(colored)); this._colKey = key; }
+      this._colored = true;
+    } else if (this._colored) { this._colored = false; this._colKey = ''; this.candles.setData(this.data); }
   };
   Panel.prototype.setIndLegend = function (param) {
     var self = this, last = this.data.length ? this.data[this.data.length - 1].time : null;

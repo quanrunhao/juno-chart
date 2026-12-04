@@ -154,6 +154,75 @@
     return o;
   }
 
+  // ---------- 거래량 가중 밴드 (원작: Uptrick "Volume Weighted Bands", CC BY-SA 4.0 · © Uptrick 의 Pine 스크립트를 옮긴 것) ----------
+  function vwmaA(c, v, p) {
+    var n = c.length, o = nul(n), sv = 0, scv = 0;
+    for (var i = 0; i < n; i++) { sv += v[i]; scv += c[i] * v[i]; if (i >= p) { sv -= v[i - p]; scv -= c[i - p] * v[i - p]; } if (i >= p - 1 && sv > 0) o[i] = scv / sv; }
+    return o;
+  }
+  function stdevA(a, p) {
+    var n = a.length, o = nul(n);
+    for (var i = p - 1; i < n; i++) {
+      var m = 0, ok = true, j;
+      for (j = i - p + 1; j <= i; j++) { if (a[j] == null) { ok = false; break; } m += a[j]; }
+      if (!ok) continue; m /= p; var q = 0;
+      for (j = i - p + 1; j <= i; j++) q += (a[j] - m) * (a[j] - m);
+      o[i] = Math.sqrt(q / p);
+    }
+    return o;
+  }
+  function vwb(d, P) {
+    return memo(d, 'vwb' + [P.len, P.smooth, P.mult, P.atrLen, P.tp, P.tpz, P.bb, P.bbc, P.sig].join('_'), function () {
+      var n = d.c.length, i, vw = vwmaA(d.c, d.v, P.len), em = ema(d.c, P.len), raw = nul(n);
+      for (i = 0; i < n; i++) if (vw[i] != null && em[i] != null) raw[i] = (vw[i] + em[i]) / 2;
+      var tl = onValid(raw, function (x) { return ema(x, P.smooth); }), a = atr(d, P.atrLen), up = nul(n), lo = nul(n), st = new Array(n), cur = 0;
+      for (i = 0; i < n; i++) {
+        if (tl[i] != null && a[i] != null) { up[i] = tl[i] + a[i] * P.mult; lo[i] = tl[i] - a[i] * P.mult; if (d.c[i] > up[i]) cur = 1; else if (d.c[i] < lo[i]) cur = -1; }
+        st[i] = cur;
+      }
+      var mk = [], mode = 0;
+      if (P.sig) {
+        for (i = 1; i < n; i++) {
+          if (up[i] == null || up[i - 1] == null) continue;
+          if (d.c[i] > up[i] && d.c[i - 1] <= up[i - 1] && mode !== 1) { mode = 1; mk.push({ i: i, pos: 'below', shape: 'arrowUp', color: BULL, text: '상승' }); }
+          if (d.c[i] < lo[i] && d.c[i - 1] >= lo[i - 1] && mode !== -1) { mode = -1; mk.push({ i: i, pos: 'above', shape: 'arrowDown', color: BEAR, text: '하락' }); }
+        }
+      }
+      if (P.tp) {
+        var dist = nul(n); for (i = 0; i < n; i++) if (tl[i] != null) dist[i] = d.c[i] - tl[i];
+        var mean = onValid(dist, function (x) { return sma(x, P.len); }), sd = onValid(dist, function (x) { return stdevA(x, P.len); });
+        var rs = onValid(rsi(d.c, 14), function (x) { return ema(x, 7); }), canBear = true, canBull = true;
+        for (i = 1; i < n; i++) {
+          if (rs[i] == null || rs[i - 1] == null || mean[i] == null || !sd[i]) continue;
+          var z = (dist[i] - mean[i]) / sd[i], slope = rs[i] - rs[i - 1];
+          if (st[i] === 1 && z > P.tpz && rs[i] > 70 && slope < 0 && canBear) { mk.push({ i: i, pos: 'above', shape: 'circle', color: BEAR, text: 'X' }); canBear = false; }
+          if (st[i] === -1 && z < -P.tpz && rs[i] < 30 && slope > 0 && canBull) { mk.push({ i: i, pos: 'below', shape: 'circle', color: BULL, text: 'X' }); canBull = false; }
+          if (rs[i] < 70) canBear = true;
+          if (rs[i] > 30) canBull = true;
+        }
+      }
+      if (P.bb) {
+        var last = -1e9;
+        for (i = 0; i < n; i++) {
+          if (up[i] == null) continue;
+          var can = i - last > P.bbc;
+          if (can && st[i] === 1 && d.l[i] <= lo[i] && d.c[i] > lo[i]) { mk.push({ i: i, pos: 'below', shape: 'arrowUp', color: BULL, text: '↑' }); last = i; }
+          if (can && st[i] === -1 && d.h[i] >= up[i] && d.c[i] < up[i]) { mk.push({ i: i, pos: 'above', shape: 'arrowDown', color: BEAR, text: '↓' }); last = i; }
+        }
+      }
+      mk.sort(function (x, y) { return x.i - y.i; });
+      return { tl: tl, up: up, lo: lo, st: st, mk: mk };
+    });
+  }
+  var BULL = '#5cf0d7', BEAR = '#b32ac3', NEUT = 'rgba(128,128,128,0.55)';
+  function stColor(st, alpha) {
+    return st === 1 ? 'rgba(92,240,215,' + alpha + ')' : st === -1 ? 'rgba(179,42,195,' + alpha + ')' : 'rgba(128,128,128,' + (alpha * 0.6).toFixed(2) + ')';
+  }
+  function vwbLine(d, P, arrName, alpha) {
+    var r = vwb(d, P), arr = r[arrName];
+    return { v: arr, c: arr.map(function (x, i) { return x == null ? null : stColor(r.st[i], alpha); }) };
+  }
+
   // ---------- 정의 ----------
   var UP = '#26a69a', DN = '#ef5350';
   function P(k, l, min, max, step, def) { return { k: k, l: l, min: min, max: max, step: step, def: def }; }
@@ -186,6 +255,25 @@
         { color: i.color, calc: function (d) { return rollMax(d.h, p.len); } },
         { color: '#f5a623', calc: function (d) { var u = rollMax(d.h, p.len), l = rollMin(d.l, p.len); return u.map(function (x, k) { return x == null ? null : (x + l[k]) / 2; }); } },
         { color: i.color, calc: function (d) { return rollMin(d.l, p.len); } }]; } },
+    vwb: { label: '거래량 가중 밴드', group: 'overlay', color: '#5cf0d7',
+      params: [P('len', '추세 길이', 1, 500, 1, 24), P('smooth', '추가 평활', 1, 200, 1, 14), P('mult', '밴드 폭(ATR 배수)', 0.1, 10, 0.1, 1.0), P('atrLen', 'ATR 기간', 1, 200, 1, 14),
+        P('mode', '표시(0 밴드,1 단일,2 선만)', 0, 2, 1, 0), P('sig', '상승/하락 신호(1 켬,0 끔)', 0, 1, 1, 1), P('barc', '캔들 색칠(1 켬,0 끔)', 0, 1, 1, 1),
+        P('tp', '익절 신호 X(1 켬,0 끔)', 0, 1, 1, 0), P('tpz', '익절 기준(Z값)', 0.1, 10, 0.1, 2.0), P('bb', '재진입 신호(1 켬,0 끔)', 0, 1, 1, 0), P('bbc', '재진입 대기 봉', 1, 100, 1, 5)],
+      name: function (i) { return '거래량 가중 밴드 ' + [i.p.len, i.p.smooth, i.p.mult].join(' '); },
+      barColors: function (ind, d) { if (!ind.p.barc) return null; var r = vwb(d, ind.p); return r.st.map(function (s) { return s === 1 ? BULL : s === -1 ? BEAR : null; }); },
+      markers: function (ind, d) { return vwb(d, ind.p).mk; },
+      lines: function (i) {
+        var p = i.p, out = [];
+        if (p.mode === 1) {
+          return [{ color: BULL, calc: function (d) { var r = vwb(d, p); var v = r.st.map(function (s, k) { return s === 1 ? r.lo[k] : s === -1 ? r.up[k] : null; }); return { v: v, c: v.map(function (x, k) { return x == null ? null : stColor(r.st[k], 0.8); }) }; } }];
+        }
+        if (p.mode === 0) {
+          out.push({ color: BULL, calc: function (d) { return vwbLine(d, p, 'up', 0.45); } });
+          out.push({ color: BULL, calc: function (d) { return vwbLine(d, p, 'lo', 0.45); } });
+        }
+        out.push({ color: BULL, calc: function (d) { return vwbLine(d, p, 'tl', 1); } });
+        return out;
+      } },
     rsi: { label: 'RSI', group: 'sub', color: '#9c27b0', params: [P('len', '기간', 2, 200, 1, 14)], levels: [30, 70], range: [0, 100],
       name: function (i) { return 'RSI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return rsi(d.c, p.len); } }]; } },
     macd: { label: 'MACD', group: 'sub', params: [P('f', '단기', 1, 200, 1, 12), P('s', '장기', 2, 400, 1, 26), P('g', '시그널', 1, 100, 1, 9)], levels: [0],
@@ -206,6 +294,6 @@
     obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
-  var order = ['bb', 'vwap', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   window.JunoInd = { defs: defs, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap } };
 })();
