@@ -1210,7 +1210,14 @@
       self.tol = mouse ? 7 : 18;
       var p = pos(e), h = self.hit(p.x, p.y);
       if (!h) { if (sel) { sel = null; Draw.ver++; } return; }
-      if (mouse) return;
+      if (mouse) {
+        var nw = Date.now();
+        if (self.lastTap && self.lastTap.id === h.d.id && nw - self.lastTap.t < 450 && window.Juno.SD) {
+          self.lastTap = null; sel = { s: self.cfg.s, id: h.d.id }; Draw.ver++; e.stopPropagation(); e.preventDefault();
+          window.Juno.SD.openDraw(self.cfg.s, h.d.id);
+        } else self.lastTap = { id: h.d.id, t: nw };
+        return;
+      }
       e.stopPropagation(); e.preventDefault();
       ov.style.pointerEvents = 'auto';
       down(e);
