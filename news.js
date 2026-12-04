@@ -9,21 +9,25 @@
     { id: 'ge', name: '경제·증시(한국어)', url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('연준 OR 금리 OR 나스닥 OR 환율') + '&hl=ko&gl=KR&ceid=KR:ko' }
   ];
   var CFG = J.store('juno.news') || { on: { cd: true, ct: true, gk: true, ge: true }, kw: '' };
-  var items = [], status = {}, listEl, statEl, timer = null, loading = false;
+  var fileAge = 0, items = [], status = {}, listEl, statEl, timer = null, loading = false;
 
   function save() { J.store('juno.news', CFG); }
+  function tfetch(u, ms) {   // 응답이 없으면 포기 (무한 '불러오는 중' 방지)
+    var c = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (c) c.abort(); }, ms || 8000);
+    return fetch(u, c ? { signal: c.signal } : {}).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+  }
   function ago(t) {
     var m = Math.floor((Date.now() - t) / 60000);
     if (m < 1) return '방금'; if (m < 60) return m + '분 전'; if (m < 1440) return Math.floor(m / 60) + '시간 전'; return Math.floor(m / 1440) + '일 전';
   }
   function viaJson(u) {
-    return fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(u)).then(function (r) { return r.json(); }).then(function (j) {
+    return tfetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(u)).then(function (r) { return r.json(); }).then(function (j) {
       if (j.status !== 'ok') throw new Error('x');
       return j.items.map(function (i) { return { title: i.title, link: i.link, t: Date.parse((i.pubDate || '').replace(' ', 'T') + 'Z') || Date.parse(i.pubDate) || Date.now() }; });
     });
   }
   function viaXml(u) {
-    return fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(u)).then(function (r) { return r.text(); }).then(function (x) {
+    return tfetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(u)).then(function (r) { return r.text(); }).then(function (x) {
       var d = new DOMParser().parseFromString(x, 'text/xml'), out = [];
       [].forEach.call(d.querySelectorAll('item'), function (it) {
         var g = function (n) { var e = it.querySelector(n); return e ? e.textContent : ''; };
@@ -40,8 +44,15 @@
   }
   function load() {
     if (loading) return; loading = true; if (statEl) statEl.textContent = '불러오는 중...';
-    Promise.all(SRC.filter(function (s) { return CFG.on[s.id]; }).map(loadOne)).then(function (r) {
-      var all = [].concat.apply([], r), seen = {};
+    var base = location.pathname.replace(/[^\/]*$/, '');
+    tfetch(base + 'data/news.json?' + Date.now(), 8000).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.items || !j.items.length) throw new Error('x'); status = {}; fileAge = j.updated;
+      return j.items.filter(function (a) { return CFG.on[a.sid] !== false; }).map(function (a) { return { title: a.title, link: a.link, t: a.t, src: a.src }; });
+    }).catch(function () {
+      fileAge = 0;
+      return Promise.all(SRC.filter(function (s) { return CFG.on[s.id]; }).map(loadOne)).then(function (r) { return [].concat.apply([], r); });
+    }).then(function (arr) {
+      var all = arr, seen = {};
       items = all.filter(function (a) { var k = a.title; if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 120);
       loading = false; render();
     });
@@ -50,7 +61,7 @@
     if (!listEl) return;
     var kw = (CFG.kw || '').trim().toLowerCase();
     var bad = SRC.filter(function (s) { return CFG.on[s.id] && status[s.id] === -1; }).map(function (s) { return s.name; });
-    statEl.textContent = (bad.length ? '불러오기 실패: ' + bad.join(', ') + ' · ' : '') + '업데이트 ' + new Date().toLocaleTimeString('ko-KR');
+    statEl.textContent = (bad.length ? '불러오기 실패: ' + bad.join(', ') + ' · ' : '') + (fileAge ? '자료 갱신 ' + ago(fileAge) + ' (15분마다 자동)' : '업데이트 ' + new Date().toLocaleTimeString('ko-KR'));
     listEl.innerHTML = '';
     var shown = items.filter(function (a) { return !kw || a.title.toLowerCase().indexOf(kw) >= 0; });
     if (!shown.length) { listEl.appendChild(el('div', 'muted', loading ? '불러오는 중...' : '표시할 뉴스가 없습니다. (접속이 막혔거나 소스를 모두 껐을 수 있어요)')); return; }

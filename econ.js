@@ -67,15 +67,20 @@
       return { name: T.ko, en: x.title, t: Date.parse(x.date), imp: imp, cur: x.country, fc: x.forecast, pv: x.previous, T: T, auto: true };
     }).filter(function (e) { return !isNaN(e.t); });
   }
+  function fetchT(u) {
+    var c = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (c) c.abort(); }, 8000);
+    return fetch(u, c ? { signal: c.signal } : {}).then(function (r) { clearTimeout(t); return r; }, function (x) { clearTimeout(t); throw x; });
+  }
   function tryUrl(u, i) {
-    return fetch(u).then(function (r) { return r.text(); }).then(function (t) { var j = JSON.parse(t); if (!Array.isArray(j)) throw new Error('x'); return j; });
+    return fetchT(u).then(function (r) { return r.text(); }).then(function (t) { var j = JSON.parse(t); if (!Array.isArray(j)) throw new Error('x'); return j; });
   }
   function load(force) {
     if (loading || (!force && Date.now() - lastLoad < 30 * 60000 && auto.length)) return; loading = true; loadMsg = '불러오는 중...'; render();
-    var cands = [URLS[0]].concat(PROXY.map(function (p) { return p(URLS[0]); })), p = Promise.reject();
-    cands.forEach(function (u) { p = p.catch(function () { return tryUrl(u); }); });
+    var base = location.pathname.replace(/[^\/]*$/, '');
+    var p = fetchT(base + 'data/calendar.json?' + Date.now()).then(function (r) { return r.json(); }).then(function (j) { if (!j.events || !j.events.length) throw new Error('x'); return j.events; });
+    [URLS[0]].concat(PROXY.map(function (px) { return px(URLS[0]); })).forEach(function (u) { p = p.catch(function () { return tryUrl(u); }); });
     p.then(function (j) { auto = parse(j); lastLoad = Date.now(); loadMsg = '업데이트 ' + new Date().toLocaleTimeString('ko-KR'); J.Draw.ver++; })
-     .catch(function () { loadMsg = '자동 일정을 불러오지 못했어요. (접속이 막혔거나 잠시 제한됨) 아래 "새로고침"을 다시 눌러보세요. 직접 입력한 일정은 그대로 보입니다.'; })
+     .catch(function () { loadMsg = '자동 일정을 불러오지 못했어요. 서버가 자료를 모으는 중일 수 있으니 조금 뒤 새로고침을 눌러보세요. 직접 입력한 일정은 그대로 보입니다.'; })
      .then(function () { loading = false; render(); });
   }
   function all() {
@@ -117,7 +122,7 @@
       }
       listEl.appendChild(wrap);
     });
-    var f = el('div', 'muted'); f.textContent = '기기 시간대 기준 · 출처: ForexFactory 무료 일정 (이번 주만)'; listEl.appendChild(f);
+    var f = el('div', 'muted'); f.textContent = '기기 시간대 기준 · 출처: ForexFactory 무료 일정 (15분마다 자동 갱신)'; listEl.appendChild(f);
   }
 
   // 차트에 세로선: 직접 입력한 일정 + 중요도 '높음'(선택한 나라) 자동 일정
