@@ -339,3 +339,22 @@ details[open] > * { margin-top: 6px; }
 .itbl td.rsi { min-width: 150px; } .rbar { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--up) 40%, var(--hover)) 0 30%, var(--hover) 30% 70%, color-mix(in srgb, var(--down) 40%, var(--hover)) 70% 100%); margin-bottom: 4px; }
 .rbar i { position: absolute; top: -3px; width: 4px; height: 12px; border-radius: 2px; background: var(--fg); transform: translateX(-2px); } .itbl td.rsi span { font-size: 12px; } .itbl td.rsi.hot span { color: var(--down); font-weight: 700; } .itbl td.rsi.cold span { color: var(--up); font-weight: 700; }
 @media (max-width: 760px) { #insight { flex-direction: column; } .insnav { width: auto; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; } .inssec { padding: 16px 14px 40px; } #viewsw button { padding: 4px 9px; } }
+/* 인사이트 > 공포지수 */
+.fsec { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.fhead h3 { margin: 0; font-size: 16px; } .fhead small { color: var(--muted); font-size: 12px; }
+.ftop { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.fbig { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fbig b { font-size: 34px; font-variant-numeric: tabular-nums; }
+.fbig span { color: #fff; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.fbig em { font-style: normal; font-size: 13px; font-variant-numeric: tabular-nums; } .fbig .up { color: var(--up); } .fbig .dn { color: var(--down); }
+.fspk { flex: 1; min-width: 160px; }
+.fbar { display: flex; gap: 4px; }
+.fstep { flex: 1; height: 26px; border-radius: 8px; opacity: .28; display: flex; align-items: center; justify-content: center; transition: opacity .2s; }
+.fstep span { font-size: 11px; font-weight: 600; color: #fff; white-space: nowrap; }
+.fstep.on { opacity: 1; outline: 2px solid var(--fg); outline-offset: 2px; }
+.frange { display: flex; gap: 4px; } .frange span { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+.fmean { border-left: 4px solid; padding: 6px 12px; background: var(--bg); border-radius: 8px; }
+.fmean b { font-size: 14px; } .fmean p { margin: 4px 0 0; font-size: 13px; line-height: 1.55; }
+.ffacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.ffacts div { display: flex; flex-direction: column; gap: 2px; } .ffacts small { color: var(--muted); font-size: 11px; } .ffacts b { font-size: 14px; }
+@media (max-width: 700px) { .fstep span { font-size: 9px; } .fbig b { font-size: 28px; } }
