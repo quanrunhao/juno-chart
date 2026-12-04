@@ -241,3 +241,14 @@ body.dock-closed #dres, body.dock-closed #dock { display: none; }
 .evr .nm small { display: block; color: var(--muted); font-size: 11px; }
 .evr .dd { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .evr button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; }
+.evday { margin: 8px 0 2px; font-size: 13px; font-weight: 700; padding: 6px 8px; background: var(--hover); border-radius: 6px; }
+.evw { display: flex; flex-direction: column; }
+.evr .tm { font-size: 12px; color: var(--muted); width: 38px; flex: none; }
+.evr .cu { font-size: 11px; font-weight: 700; width: 34px; flex: none; text-align: center; color: var(--muted); }
+.evr .bd { font-size: 10px; font-weight: 700; border-radius: 4px; padding: 1px 5px; flex: none; }
+.bd.i3 { background: #e5393533; color: #e53935; } .bd.i2 { background: #f0a02033; color: #d68a00; } .bd.i1 { background: #8a94a633; color: var(--muted); }
+.evd { margin: 2px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 12px; line-height: 1.5; }
+.evd p { margin: 0 0 6px; }
+.evd b { color: var(--accent); }
+details summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+details[open] > * { margin-top: 6px; }
