@@ -914,7 +914,7 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, pl.w, pl.h); ctx.clip();
     this.drawFills(ctx, pl);
-    if (window.Juno && window.Juno.econDraw) { try { window.Juno.econDraw(this, ctx, pl); } catch (x) {} }
+    if (window.Juno && window.Juno.econDraw) { try { window.Juno.econDraw(this, ctx, pl); } catch (x) { console.error("econDraw", x); } }
     if (window.Juno && window.Juno.okxDraw) { try { window.Juno.okxDraw(this, ctx, pl); } catch (x) {} }
     this.shapes().forEach(function (d) {
       var isSel = sel && sel.id === d.id && sel.s === self.cfg.s;

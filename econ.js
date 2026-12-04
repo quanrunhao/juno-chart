@@ -125,17 +125,55 @@
     var f = el('div', 'muted'); f.textContent = '기기 시간대 기준 · 출처: ForexFactory 무료 일정 (15분마다 자동 갱신)'; listEl.appendChild(f);
   }
 
-  // 차트에 세로선: 직접 입력한 일정 + 중요도 '높음'(선택한 나라) 자동 일정
+  // 차트에 세로선: 같은 시각 일정은 선 하나로 묶고, 위쪽 작은 표시만 보임. 선 근처에 마우스를 올리면 내용이 뜬다.
+  function chartEvents() {
+    var g = {};
+    all().filter(function (e) { return e.man || (e.imp === 3 && (D.cur === 'ALL' || e.cur === D.cur)); }).forEach(function (e) { var k = Math.floor(e.t / 60000); (g[k] = g[k] || []).push(e); });
+    return Object.keys(g).map(function (k) { return { t: g[k][0].t, list: g[k] }; });
+  }
+  function maxImp(l) { return Math.max.apply(null, l.map(function (e) { return e.imp; })); }
+  function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   J.econDraw = function (p, ctx, pl) {
     if (!D.line) return;
-    all().filter(function (e) { return e.man || (e.imp === 3 && (D.cur === 'ALL' || e.cur === D.cur)); }).forEach(function (e) {
-      var x = p.timeToX(Math.floor(e.t / 1000)); if (x == null || x < 0 || x > pl.w) return;
-      ctx.save(); ctx.strokeStyle = COL[e.imp] || COL[2]; ctx.fillStyle = ctx.strokeStyle; ctx.globalAlpha = e.t < Date.now() ? 0.45 : 0.9;
-      ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, pl.h); ctx.stroke(); ctx.setLineDash([]);
-      ctx.font = '11px sans-serif'; ctx.save(); ctx.translate(x + 3, 6); ctx.rotate(Math.PI / 2); ctx.textBaseline = 'top'; ctx.fillText(e.name, 0, 0); ctx.restore();
+    var evs = chartEvents(), hover = null, mx = p.econMouse ? p.econMouse.x : null, best = 9;
+    evs.forEach(function (g) {
+      var x = p.timeToX(Math.floor(g.t / 1000)); if (x == null || x < 0 || x > pl.w) return; g.x = x;
+      var col = COL[maxImp(g.list)] || COL[2], past = g.t < Date.now();
+      ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = past ? 0.3 : 0.55; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(x, 14); ctx.lineTo(x, pl.h); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = past ? 0.6 : 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, 8, 5, 0, 7); ctx.fill();   // 위쪽 작은 점
+      if (g.list.length > 1) { ctx.fillStyle = '#fff'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g.list.length, x, 8.5); }
       ctx.restore();
+      if (mx != null && Math.abs(mx - x) < best) { best = Math.abs(mx - x); hover = g; }
     });
+    if (!hover) return;
+    ctx.save(); ctx.font = '12px sans-serif'; ctx.textBaseline = 'middle';
+    var dd = new Date(hover.t), lines = [{ t: (dd.getMonth() + 1) + '/' + dd.getDate() + ' ' + pad(dd.getHours()) + ':' + pad(dd.getMinutes()), b: true }];
+    hover.list.slice(0, 8).forEach(function (e) { lines.push({ t: e.name + (e.cur && e.cur !== '내 일정' ? ' (' + e.cur + ')' : ''), imp: e.imp }); if (e.fc || e.pv) lines.push({ t: '   ' + (e.fc ? '예상 ' + e.fc : '') + (e.fc && e.pv ? ' · ' : '') + (e.pv ? '이전 ' + e.pv : ''), sub: true }); });
+    if (hover.list.length > 8) lines.push({ t: '… 외 ' + (hover.list.length - 8) + '개', sub: true });
+    var w = 0; lines.forEach(function (l) { l.w = ctx.measureText(l.t).width + (l.imp ? 14 : 0); w = Math.max(w, l.w); });
+    w += 20; var h = lines.length * 18 + 12, x0 = Math.min(Math.max(4, hover.x + 10), pl.w - w - 4), y0 = 22;
+    ctx.globalAlpha = 0.96; ctx.fillStyle = css('--panel') || '#1b2230'; rrect(ctx, x0, y0, w, h, 6); ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = css('--line') || '#444'; ctx.stroke();
+    lines.forEach(function (l, i) {
+      var y = y0 + 15 + i * 18, x = x0 + 10;
+      if (l.imp) { ctx.fillStyle = COL[l.imp]; ctx.beginPath(); ctx.arc(x + 4, y, 4, 0, 7); ctx.fill(); x += 14; }
+      ctx.fillStyle = l.sub ? (css('--muted') || '#888') : (css('--fg') || '#fff'); ctx.font = (l.b ? 'bold ' : '') + '12px sans-serif'; ctx.fillText(l.t, x, y);
+    });
+    ctx.restore();
   };
+  function css(n) { return J.css ? J.css(n) : ''; }
+  // 마우스가 어느 차트 위에 있는지 기록 → 선 근처에서 설명 말풍선
+  document.addEventListener('pointermove', function (e) {
+    if (!D.line) return;
+    J.panels().forEach(function (p) {
+      var r = p.wrap.getBoundingClientRect(), inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      var prev = p.econMouse, nx = inside ? { x: e.clientX - r.left, y: e.clientY - r.top } : null;
+      if (!prev && !nx) return;
+      if (prev && nx && Math.abs(prev.x - nx.x) < 2) return;
+      p.econMouse = nx; J.Draw.ver++;
+    });
+  }, true);
 
   function seg(label, opts, get, set) {
     var w = el('div', 'frm'); w.appendChild(document.createTextNode(label));
@@ -152,7 +190,7 @@
     topEl.appendChild(seg('나라', [['USD', '미국'], ['ALL', '전체']], function () { return D.cur; }, function (v) { D.cur = v; }));
     var row = el('div', 'frm'), rb = el('button', 'sbtn', '새로고침'); rb.type = 'button'; rb.onclick = function () { load(true); }; row.appendChild(rb);
     var lb = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.checked = D.line;
-    cb.onchange = function () { D.line = cb.checked; save(); }; lb.appendChild(cb); lb.appendChild(document.createTextNode('차트에 세로선 (중요도 높음 + 내 일정)'));
+    cb.onchange = function () { D.line = cb.checked; save(); }; lb.appendChild(cb); lb.appendChild(document.createTextNode('차트에 세로선 (선에 마우스를 올리면 내용 표시)'));
     row.appendChild(lb); topEl.appendChild(row);
     var det = el('details'), sm = el('summary', '', '내 일정 직접 추가'); det.appendChild(sm);
     var nm = el('input', 'sinp'); nm.placeholder = '이름 (예: 파월 연설)';
