@@ -17,13 +17,14 @@
   }
   function panelsIdx(p) { return J.panels().indexOf(p) + 1; }
 
-  function row(label, color, hidden, selected, onSel, onEye, onDel, lock, ghost) {
+  function row(label, color, hidden, selected, onSel, onEye, onDel, lock, ghost, onGear) {
     var r = el('div', 'lyr' + (selected ? ' sel' : '') + (hidden ? ' off' : ''));
     var dot = el('i'); if (color) dot.style.background = color; r.appendChild(dot);
     var nm = el('span', 'nm', ''); nm.textContent = label; r.appendChild(nm);
     var eye = el('button', 'eye', hidden ? EYE_OFF : EYE); eye.type = 'button'; eye.title = hidden ? '보이기' : '숨기기';
     eye.onclick = function (e) { e.stopPropagation(); onEye(); };
     var del = el('button', 'x', '✕'); del.type = 'button'; del.title = '삭제'; del.onclick = function (e) { e.stopPropagation(); onDel(); };
+    if (onGear) { var gr = el('button', 'gearbtn', '⚙'); gr.type = 'button'; gr.title = '설정'; gr.onclick = function (e) { e.stopPropagation(); onGear(); }; r.appendChild(gr); }
     if (ghost) {
       var gh = el('button', 'gh', '👻'); gh.type = 'button'; gh.title = ghost.on ? '유령 풀기 (다시 선택/이동 가능)' : '유령으로 만들기 (보이지만 터치·이동 안 됨)';
       gh.style.opacity = ghost.on ? 1 : .35; gh.onclick = function (e) { e.stopPropagation(); ghost.fn(); }; r.appendChild(gh);
@@ -47,7 +48,8 @@
       list.appendChild(row(J.indName(ind), ind.color, !ind.vis, g.ind && g.ind.ind === ind,
         function () { J.selectInd(p, ind); },
         function () { ind.vis = !ind.vis; J.saveState(); J.commitInd(p); },
-        function () { p.cfg.ind = p.cfg.ind.filter(function (x) { return x !== ind; }); if (g.ind && g.ind.ind === ind) J.selectInd(null, null); J.commitInd(p); }));
+        function () { p.cfg.ind = p.cfg.ind.filter(function (x) { return x !== ind; }); if (g.ind && g.ind.ind === ind) J.selectInd(null, null); J.commitInd(p); },
+        null, null, function () { J.SD && J.SD.openInd(p, ind); }));
     });
     var h2 = el('h4'); h2.textContent = '그림 · ' + p.cfg.s + ' (같은 종목 차트에 모두 보임)'; list.appendChild(h2);
     var ds = J.Draw.list(p.cfg.s);
@@ -57,7 +59,8 @@
         function () { if (d.ghost) return; if (d.hid) { d.hid = false; J.Draw.save(); } J.selectDraw(p.cfg.s, d.id); },
         function () { d.hid = !d.hid; J.Draw.save(); },
         function () { J.deleteDraw(p.cfg.s, d.id); }, { on: !!d.lock, fn: function () { d.lock = !d.lock; J.Draw.save(); } },
-        { on: !!d.ghost, fn: function () { d.ghost = !d.ghost; var g2 = J.getSel().draw; if (d.ghost && g2 && g2.id === d.id) J.selectDraw(null, null); J.Draw.save(); } }));
+        { on: !!d.ghost, fn: function () { d.ghost = !d.ghost; var g2 = J.getSel().draw; if (d.ghost && g2 && g2.id === d.id) J.selectDraw(null, null); J.Draw.save(); } },
+        function () { J.SD && J.SD.openDraw(p.cfg.s, d.id); }));
     });
   }
   function start() { if (!timer) timer = setInterval(function () { if (sigOf() !== lastSig) render(); }, 300); }

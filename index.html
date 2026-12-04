@@ -98,6 +98,7 @@
   .legend2 .li:hover { background: var(--hover); }
   .legend2 .li.sel, .dlg .item.sel { outline: 1px solid var(--accent); }
   .legend2 .li.off { opacity: .55; }
+  .legend2 .gear { opacity: .45; margin-left: 2px; } .legend2 .li:hover .gear { opacity: 1; }
   .legend2 .li input { margin: 0 3px 0 0; vertical-align: -2px; cursor: pointer; }
   #dedit { position: fixed; left: 50%; top: 46px; transform: translateX(-50%); z-index: 120; display: none; align-items: center; gap: 8px; flex-wrap: wrap;
            background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 10px; box-shadow: 0 6px 20px #0006; font-size: 12px; max-width: calc(100vw - 16px); }
@@ -208,6 +209,17 @@
     if (!sp || typeof sp.s !== 'string') state.panels[i] = { s: DEFAULT_PANELS[i].s, tf: DEFAULT_PANELS[i].tf, ind: [] };
     else sp.tf = tfInfo(sp.tf)[1];
     if (state.panels[i] && !Array.isArray(state.panels[i].ind)) state.panels[i].ind = [];
+  }
+  // 차트 모양 설정 (캔들 색, 격자, 배경 등). 비어 있는 색은 테마 기본색을 쓴다.
+  var CC_DEF = { body: { on: true, up: '', dn: '' }, border: { on: false, up: '', dn: '' }, wick: { on: true, up: '', dn: '' }, hollow: false,
+    gridV: true, gridH: true, gridCol: '', bg: '', cross: true, vol: true, pline: true };
+  function chartCfg() {
+    var c = state.chart || {}, o = {};
+    Object.keys(CC_DEF).forEach(function (k) {
+      var d = CC_DEF[k];
+      o[k] = (d && typeof d === 'object') ? { on: c[k] && c[k].on != null ? c[k].on : d.on, up: (c[k] && c[k].up) || '', dn: (c[k] && c[k].dn) || '' } : (c[k] != null ? c[k] : d);
+    });
+    return o;
   }
   function saveState() { store('juno.state', state); if (window.__hist) window.__hist.rec(); }
 
@@ -422,6 +434,7 @@
     this.legend2.addEventListener('click', function (e) {
       var li = e.target.closest ? e.target.closest('.li') : null; if (!li) return;
       var g = self.indS[+li.dataset.i]; if (!g) return;
+      if (e.target.classList && e.target.classList.contains('gear')) { if (window.Juno.SD) window.Juno.SD.openInd(self, g.ind); return; }
       if (e.target.tagName === 'INPUT') { g.ind.vis = e.target.checked; saveState(); self.rebuildInd(); if (indOpen) renderInd(); return; }
       selInd = { panel: self, ind: g.ind }; panels.forEach(function (p) { p.legKey = ''; p.setIndLegend(null); });
     });
@@ -483,6 +496,7 @@
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
     this.applyLog();
+    this.applyChart();
     this.setProvider();
     chart.timeScale().subscribeVisibleLogicalRangeChange(function (r) { if (r && r.from < 30) self.loadMore(); });
     chart.subscribeCrosshairMove(function (p) {
@@ -496,13 +510,27 @@
     });
   };
 
+  Panel.prototype.applyChart = function () {
+    var c = chartCfg(), up = css('--up'), dn = css('--down'), T = 'rgba(0,0,0,0)', line = c.gridCol || css('--line');
+    this.candles.applyOptions({
+      upColor: c.hollow || !c.body.on ? T : (c.body.up || up), downColor: c.body.on ? (c.body.dn || dn) : T,
+      borderVisible: !!(c.border.on || c.hollow), borderUpColor: c.border.up || up, borderDownColor: c.border.dn || dn,
+      wickVisible: !!c.wick.on, wickUpColor: c.wick.up || up, wickDownColor: c.wick.dn || dn, priceLineVisible: !!c.pline
+    });
+    this.chart.applyOptions({
+      layout: { background: { color: c.bg || css('--bg') } },
+      grid: { vertLines: { visible: !!c.gridV, color: line }, horzLines: { visible: !!c.gridH, color: line } },
+      crosshair: { mode: c.cross ? LightweightCharts.CrosshairMode.Normal : LightweightCharts.CrosshairMode.Hidden }
+    });
+    this.volume.applyOptions({ visible: !!c.vol });
+  };
   Panel.prototype.applyTheme = function () {
     this.chart.applyOptions({
       layout: { background: { color: css('--bg') }, textColor: css('--muted') },
       grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
       rightPriceScale: { borderColor: css('--line') }, timeScale: { borderColor: css('--line') }
     });
-    this.candles.applyOptions({ upColor: css('--up'), downColor: css('--down'), wickUpColor: css('--up'), wickDownColor: css('--down') });
+    this.applyChart();
     if (this.data.length) this.setVolume();
   };
 
@@ -661,17 +689,21 @@
   };
 
   // ----- indicators -----
+  function indLines(def, ind) {          // 선 이름 목록
+    var n = def && def.names; return typeof n === 'function' ? n(ind) : (n || null);
+  }
+  Panel.prototype.indOn = function (ind) { return !!ind.vis && !(ind.hideTf && ind.hideTf.indexOf(this.cfg.tf) >= 0); };
   Panel.prototype.rebuildInd = function () {
     var self = this, JI = window.JunoInd;
     (this.indS || []).forEach(function (g) { g.lines.forEach(function (L) { self.chart.removeSeries(L.series); }); });
     this.indS = []; this._colKey = '';
-    var subs = (this.cfg.ind || []).filter(function (i) { return i.vis && JI && JI.defs[i.type] && JI.defs[i.type].group === 'sub'; });
+    var subs = (this.cfg.ind || []).filter(function (i) { return self.indOn(i) && JI && JI.defs[i.type] && JI.defs[i.type].group === 'sub'; });
     var bh = subs.length ? Math.min(0.17, 0.5 / subs.length) : 0, si = 0;
     this.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 + subs.length * bh } });
     (this.cfg.ind || []).forEach(function (ind) {
       var g = { ind: ind, name: indName(ind), lines: [] }, p = ind.p, def = JI && JI.defs[ind.type];
       if (!def && ['ma', 'vwma', 'alligator'].indexOf(ind.type) < 0) { g.name = '(내 지표 불러오는 중 / 삭제됨)'; g.ind = ind; self.indS.push(g); return; }
-      if (!ind.vis) { self.indS.push(g); return; }
+      if (!self.indOn(ind)) { g.off = true; self.indS.push(g); return; }
       function add(color, calc, off, width) {
         var s = self.chart.addLineSeries({ color: color, lineWidth: width || ind.w || 1, priceLineVisible: false,
           lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: function () { return null; } });
@@ -711,9 +743,20 @@
         add('#f23645', function (c, v, h) { return cEma(h, p.tl, true); }, p.to, ind.w);   // teeth
         add('#26a69a', function (c, v, h) { return cEma(h, p.ll, true); }, p.lo, ind.w);   // lips
       }
+      // 설정 창에서 고른 선별 켜기/끄기, 색, 굵기, 선 종류
+      g.lines.forEach(function (L, li) {
+        var o = ind.ls && ind.ls[li]; if (!o) return;
+        var op = {};
+        if (o.v === false) op.visible = false;
+        if (o.c) { op.color = o.c; L.color = o.c; L.flat = true; }
+        if (o.w && !L.hist) op.lineWidth = o.w;
+        if (o.d) op.lineStyle = o.d === 'dash' ? 2 : o.d === 'dot' ? 1 : 0;
+        if (Object.keys(op).length) L.series.applyOptions(op);
+        L.off = (L.off || 0);
+      });
       self.indS.push(g);
     });
-    this.indDirty = true;
+    this.indDirty = true; this.indVer = (this.indVer || 0) + 1; this.sig = '';
   };
   Panel.prototype.recompute = function () {
     this.indDirty = false; this.indAt = Date.now();
@@ -730,21 +773,21 @@
           if (arr && !Array.isArray(arr)) { cols = arr.c; arr = arr.v; }
           for (var k = 0; k < n; k++) if (arr[k] != null) {
             var pt = { time: tAt(k + L.off), value: arr[k] };
-            if (cols && cols[k]) pt.color = cols[k];
+            if (cols && cols[k] && !L.flat) pt.color = cols[k];
             pts.push(pt);
           }
         }
         L.series.setData(pts); L.pts = pts;
       });
     });
-    this.applyIndExtras(D, tAt);
+    this.applyIndExtras(D, tAt); this.sig = '';
     this.setIndLegend(null);
   };
   // 지표가 요구하는 캔들 색칠 / 신호 표시(마커)
   Panel.prototype.applyIndExtras = function (D, tAt) {
     var JI = window.JunoInd, self = this, markers = [], cols = null, n = D.c.length;
     this.indS.forEach(function (g) {
-      var def = JI && JI.defs[g.ind.type]; if (!def || !g.ind.vis || !n) return;
+      var def = JI && JI.defs[g.ind.type]; if (!def || g.off || !n) return;
       if (def.markers) def.markers(g.ind, D).forEach(function (m) {
         markers.push({ time: tAt(m.i), position: m.pos === 'above' ? 'aboveBar' : 'belowBar', color: m.color, shape: m.shape, text: m.text });
       });
@@ -762,11 +805,11 @@
   };
   Panel.prototype.setIndLegend = function (param) {
     var self = this, last = this.data.length ? this.data[this.data.length - 1].time : null;
-    var key = this.indS.map(function (g) { return g.ind.id + g.name + (g.ind.vis ? 1 : 0) + (selInd && selInd.ind === g.ind ? 's' : ''); }).join('|');
+    var key = this.indS.map(function (g) { return g.ind.id + g.name + (g.off ? 0 : 1) + (g.ind.vis ? 1 : 0) + (selInd && selInd.ind === g.ind ? 's' : ''); }).join('|');
     if (this.legKey !== key) {
       this.legKey = key;
       this.legend2.innerHTML = this.indS.map(function (g, i) {
-        return '<span class="li' + (g.ind.vis ? '' : ' off') + (selInd && selInd.ind === g.ind ? ' sel' : '') + '" data-i="' + i + '" title="클릭해서 선택 · Ctrl+C 복사 · 다른 차트에서 Ctrl+V 붙여넣기"><input type="checkbox"' + (g.ind.vis ? ' checked' : '') + ' title="차트에 표시 / 숨기기">' + g.name + ' <span class="vals"></span></span>';
+        return '<span class="li' + (g.off ? ' off' : '') + (selInd && selInd.ind === g.ind ? ' sel' : '') + '" data-i="' + i + '" title="클릭해서 선택 · Ctrl+C 복사 · 다른 차트에서 Ctrl+V 붙여넣기"><input type="checkbox"' + (g.ind.vis ? ' checked' : '') + ' title="차트에 표시 / 숨기기">' + g.name + ' <span class="vals"></span> <span class="gear" title="설정 열기">⚙</span></span>';
       }).join('');
     }
     var spans = this.legend2.querySelectorAll('.vals');
@@ -827,14 +870,14 @@
     if (!this.cw || !this.data.length) return;
     var vr = this.chart.timeScale().getVisibleLogicalRange();
     var sig = [vr ? vr.from + ',' + vr.to : '', this.pToY(1000), this.pToY(50), this.cw, this.ch, Draw.ver,
-      sel ? sel.id : '', creating ? 1 : 0, tool, tool !== 'cursor' && this.mouse ? this.mouse.x + ',' + this.mouse.y : '',
+      sel ? sel.id : '', creating ? 1 : 0, tool, this.indVer || 0, tool !== 'cursor' && this.mouse ? this.mouse.x + ',' + this.mouse.y : '',
       this.data.length, this.data[this.data.length - 1].time, activePanel === this ? 1 : 0, this.drag ? 1 : 0].join('|');
     if (sig === this.sig) return;
     this.sig = sig; this.draw();
   };
 
   Panel.prototype.shapes = function () {
-    var arr = Draw.list(this.cfg.s).filter(function (d) { return !d.hid; });
+    var self = this, arr = Draw.list(this.cfg.s).filter(function (d) { return !d.hid && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); });
     if (creating && creating.panel === this) arr.push(creating.d);
     return arr;
   };
@@ -847,6 +890,7 @@
     syncEditor();
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, pl.w, pl.h); ctx.clip();
+    this.drawFills(ctx, pl);
     this.shapes().forEach(function (d) {
       var isSel = sel && sel.id === d.id && sel.s === self.cfg.s;
       self.drawShape(ctx, d, pl, accent, isSel);
@@ -859,11 +903,49 @@
     ctx.restore();
   };
 
+  function dashOf(d) { return d.ls === 'dash' ? [8, 5] : d.ls === 'dot' ? [2, 4] : []; }
+  // 밴드/구름: 두 지표선 사이를 색으로 채운다
+  Panel.prototype.drawFills = function (ctx, pl) {
+    var JI = window.JunoInd, self = this;
+    this.indS.forEach(function (g) {
+      var def = JI && JI.defs[g.ind.type]; if (g.off || !def || !def.fills || def.group === 'sub') return;
+      var fills = typeof def.fills === 'function' ? def.fills(g.ind) : def.fills;
+      fills.forEach(function (f, fi) {
+        var o = g.ind.fl && g.ind.fl[fi]; if (o && o.on === false) return;
+        var A = g.lines[f.a], B = g.lines[f.b]; if (!A || !B || !A.pts.length) return;
+        var color = (o && o.color) || f.color, color2 = (o && o.color2) || f.color2 || color, alpha = o && o.alpha != null ? o.alpha : f.alpha;
+        var bm = {}; B.pts.forEach(function (p) { bm[p.time] = p.value; });
+        var run = [], runCol = null;
+        function paint() {
+          if (run.length > 1) {
+            ctx.beginPath(); ctx.moveTo(run[0].x, run[0].a);
+            for (var i = 1; i < run.length; i++) ctx.lineTo(run[i].x, run[i].a);
+            for (i = run.length - 1; i >= 0; i--) ctx.lineTo(run[i].x, run[i].b);
+            ctx.closePath(); ctx.fillStyle = runCol; ctx.globalAlpha = alpha; ctx.fill(); ctx.globalAlpha = 1;
+          }
+          run = [];
+        }
+        var prev = null;
+        for (var k = 0; k < A.pts.length; k++) {
+          var p = A.pts[k], bv = bm[p.time];
+          var x = self.timeToX(p.time);
+          if (bv == null || x == null || x < -30 || x > pl.w + 30) { paint(); prev = null; continue; }
+          var ya = self.pToY(p.value), yb = self.pToY(bv);
+          if (ya == null || yb == null) { paint(); prev = null; continue; }
+          var col = f.two ? (p.value >= bv ? color : color2) : (f.byLine && p.color && !(o && o.color)) ? p.color : color;
+          var pt = { x: x, a: ya, b: yb };
+          if (col !== runCol) { var keep = prev; paint(); runCol = col; if (keep) run.push(keep); }
+          run.push(pt); prev = pt;
+        }
+        paint();
+      });
+    });
+  };
   Panel.prototype.drawShape = function (ctx, d, pl, accent, isSel) {
     var a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null, i;
     accent = d.col || accent;
     var lw = d.w || 1.5;
-    ctx.lineWidth = isSel ? lw + 1 : lw; ctx.strokeStyle = accent; ctx.fillStyle = accent; ctx.setLineDash([]);
+    ctx.lineWidth = isSel ? lw + 1 : lw; ctx.strokeStyle = accent; ctx.fillStyle = accent; ctx.setLineDash(dashOf(d));
     var lbl = null;
     var handles = [];
     if (d.type === 'hline') {
@@ -890,7 +972,7 @@
       var bx = this.textBox(ctx, d, a);
       ctx.globalAlpha = 0.85; ctx.fillStyle = css('--panel'); ctx.fillRect(bx.x, bx.y, bx.w, bx.h); ctx.globalAlpha = 1;
       if (isSel) { ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.strokeRect(bx.x, bx.y, bx.w, bx.h); }
-      ctx.fillStyle = accent; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(d.txt || '', bx.x + 4, bx.y + bx.h / 2 + 1);
+      ctx.fillStyle = d.tc || accent; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(d.txt || '', bx.x + 4, bx.y + bx.h / 2 + 1);
       ctx.textBaseline = 'alphabetic';
       return;
     } else if (b && a.x != null && a.y != null && b.x != null && b.y != null) {
@@ -932,14 +1014,15 @@
           var A = this.toPx({ t: d.pts[0].t, p: d.pts[0].p + kk * co }), B = this.toPx({ t: d.pts[1].t, p: d.pts[1].p + kk * co });
           lines[kk] = chanExt(A, B, pl.w);
         }
-        if (cn >= 1) {
-          ctx.globalAlpha = 0.07; ctx.beginPath();
+        if (cn >= 1 && !d.nf) {
+          ctx.fillStyle = d.fc || accent; ctx.globalAlpha = d.fa != null ? d.fa : 0.07; ctx.beginPath();
           ctx.moveTo(lines[-1][0].x, lines[-1][0].y); ctx.lineTo(lines[-1][1].x, lines[-1][1].y);
           ctx.lineTo(lines[1][1].x, lines[1][1].y); ctx.lineTo(lines[1][0].x, lines[1][0].y); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
         }
         for (kk = -cn; kk <= cn; kk++) {
+          if (kk === 0 ? d.hb : d.hs) continue;
           ctx.globalAlpha = kk === 0 ? 1 : 0.8; ctx.lineWidth = kk === 0 ? (isSel ? lw + 1 : lw) : Math.max(1, lw - 0.5);
-          ctx.setLineDash(kk === 0 ? [] : [6, 4]);
+          ctx.setLineDash(kk === 0 ? dashOf(d) : [6, 4]);
           ctx.beginPath(); ctx.moveTo(lines[kk][0].x, lines[kk][0].y); ctx.lineTo(lines[kk][1].x, lines[kk][1].y); ctx.stroke();
         }
         ctx.globalAlpha = 1; ctx.setLineDash([]);
@@ -948,7 +1031,8 @@
         lbl = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 6, al: 'center' };
       } else if (d.type === 'rect') {
         var x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
-        ctx.globalAlpha = 0.14; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.strokeRect(x, y, w, h);
+        if (!d.nf) { ctx.fillStyle = d.fc || accent; ctx.globalAlpha = d.fa != null ? d.fa : 0.14; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; ctx.fillStyle = accent; }
+        if (!d.nb) ctx.strokeRect(x, y, w, h);
         handles = [a, b]; lbl = { x: x + w / 2, y: y + h / 2 + 4, al: 'center' };
         if (d.mid) { ctx.save(); ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke(); ctx.restore(); }
       } else if (d.type === 'fib') {
@@ -957,7 +1041,9 @@
         for (i = 0; i < FIB.length; i++) {
           var price = p2 + (p1 - p2) * FIB[i][0], yy = this.pToY(price);
           if (yy == null) continue;
-          ctx.strokeStyle = FIB[i][1]; ctx.fillStyle = FIB[i][1];
+          var lv = d.lv && d.lv[i]; if (lv && lv.on === false) continue;
+          var fcol = (lv && lv.col) || FIB[i][1];
+          ctx.strokeStyle = fcol; ctx.fillStyle = fcol;
           ctx.beginPath(); ctx.moveTo(x1, yy); ctx.lineTo(x2, yy); ctx.stroke();
           ctx.fillText(FIB[i][0] + ' (' + fmt(price, this.prec) + ')', x1 + 4, yy - 3);
         }
@@ -966,7 +1052,7 @@
       }
     }
     if (d.txt && lbl) {
-      ctx.font = '600 12px sans-serif'; ctx.textAlign = lbl.al; ctx.fillStyle = accent;
+      ctx.font = '600 12px sans-serif'; ctx.textAlign = lbl.al; ctx.fillStyle = d.tc || accent;
       ctx.fillText(d.txt, lbl.x, lbl.y); ctx.textAlign = 'left';
     }
     if (isSel && !d.lock) {
@@ -994,7 +1080,7 @@
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
   Panel.prototype.hit = function (x, y) {
-    var list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid && !d.ghost; }), T = this.tol || 7;   // 유령은 터치/클릭 안 됨
+    var self = this, list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid && !d.ghost && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); }), T = this.tol || 7;   // 유령은 터치/클릭 안 됨
     for (var i = list.length - 1; i >= 0; i--) {
       var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
       if (d.type === 'brush') {
@@ -1071,6 +1157,11 @@
         if (!h) { ov.style.pointerEvents = 'none'; ov.style.cursor = ''; }
         else ov.style.cursor = h.d.lock ? 'default' : h.mode === 'move' ? 'move' : 'pointer';
       }
+    });
+    ov.addEventListener('dblclick', function (e) {
+      if (tool !== 'cursor') return;
+      var p = pos(e), h = self.hit(p.x, p.y);
+      if (h && window.Juno.SD) { sel = { s: self.cfg.s, id: h.d.id }; Draw.ver++; window.Juno.SD.openDraw(self.cfg.s, h.d.id); }
     });
     ov.addEventListener('pointerleave', function () { self.mouse = null; self.sig = ''; });
 
@@ -1260,6 +1351,7 @@
     }
     var kl = el('label', '', '🔒 고정 '), kc = el('input'); kc.type = 'checkbox'; kc.checked = !!d.lock; kc.title = '고정하면 실수로 움직이거나 크기가 바뀌지 않습니다';
     kc.onchange = function () { d.lock = kc.checked; Draw.save(); }; kl.appendChild(kc); box.appendChild(kl);
+    var gb = el('button', '', '⚙ 설정'); gb.type = 'button'; gb.onclick = function () { if (window.Juno.SD && sel) { var s0 = sel.s, i0 = sel.id; window.Juno.SD.openDraw(s0, i0); } }; box.appendChild(gb);
     var del = el('button', '', '삭제'); del.type = 'button'; del.onclick = deleteSelected; box.appendChild(del);
     box.style.display = 'flex';
     if (focusEditor) { focusEditor = false; setTimeout(function () { ti.focus(); ti.select(); }, 0); }
@@ -1404,42 +1496,10 @@
     var vis = el('input'); vis.type = 'checkbox'; vis.checked = !!ind.vis; vis.title = '표시 / 숨기기';
     vis.onchange = function () { ind.vis = vis.checked; commit(panel, false); };
     var title = el('b', '', indName(ind));
+    var gear = el('button', 'gearbtn', '⚙'); gear.type = 'button'; gear.title = '설정'; gear.onclick = function () { if (window.Juno.SD) window.Juno.SD.openInd(panel, ind); };
     var del = el('button', 'x', '\u2715'); del.type = 'button'; del.title = '삭제';
     del.onclick = function () { panel.cfg.ind = panel.cfg.ind.filter(function (x) { return x !== ind; }); commit(panel, true); };
-    row.appendChild(vis); row.appendChild(title); row.appendChild(del); it.appendChild(row);
-    var ctl = el('div', 'ctl');
-    var jdef = window.JunoInd && window.JunoInd.defs[ind.type];
-    if (jdef) {
-      jdef.params.forEach(function (q) { ctl.appendChild(num(q.l + ' ', ind, q.k, q.min, q.max, panel, title, q.step < 1 ? q.step : 1)); });
-      if (jdef.color) {
-        var cl0 = el('label', '', '색 '), ci0 = el('input'); ci0.type = 'color'; ci0.value = ind.color;
-        ci0.oninput = function () { ind.color = ci0.value; commitSoon(panel, ind, title); };
-        cl0.appendChild(ci0); ctl.appendChild(cl0);
-      }
-    } else if (ind.type === 'ma') {
-      var l = el('label', '', '종류 '), sel = el('select');
-      Object.keys(MA_NAMES).forEach(function (k) { var o = el('option', '', MA_NAMES[k]); o.value = k; sel.appendChild(o); });
-      sel.value = ind.p.kind; sel.onchange = function () { ind.p.kind = sel.value; commitSoon(panel, ind, title); };
-      l.appendChild(sel); ctl.appendChild(l);
-    }
-    if (jdef) {} else if (ind.type === 'ma' || ind.type === 'vwma') {
-      ctl.appendChild(num('기간 ', ind, 'len', 1, 5000, panel, title));
-      var cl = el('label', '', '색 '), ci = el('input'); ci.type = 'color'; ci.value = ind.color;
-      ci.oninput = function () { ind.color = ci.value; commitSoon(panel, ind, title); };
-      cl.appendChild(ci); ctl.appendChild(cl);
-    } else {
-      [['턱 길이 ', 'jl', 1], ['이동 ', 'jo', 0], ['이빨 길이 ', 'tl', 1], ['이동 ', 'to', 0], ['입술 길이 ', 'll', 1], ['이동 ', 'lo', 0]].forEach(function (f) {
-        ctl.appendChild(num(f[0], ind, f[1], f[2], f[2] ? 500 : 100, panel, title));
-      });
-    }
-    if (jdef && jdef.custom && window.Juno.Custom) {
-      var eb = el('button', '', '코드 고치기'); eb.type = 'button'; eb.onclick = function () { window.Juno.Custom.edit(window.Juno.Custom.get(ind.type)); }; ctl.appendChild(eb);
-    }
-    var wl = el('label', '', '굵기 '), ws = el('select');
-    [1, 2, 3, 4].forEach(function (w) { var o = el('option', '', String(w)); o.value = w; ws.appendChild(o); });
-    ws.value = ind.w || 1; ws.onchange = function () { ind.w = +ws.value; commitSoon(panel, ind, title); };
-    wl.appendChild(ws); ctl.appendChild(wl);
-    it.appendChild(ctl);
+    row.appendChild(vis); row.appendChild(title); row.appendChild(gear); row.appendChild(del); it.appendChild(row);
     return it;
   }
   function showInd(f) { indOpen = !!f; $('ind').style.display = f ? 'flex' : 'none'; if (f) renderInd(); }
@@ -1632,7 +1692,7 @@
     symbols: function () { return SYMS; }, mergeSymbols: mergeSymbols,
     panels: function () { return panels; }, active: function () { return activePanel || panels[0]; },
     openSymbol: function (sym) { var p = activePanel || panels[0]; if (p) p.setSymbol(sym); },
-    Draw: Draw, indName: indName, renderInd: function () { renderInd(); },
+    Draw: Draw, indName: indName, chartCfg: chartCfg, CC_DEF: CC_DEF, FIB: FIB, applyChartAll: function () { panels.forEach(function (p) { p.applyChart(); }); }, renderInd: function () { renderInd(); },
     refreshInd: function () { panels.forEach(function (p) { p.rebuildInd(); }); if (indOpen) renderInd(); },
     addIndicator: function (type) { var p = activePanel || panels[0]; if (!p) return; p.cfg.ind = p.cfg.ind || []; p.cfg.ind.push(newInd(type, p)); commit(p, true); },
     getSel: function () { return { draw: sel, ind: selInd }; },
@@ -1698,6 +1758,7 @@ document.getElementById('reload').onclick = function () {
 <script src="layers.js"></script>
 <script src="sync.js"></script>
 <script src="custom.js"></script>
+<script src="settings.js"></script>
 <script src="bar.js"></script>
 </body>
 </html>

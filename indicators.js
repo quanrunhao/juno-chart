@@ -295,5 +295,25 @@
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
   var order = ['bb', 'vwap', 'vwb', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
+  var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
+    donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
+  Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
+  defs.vwb.names = function (i) { return i.p.mode === 1 ? ['단일 밴드'] : i.p.mode === 2 ? ['추세선'] : ['상단', '하단', '추세선']; };
+  defs.bb.fills = [{ a: 0, b: 2, name: '밴드 채우기', color: '#2196f3', alpha: 0.1 }];
+  defs.donchian.fills = [{ a: 0, b: 2, name: '채널 채우기', color: '#03a9f4', alpha: 0.08 }];
+  defs.ichimoku.fills = [{ a: 2, b: 3, name: '구름', color: UP, color2: DN, alpha: 0.15, two: true }];
+  defs.vwb.fills = function (i) { return i.p.mode === 0 ? [{ a: 0, b: 1, name: '밴드 채우기', color: BULL, alpha: 0.25, byLine: true }] : []; };
+  // 설정 창에서 0/1 값은 체크박스, 선택지가 있는 값은 목록으로 보인다
+  (function () {
+    var m = defs.vwb.params;
+    m.forEach(function (q) {
+      if (q.k === 'mode') { q.l = '표시 방식'; q.opts = ['밴드 (상단·하단·추세선)', '단일 밴드', '추세선만']; }
+      if (q.k === 'sig') q.l = '상승/하락 신호 표시';
+      if (q.k === 'barc') q.l = '캔들 색칠';
+      if (q.k === 'tp') q.l = '익절 신호 (X)';
+      if (q.k === 'bb') q.l = '재진입 신호 (↑ ↓)';
+    });
+  })();
   window.JunoInd = { defs: defs, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap } };
 })();
