@@ -136,46 +136,49 @@ PROMPT = """너는 한국어로 쓰는 시장 브리핑 작성자다. 사용자�
 %s
 """
 
-class NoRedir(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k):
-        return None
+def parse_json(txt):
+    txt = txt.strip()
+    if txt.startswith('```'):
+        txt = txt.strip('`')
+        txt = txt[txt.find('{'):]
+    i, j = txt.find('{'), txt.rfind('}')
+    return json.loads(txt[i:j + 1])
 
-def probe(url, tok, body):
-    try:
-        op = urllib.request.build_opener(NoRedir)
-        r = op.open(urllib.request.Request(url, data=body, headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}), timeout=60)
-        return r.status, dict(r.headers), r.read()[:300]
-    except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read()[:300]
-    except Exception as e:
-        return 'ERR', {}, str(e)[:200]
+def ok(br):
+    return isinstance(br, dict) and br.get('headline') and isinstance(br.get('overnight'), list) and br['overnight']
 
+body = PROMPT % ('\n'.join(lines), '\n'.join(ev) or '없음', '\n'.join('- ' + h for h in heads) or '없음')
+
+def openai_style(url, model, headers):
+    req = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': body}], 'temperature': 0.3}).encode()
+    b = get(url, 2, dict({'Content-Type': 'application/json', 'Accept': 'application/json'}, **headers), req, 120)
+    return json.loads(b)['choices'][0]['message']['content'] if b else None
+
+def gemini(key):
+    req = json.dumps({'contents': [{'parts': [{'text': body}]}], 'generationConfig': {'temperature': 0.3, 'responseMimeType': 'application/json'}}).encode()
+    b = get('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + key, 2, {'Content-Type': 'application/json'}, req, 120)
+    return json.loads(b)['candidates'][0]['content']['parts'][0]['text'] if b else None
+
+PROVIDERS = []
 tok = os.environ.get('GITHUB_TOKEN')
+gk = os.environ.get('GEMINI_API_KEY')
 if tok:
+    PROVIDERS.append(('GitHub Models', lambda: openai_style('https://models.github.ai/inference/chat/completions', 'openai/gpt-4.1-mini', {'Authorization': 'Bearer ' + tok, 'X-GitHub-Api-Version': '2022-11-28'})))
+if gk:
+    PROVIDERS.append(('Gemini 2.0 Flash', lambda: gemini(gk)))
+PROVIDERS.append(('Pollinations(무료 공개 AI)', lambda: openai_style('https://text.pollinations.ai/openai', 'openai', {})))
+for name, fn in PROVIDERS:
     try:
-        r = urllib.request.urlopen(urllib.request.Request('https://models.github.ai/catalog/models', headers={'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}), timeout=30)
-        print('CATALOG', r.status, r.read()[:300])
+        txt = fn()
+        if not txt:
+            print('AI 응답 없음', name); continue
+        br = parse_json(txt)
+        if ok(br):
+            out.update({'ai': True, 'brief': {k: br.get(k) for k in ('headline', 'overnight', 'reasons', 'watch')}, 'model': name})
+            break
+        print('AI 형식 불량', name, txt[:200])
     except Exception as e:
-        print('CATALOG ERR', e, getattr(e, 'read', lambda: b'')()[:300])
-    print('PROBE', probe('https://models.github.ai/inference/chat/completions', tok, json.dumps({'model': 'openai/gpt-4.1-mini', 'messages': [{'role': 'user', 'content': 'ping'}]}).encode()))
-if tok:
-    body = PROMPT % ('\n'.join(lines), '\n'.join(ev) or '없음', '\n'.join('- ' + h for h in heads) or '없음')
-    for model, url in (('openai/gpt-4.1-mini', 'https://models.github.ai/inference/chat/completions'), ('openai/gpt-4o-mini', 'https://models.github.ai/inference/chat/completions'),
-                       ('gpt-4o-mini', 'https://models.inference.ai.azure.com/chat/completions')):
-        req = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': body}], 'temperature': 0.3, 'response_format': {'type': 'json_object'}}).encode()
-        b = get(url, 2, {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Accept': 'application/json'}, req, 90)
-        if not b:
-            continue
-        try:
-            txt = json.loads(b)['choices'][0]['message']['content']
-            br = json.loads(txt)
-            if br.get('headline') and isinstance(br.get('overnight'), list):
-                out.update({'ai': True, 'brief': {k: br.get(k) for k in ('headline', 'overnight', 'reasons', 'watch')}, 'model': model})
-                break
-        except Exception as e:
-            print('bad ai output', model, url, str(e)[:100], str(b)[:200])
-else:
-    print('GITHUB_TOKEN 없음')
+        print('AI 실패', name, str(e)[:150])
 
 if not out['ai']:
     out['brief'] = {'headline': '', 'overnight': lines[:6], 'reasons': [], 'watch': ev[:4]}

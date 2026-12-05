@@ -17,6 +17,7 @@ jobs:
       - run: python3 scripts/fetch_briefing.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: 바뀐 게 있으면 저장
         run: |
           git config user.name "Juno Bot"

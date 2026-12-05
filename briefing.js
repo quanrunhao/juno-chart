@@ -33,7 +33,7 @@
     list('움직임의 이유 (AI의 추정)', b.reasons, '뉴스 제목을 근거로 AI가 추정한 내용이라 틀릴 수 있어요. 원인을 확정하는 자료가 아닙니다.');
     list('오늘 확인하고 대비할 것', b.watch.length ? b.watch : data.events);
     if (data.events && data.events.length && b.watch && b.watch.length) list('오늘 주요 경제일정 (한국시간)', data.events);
-    var f = el('div', 'muted'); f.textContent = (data.ai ? 'AI 설명: ' + data.model + ' (GitHub Models 무료) · ' : 'AI 설명을 만들지 못해 숫자 요약만 표시했어요 · ') + '숫자는 코인베이스·야후 지연 시세로 코드가 계산했고, 매일 한국시간 아침 7시쯤 갱신돼요. 투자 조언이 아니며 매수·매도 신호가 아닙니다.'; box.appendChild(f);
+    var f = el('div', 'muted'); f.textContent = (data.ai ? 'AI 설명: ' + data.model + ' · ' : 'AI 설명을 만들지 못해 숫자 요약만 표시했어요 · ') + '숫자는 코인베이스·야후 지연 시세로 코드가 계산했고, 매일 한국시간 아침 7시쯤 갱신돼요. 투자 조언이 아니며 매수·매도 신호가 아닙니다.'; box.appendChild(f);
   }
   function load() {
     var base = location.pathname.replace(/[^\/]*$/, '');
