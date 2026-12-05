@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """밤사이 시장 숫자를 직접 계산하고, 뉴스·일정과 함께 AI(GitHub Models)에게 한국어 브리핑을 쓰게 해서 data/briefing.json 으로 저장.
 숫자는 모두 코드가 계산하고, AI는 설명만 쓴다 (AI가 실패하면 숫자 요약만 저장)."""
-import json, os, time, urllib.request
+import json, os, time, urllib.request, urllib.error
 
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; JunoChartFeed/1.0)'}
 KST = 9 * 3600
@@ -12,6 +12,9 @@ def get(url, tries=3, headers=None, data=None, to=30):
             h = dict(UA); h.update(headers or {})
             with urllib.request.urlopen(urllib.request.Request(url, headers=h, data=data), timeout=to) as r:
                 return r.read()
+        except urllib.error.HTTPError as e:
+            print('fail', url[:80], e.code, e.read()[:300])
+            time.sleep(2 * (i + 1))
         except Exception as e:
             print('fail', url[:80], str(e)[:120])
             time.sleep(2 * (i + 1))
@@ -136,9 +139,10 @@ PROMPT = """너는 한국어로 쓰는 시장 브리핑 작성자다. 사용자�
 tok = os.environ.get('GITHUB_TOKEN')
 if tok:
     body = PROMPT % ('\n'.join(lines), '\n'.join(ev) or '없음', '\n'.join('- ' + h for h in heads) or '없음')
-    for model in ('openai/gpt-4.1-mini', 'openai/gpt-4o-mini'):
+    for model, url in (('openai/gpt-4.1-mini', 'https://models.github.ai/inference/chat/completions'), ('openai/gpt-4o-mini', 'https://models.github.ai/inference/chat/completions'),
+                       ('gpt-4o-mini', 'https://models.inference.ai.azure.com/chat/completions')):
         req = json.dumps({'model': model, 'messages': [{'role': 'user', 'content': body}], 'temperature': 0.3, 'response_format': {'type': 'json_object'}}).encode()
-        b = get('https://models.github.ai/inference/chat/completions', 2, {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}, req, 90)
+        b = get(url, 2, {'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Accept': 'application/json'}, req, 90)
         if not b:
             continue
         try:
@@ -148,7 +152,7 @@ if tok:
                 out.update({'ai': True, 'brief': {k: br.get(k) for k in ('headline', 'overnight', 'reasons', 'watch')}, 'model': model})
                 break
         except Exception as e:
-            print('bad ai output', model, str(e)[:100], str(b)[:200])
+            print('bad ai output', model, url, str(e)[:100], str(b)[:200])
 else:
     print('GITHUB_TOKEN 없음')
 
