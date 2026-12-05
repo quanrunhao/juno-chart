@@ -152,6 +152,11 @@ def probe(url, tok, body):
 
 tok = os.environ.get('GITHUB_TOKEN')
 if tok:
+    try:
+        r = urllib.request.urlopen(urllib.request.Request('https://models.github.ai/catalog/models', headers={'Authorization': 'Bearer ' + tok, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}), timeout=30)
+        print('CATALOG', r.status, r.read()[:300])
+    except Exception as e:
+        print('CATALOG ERR', e, getattr(e, 'read', lambda: b'')()[:300])
     print('PROBE', probe('https://models.github.ai/inference/chat/completions', tok, json.dumps({'model': 'openai/gpt-4.1-mini', 'messages': [{'role': 'user', 'content': 'ping'}]}).encode()))
 if tok:
     body = PROMPT % ('\n'.join(lines), '\n'.join(ev) or '없음', '\n'.join('- ' + h for h in heads) or '없음')
