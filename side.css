@@ -393,3 +393,4 @@ details[open] > * { margin-top: 6px; }
 /* 호가보조 */
 .bawl { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; } .bawl .icard { min-width: 260px; }
 .bawall { display: grid; grid-template-columns: 90px 70px 1fr; gap: 8px; align-items: baseline; font-size: 13px; font-variant-numeric: tabular-nums; } .bawall em { font-style: normal; } .bawall small { color: var(--muted); font-size: 11px; text-align: right; }
+.brul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.7; }
