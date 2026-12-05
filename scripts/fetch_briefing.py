@@ -136,7 +136,23 @@ PROMPT = """너는 한국어로 쓰는 시장 브리핑 작성자다. 사용자�
 %s
 """
 
+class NoRedir(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+def probe(url, tok, body):
+    try:
+        op = urllib.request.build_opener(NoRedir)
+        r = op.open(urllib.request.Request(url, data=body, headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}), timeout=60)
+        return r.status, dict(r.headers), r.read()[:300]
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()[:300]
+    except Exception as e:
+        return 'ERR', {}, str(e)[:200]
+
 tok = os.environ.get('GITHUB_TOKEN')
+if tok:
+    print('PROBE', probe('https://models.github.ai/inference/chat/completions', tok, json.dumps({'model': 'openai/gpt-4.1-mini', 'messages': [{'role': 'user', 'content': 'ping'}]}).encode()))
 if tok:
     body = PROMPT % ('\n'.join(lines), '\n'.join(ev) or '없음', '\n'.join('- ' + h for h in heads) or '없음')
     for model, url in (('openai/gpt-4.1-mini', 'https://models.github.ai/inference/chat/completions'), ('openai/gpt-4o-mini', 'https://models.github.ai/inference/chat/completions'),
