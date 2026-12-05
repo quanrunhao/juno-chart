@@ -394,3 +394,8 @@ details[open] > * { margin-top: 6px; }
 .bawl { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; } .bawl .icard { min-width: 260px; }
 .bawall { display: grid; grid-template-columns: 90px 70px 1fr; gap: 8px; align-items: baseline; font-size: 13px; font-variant-numeric: tabular-nums; } .bawall em { font-style: normal; } .bawall small { color: var(--muted); font-size: 11px; text-align: right; }
 .brul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.7; }
+/* 레버리지 예상 */
+.levrow { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; } .levf { display: flex; flex-direction: column; gap: 4px; font-size: 12px; flex: 1; min-width: 150px; }
+.levf input { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 8px 10px; font-size: 15px; width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; } .levf small { color: var(--muted); font-size: 11px; }
+.levbar { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; } .levchart { width: 100%; height: 420px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
+.levres { display: flex; flex-direction: column; gap: 12px; }
