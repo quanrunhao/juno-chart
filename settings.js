@@ -211,6 +211,20 @@
             b.appendChild(row(['글자', ti], 'sdspace'));
             b.appendChild(row(['글자 색', col(d.tc || d.col || accent, function (v) { d.tc = v; apply(); })], 'sdspace'));
           }
+          if (['trend', 'ray', 'hline'].indexOf(d.type) >= 0) {
+            // 이변 감시: 이 선을 기준으로, 선택한 분봉에서 n개 연속 봉마감이 반대쪽에 있으면 이변으로 알린다
+            b.appendChild(sect('이변 감시'));
+            b.appendChild(el('div', 'muted', '선을 이탈한 채 봉이 연속으로 마감하면 "이변"으로 보고 알려드려요. 왼쪽에서 몇 분봉을 볼지, 몇 개 연속 마감해야 이변으로 볼지 정하세요.'));
+            var an = d.an = d.an || { on: false, tf: '15', n: 2 };
+            var rearm = function () { an.base = null; an.proc = null; an.cnt = 0; an.since = Math.floor(Date.now() / 1000); };
+            var tfS = sel(J.TFS.map(function (t) { return [t[1], t[0] + '봉']; }), an.tf || '15', function (v) { an.tf = v; rearm(); apply(); });
+            var nI = el('input', 'sdnum'); nI.type = 'number'; nI.min = 1; nI.max = 500; nI.step = 1; nI.value = an.n || 2; nI.setAttribute('list', 'ann-list'); nI.style.width = '64px';
+            nI.onchange = function () { var v = Math.max(1, Math.min(500, Math.round(Number(nI.value) || 2))); nI.value = v; an.n = v; an.cnt = 0; apply(); };
+            var dl = document.createElement('datalist'); dl.id = 'ann-list'; [2, 3, 6, 10].forEach(function (x) { var o = document.createElement('option'); o.value = x; dl.appendChild(o); });
+            var ck = chk('이변 감시', an.on, function (v) { an.on = v; if (v) rearm(); apply(); }); ck.row.classList.add('grow');
+            var r = el('div', 'sdr sdline'); r.appendChild(tfS); r.appendChild(nI); r.appendChild(el('span', 'sdl', '개 연속')); r.appendChild(dl); r.appendChild(ck.row); b.appendChild(r);
+            if (an.last) b.appendChild(el('div', 'muted', '⚡ 마지막 이변: ' + new Date(an.last.t * 1000).toLocaleString('ko-KR') + ' · ' + (an.last.dir > 0 ? '선 위로 이탈' : '선 아래로 이탈')));
+          }
           b.appendChild(sect('기타'));
           b.appendChild(chk('🔒 고정 (움직이지 않게)', d.lock, function (v) { d.lock = v; apply(); }).row);
         } },

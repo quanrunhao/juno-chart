@@ -73,6 +73,16 @@
     render();
   }
 
+  // 다른 기능(이변 감시 등)이 같은 알림(토스트·소리·브라우저 알림·텔레그램·기록)을 쓰도록 연다
+  J.alertPush = function (text, title) {
+    var now = Date.now(); LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
+    toast(title || '🔔 알림', text); if (CFG.sound) beep();
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Juno Chart', { body: text }); } catch (e) {}
+    telegram('Juno Chart\n' + text);
+    if (!shown) { unread++; J.side.badge('alerts', unread); }
+    render();
+  };
+
   // ---------- 감시 ----------
   function stop(id) { var r = rt[id]; if (r && r.un) r.un(); delete rt[id]; }
   function start(a) {
