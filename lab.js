@@ -11,10 +11,6 @@
       params: [['type', '이동평균 종류', 'sel', [['0', '헐 이동평균 (HMA)'], ['1', '지수 (EMA)'], ['2', '가중 (WMA)'], ['3', '단순 (SMA)']], 0], ['len', '기간', 'num', [2, 1000], 55], ['shift', '밴드 폭(몇 봉 전과 비교)', 'num', [1, 50], 3]],
       dir: function (d, p) { return window.JunoInd.calc.hullBand(d, { type: +p.type, len: +p.len, shift: +p.shift, sig: 0 }).dir; } }
     ,
-    wma: { label: 'WMA 밴드 (초록이면 롱, 빨강이면 숏)', warm: 400,
-      params: [['len', '기간', 'num', [2, 1000], 55], ['shift', '밴드 폭(몇 봉 전과 비교)', 'num', [1, 50], 3]],
-      dir: function (d, p) { return window.JunoInd.calc.hullBand(d, { type: 2, len: +p.len, shift: +p.shift, sig: 0 }).dir; } }
-    ,
     vwb: { label: '거래량 가중 밴드 (밴드 위로 나가면 롱, 아래로 나가면 숏)', warm: 300,
       params: [['len', '추세 길이', 'num', [1, 500], 24], ['smooth', '추가 평활', 'num', [1, 200], 14], ['mult', '밴드 폭(ATR 배수)', 'num', [0.1, 10], 1], ['atrLen', 'ATR 기간', 'num', [1, 200], 14]],
       dir: function (d, p) { return window.JunoInd.calc.vwb(d, { len: +p.len, smooth: +p.smooth, mult: +p.mult, atrLen: +p.atrLen, tp: 0, tpz: 2, bb: 0, bbc: 5, sig: 0 }).st; } }
