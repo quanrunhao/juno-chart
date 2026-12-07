@@ -223,6 +223,29 @@
     return { v: arr, c: arr.map(function (x, i) { return x == null ? null : stColor(r.st[i], alpha); }) };
   }
 
+  // ---------- 헐 이동평균 밴드 ----------
+  function wma(v, p) {
+    var n = v.length, o = nul(n), den = p * (p + 1) / 2;
+    for (var i = p - 1; i < n; i++) { var s = 0; for (var j = 0; j < p; j++) s += v[i - j] * (p - j); o[i] = s / den; }
+    return o;
+  }
+  function hma(v, p) {
+    var h = Math.max(1, Math.floor(p / 2)), sq = Math.max(1, Math.round(Math.sqrt(p))), a = wma(v, h), b = wma(v, p), n = v.length, raw = nul(n);
+    for (var i = 0; i < n; i++) if (a[i] != null && b[i] != null) raw[i] = 2 * a[i] - b[i];
+    return onValid(raw, function (x) { return wma(x, sq); });
+  }
+  var HB_UP = '#7bc86c', HB_DN = '#e06c6c';
+  function hullBand(d, P) {
+    return memo(d, 'hb' + [P.type, P.len, P.shift].join('_'), function () {
+      var n = d.c.length, ma = P.type === 1 ? ema(d.c, P.len) : P.type === 2 ? wma(d.c, P.len) : P.type === 3 ? sma(d.c, P.len) : hma(d.c, P.len), sh = nul(n), dir = new Array(n), i, cur = 0;
+      for (i = 0; i < n; i++) { if (i >= P.shift) sh[i] = ma[i - P.shift]; if (ma[i] != null && sh[i] != null) { if (ma[i] > sh[i]) cur = 1; else if (ma[i] < sh[i]) cur = -1; } dir[i] = (ma[i] != null && sh[i] != null) ? cur : 0; }
+      var mk = [];
+      for (i = 1; i < n; i++) if (dir[i] && dir[i - 1] && dir[i] !== dir[i - 1] && P.sig) mk.push(dir[i] > 0 ? { i: i, pos: 'below', shape: 'circle', color: HB_UP, text: '' } : { i: i, pos: 'above', shape: 'circle', color: HB_DN, text: '' });
+      return { ma: ma, sh: sh, dir: dir, mk: mk };
+    });
+  }
+  function hbLine(d, P, k) { var r = hullBand(d, P); return { v: r[k], c: r[k].map(function (x, i) { return x == null ? null : r.dir[i] > 0 ? HB_UP : r.dir[i] < 0 ? HB_DN : null; }) }; }
+
   // ---------- 정의 ----------
   var UP = '#26a69a', DN = '#ef5350';
   function P(k, l, min, max, step, def) { return { k: k, l: l, min: min, max: max, step: step, def: def }; }
@@ -274,6 +297,11 @@
         out.push({ color: BULL, calc: function (d) { return vwbLine(d, p, 'tl', 1); } });
         return out;
       } },
+    hullband: { label: '헐 이동평균 밴드 (오르면 초록·내리면 빨강)', group: 'overlay', color: '#7bc86c',
+      params: [P('type', '이동평균 종류', 0, 3, 1, 0), P('len', '기간', 2, 1000, 1, 55), P('shift', '밴드 폭(몇 봉 전과 비교)', 1, 50, 1, 3), P('sig', '추세 전환 점 표시', 0, 1, 1, 1)],
+      name: function (i) { return ['헐', 'EMA', 'WMA', 'SMA'][i.p.type] + ' 밴드 ' + i.p.len + ' ' + i.p.shift; },
+      markers: function (ind, d) { return hullBand(d, ind.p).mk; },
+      lines: function (i) { var p = i.p; return [{ color: HB_UP, calc: function (d) { return hbLine(d, p, 'ma'); } }, { color: HB_UP, calc: function (d) { return hbLine(d, p, 'sh'); } }]; } },
     rsi: { label: 'RSI', group: 'sub', color: '#9c27b0', params: [P('len', '기간', 2, 200, 1, 14)], levels: [30, 70], range: [0, 100],
       name: function (i) { return 'RSI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return rsi(d.c, p.len); } }]; } },
     macd: { label: 'MACD', group: 'sub', params: [P('f', '단기', 1, 200, 1, 12), P('s', '장기', 2, 400, 1, 26), P('g', '시그널', 1, 100, 1, 9)], levels: [0],
@@ -294,17 +322,20 @@
     obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
-  var order = ['bb', 'vwap', 'vwb', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
     donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
   Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
+  defs.hullband.names = ['빠른선', '비교선(몇 봉 전)'];
+  defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
   defs.vwb.names = function (i) { return i.p.mode === 1 ? ['단일 밴드'] : i.p.mode === 2 ? ['추세선'] : ['상단', '하단', '추세선']; };
   defs.bb.fills = [{ a: 0, b: 2, name: '밴드 채우기', color: '#2196f3', alpha: 0.1 }];
   defs.donchian.fills = [{ a: 0, b: 2, name: '채널 채우기', color: '#03a9f4', alpha: 0.08 }];
   defs.ichimoku.fills = [{ a: 2, b: 3, name: '구름', color: UP, color2: DN, alpha: 0.15, two: true }];
   defs.vwb.fills = function (i) { return i.p.mode === 0 ? [{ a: 0, b: 1, name: '밴드 채우기', color: BULL, alpha: 0.25, byLine: true }] : []; };
   // 설정 창에서 0/1 값은 체크박스, 선택지가 있는 값은 목록으로 보인다
+  defs.hullband.params.forEach(function (q) { if (q.k === 'type') { q.opts = ['헐 이동평균 (HMA)', '지수 (EMA)', '가중 (WMA)', '단순 (SMA)']; } if (q.k === 'sig') q.l = '추세 전환 점 표시'; });
   (function () {
     var m = defs.vwb.params;
     m.forEach(function (q) {
