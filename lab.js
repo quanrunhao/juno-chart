@@ -10,6 +10,10 @@
     hull: { label: '헐 이동평균 밴드 (초록이면 롱, 빨강이면 숏)', warm: 400,
       params: [['type', '이동평균 종류', 'sel', [['0', '헐 이동평균 (HMA)'], ['1', '지수 (EMA)'], ['2', '가중 (WMA)'], ['3', '단순 (SMA)']], 0], ['len', '기간', 'num', [2, 1000], 55], ['shift', '밴드 폭(몇 봉 전과 비교)', 'num', [1, 50], 3]],
       dir: function (d, p) { return window.JunoInd.calc.hullBand(d, { type: +p.type, len: +p.len, shift: +p.shift, sig: 0 }).dir; } }
+    ,
+    wma: { label: 'WMA 밴드 (초록이면 롱, 빨강이면 숏)', warm: 400,
+      params: [['len', '기간', 'num', [2, 1000], 55], ['shift', '밴드 폭(몇 봉 전과 비교)', 'num', [1, 50], 3]],
+      dir: function (d, p) { return window.JunoInd.calc.hullBand(d, { type: 2, len: +p.len, shift: +p.shift, sig: 0 }).dir; } }
   };
   var S = J.store('juno.lab') || {};
   var CFG = Object.assign({ sym: 'BTCUSDT', tf: '60', per: 180, str: 'hull', side: 'both', fee: 0.055, lev: 1, sl: 0, tp: 0, p: {} }, S);
