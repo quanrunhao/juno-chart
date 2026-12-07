@@ -346,5 +346,5 @@
       if (q.k === 'bb') q.l = '재진입 신호 (↑ ↓)';
     });
   })();
-  window.JunoInd = { defs: defs, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap } };
+  window.JunoInd = { defs: defs, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap, hullBand: hullBand, wma: wma, hma: hma } };
 })();
