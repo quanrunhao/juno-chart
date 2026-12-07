@@ -4,6 +4,7 @@
   var J = window.Juno, el = J.el, fmt = J.fmt;
   var A = J.store('juno.alerts') || [];                // 알림 목록
   var CFG = J.store('juno.alertcfg') || { sound: true, tgToken: '', tgChat: '' };
+  var FRIEREN_URL = 'http://127.0.0.1:47631/alert';       // 내 PC의 프리렌 앱 (켜져 있을 때만 받음)
   var LOG = J.store('juno.alertlog') || [];
   var rt = {};                                         // id -> 실행 중인 상태
   var shown = false, unread = 0, listEl = null, logEl = null, toastBox = null, actx = null;
@@ -60,6 +61,11 @@
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: CFG.tgChat, text: text })
     }).then(function (r) { return r.json(); }).then(function (j) { return !!j.ok; }).catch(function () { return false; });
   }
+  // 프리렌 앱(내 PC)에게도 알린다. 앱이 꺼져 있으면 조용히 실패하고, 글만 보낸다(키·설정은 보내지 않음).
+  function frieren(text) {
+    if (CFG.frieren === false) return;
+    try { fetch(FRIEREN_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: String(text).slice(0, 500) }).catch(function () {}); } catch (e) {}
+  }
   function fire(a, text) {
     var now = Date.now(); a.last = now;
     LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
@@ -68,7 +74,7 @@
     toast('🔔 알림', text);
     if (CFG.sound) beep();
     try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Juno Chart', { body: text }); } catch (e) {}
-    telegram('Juno Chart\n' + text);
+    telegram('Juno Chart\n' + text); frieren(text);
     if (!shown) { unread++; J.side.badge('alerts', unread); }
     render();
   }
@@ -78,7 +84,7 @@
     var now = Date.now(); LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
     toast(title || '🔔 알림', text); if (CFG.sound) beep();
     try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Juno Chart', { body: text }); } catch (e) {}
-    telegram('Juno Chart\n' + text);
+    telegram('Juno Chart\n' + text); frieren(text);
     if (!shown) { unread++; J.side.badge('alerts', unread); }
     render();
   };
@@ -233,6 +239,8 @@
     var nt = el('div', 'sec'); nt.appendChild(el('h4', '', '알림 받는 방법'));
     var sd = el('label', 'chk'), sdc = el('input'); sdc.type = 'checkbox'; sdc.checked = !!CFG.sound; sdc.onchange = function () { CFG.sound = sdc.checked; saveCfg(); };
     sd.appendChild(sdc); sd.appendChild(document.createTextNode('소리'));
+    var fr = el('label', 'chk'), frc = el('input'); frc.type = 'checkbox'; frc.checked = CFG.frieren !== false; frc.onchange = function () { CFG.frieren = frc.checked; saveCfg(); };
+    fr.appendChild(frc); fr.appendChild(document.createTextNode('프리렌에게도 알리기 (내 PC의 프리렌 앱이 켜져 있을 때)'));
     var bn = el('div', 'frm'), bb = el('button', 'sbtn', '브라우저 알림 허용'); bb.type = 'button';
     var bs = el('span', 'muted', 'Notification' in window ? (Notification.permission === 'granted' ? '허용됨' : Notification.permission === 'denied' ? '차단됨 (브라우저 설정에서 허용해야 합니다)' : '아직 허용 안 함') : '이 브라우저는 지원하지 않습니다');
     bb.onclick = function () { if (!('Notification' in window)) return; Notification.requestPermission().then(function (p) { bs.textContent = p === 'granted' ? '허용됨' : '허용되지 않았습니다'; }); };
@@ -246,7 +254,7 @@
     };
     tg.appendChild(tok); tg.appendChild(chat); tg.appendChild(tb); tg.appendChild(ts);
     var note = el('div', 'muted', '텔레그램 토큰은 이 브라우저에만 저장되고, 서버나 저장소에는 올라가지 않습니다. 남과 공유하는 기기에서는 입력하지 마세요.');
-    nt.appendChild(sd); nt.appendChild(bn); nt.appendChild(tg); nt.appendChild(note); sc.appendChild(nt);
+    nt.appendChild(sd); nt.appendChild(fr); nt.appendChild(bn); nt.appendChild(tg); nt.appendChild(note); sc.appendChild(nt);
 
     var lg = el('div', 'sec'); lg.appendChild(el('h4', '', '울린 기록')); logEl = el('div', 'lg'); lg.appendChild(logEl); sc.appendChild(lg);
     sc.appendChild(el('div', 'muted', '알림은 이 페이지가 열려 있는 동안만 작동합니다. 폰에서는 화면이 꺼지거나 다른 앱으로 가면 멈출 수 있습니다.'));
