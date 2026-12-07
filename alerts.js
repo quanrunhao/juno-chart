@@ -245,6 +245,10 @@
     var bs = el('span', 'muted', 'Notification' in window ? (Notification.permission === 'granted' ? '허용됨' : Notification.permission === 'denied' ? '차단됨 (브라우저 설정에서 허용해야 합니다)' : '아직 허용 안 함') : '이 브라우저는 지원하지 않습니다');
     bb.onclick = function () { if (!('Notification' in window)) return; Notification.requestPermission().then(function (p) { bs.textContent = p === 'granted' ? '허용됨' : '허용되지 않았습니다'; }); };
     bn.appendChild(bb); bn.appendChild(bs);
+    var tt = el('div', 'frm'), tbtn = el('button', 'sbtn', '테스트 알림 울리기'); tbtn.type = 'button';
+    tbtn.title = '소리·화면 알림·텔레그램·프리렌까지 켜 둔 방법으로 모두 울립니다';
+    tbtn.onclick = function () { J.alertPush('테스트 알림입니다. 알림이 잘 울리는지 확인하는 중이에요.', '🔔 테스트'); };
+    tt.appendChild(tbtn); tt.appendChild(el('span', 'muted', '켜 둔 방법(소리·브라우저 알림·텔레그램·프리렌)으로 모두 울립니다.'));
     var tg = el('div', 'frm'), tok = el('input', 'sinp'), chat = el('input', 'sinp'), tb = el('button', 'sbtn', '테스트 전송'), ts = el('span', 'muted', '');
     tok.type = 'password'; tok.placeholder = '텔레그램 봇 토큰'; tok.value = CFG.tgToken || ''; chat.type = 'text'; chat.placeholder = '채팅 ID (숫자)'; chat.value = CFG.tgChat || '';
     tok.onchange = function () { CFG.tgToken = tok.value.trim(); saveCfg(); }; chat.onchange = function () { CFG.tgChat = chat.value.trim(); saveCfg(); };
@@ -254,7 +258,7 @@
     };
     tg.appendChild(tok); tg.appendChild(chat); tg.appendChild(tb); tg.appendChild(ts);
     var note = el('div', 'muted', '텔레그램 토큰은 이 브라우저에만 저장되고, 서버나 저장소에는 올라가지 않습니다. 남과 공유하는 기기에서는 입력하지 마세요.');
-    nt.appendChild(sd); nt.appendChild(fr); nt.appendChild(bn); nt.appendChild(tg); nt.appendChild(note); sc.appendChild(nt);
+    nt.appendChild(sd); nt.appendChild(fr); nt.appendChild(bn); nt.appendChild(tt); nt.appendChild(tg); nt.appendChild(note); sc.appendChild(nt);
 
     var lg = el('div', 'sec'); lg.appendChild(el('h4', '', '울린 기록')); logEl = el('div', 'lg'); lg.appendChild(logEl); sc.appendChild(lg);
     sc.appendChild(el('div', 'muted', '알림은 이 페이지가 열려 있는 동안만 작동합니다. 폰에서는 화면이 꺼지거나 다른 앱으로 가면 멈출 수 있습니다.'));
