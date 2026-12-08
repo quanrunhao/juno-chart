@@ -171,6 +171,22 @@
     }
     return o;
   }
+  // ---------- 지그제그 (ATR 기반 추세 전환 + 중간값 EMA 선) ----------
+  function zigzag(d, P) {
+    return memo(d, 'zz' + [P.len, P.mult, P.sm].join('_'), function () {
+      var n = d.c.length, a = atr(d, P.len), tr = new Array(n), LL = null, HH = null, trend = 1, i;
+      for (i = 0; i < n; i++) {
+        if (LL == null) LL = d.l[i]; if (HH == null) HH = d.h[i];
+        if (a[i] != null) {
+          if (trend > 0) { if (d.h[i] >= HH) HH = d.h[i]; else if (d.l[i] < HH - a[i] * P.mult) { trend = -1; LL = d.l[i]; } }
+          else { if (d.l[i] <= LL) LL = d.l[i]; else if (d.h[i] > LL + a[i] * P.mult) { trend = 1; HH = d.h[i]; } }
+        }
+        tr[i] = trend;
+      }
+      var hl = d.h.map(function (h, k) { return (h + d.l[k]) / 2; }), line = ema(hl, P.sm);
+      return { tr: tr, line: line, cols: tr.map(function (t) { return t === 1 ? '#00ff84' : '#ff0000'; }) };
+    });
+  }
   function vwb(d, P) {
     return memo(d, 'vwb' + [P.len, P.smooth, P.mult, P.atrLen, P.tp, P.tpz, P.bb, P.bbc, P.sig].join('_'), function () {
       var n = d.c.length, i, vw = vwmaA(d.c, d.v, P.len), em = ema(d.c, P.len), raw = nul(n);
@@ -431,6 +447,11 @@
         { color: '#ffb300', calc: function (d) { return sma(d.c, p.b); } },
         { color: '#26c6da', calc: function (d) { return vwmaA(d.c, d.v, p.c); } },
         { color: '#7e57c2', calc: function (d) { return sma(d.c, p.e); } }]; } },
+    zigzag: { label: '지그제그', group: 'overlay', color: '#00ff84',
+      params: [P('len', 'ATR 기간', 1, 200, 1, 14), P('mult', 'ATR 배수', 0.1, 50, 0.1, 5), P('sm', '선 부드러움 (EMA 길이)', 1, 500, 1, 50), P('barc', '캔들 색칠(1 켬,0 끔)', 0, 1, 1, 1)],
+      name: function (i) { return '지그제그 ' + [i.p.len, i.p.mult, i.p.sm].join(' '); },
+      barColors: function (ind, d) { return ind.p.barc ? zigzag(d, ind.p).cols : null; },
+      lines: function (i) { var p = i.p; return [{ color: '#00ff84', w: 3, calc: function (d) { var r = zigzag(d, p); return { v: r.line, c: r.cols }; } }]; } },
     vwb: { label: '거래량 가중 밴드', group: 'overlay', color: '#5cf0d7',
       params: [P('len', '추세 길이', 1, 500, 1, 24), P('smooth', '추가 평활', 1, 200, 1, 14), P('mult', '밴드 폭(ATR 배수)', 0.1, 10, 0.1, 1.0), P('atrLen', 'ATR 기간', 1, 200, 1, 14),
         P('mode', '표시(0 밴드,1 단일,2 선만)', 0, 2, 1, 0), P('sig', '상승/하락 신호(1 켬,0 끔)', 0, 1, 1, 1), P('barc', '캔들 색칠(1 켬,0 끔)', 0, 1, 1, 1),
@@ -491,10 +512,10 @@
     obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
-    ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
+    zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
   Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
   defs.hullband.names = ['빠른선', '비교선(몇 봉 전)'];
   defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
