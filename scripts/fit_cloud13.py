@@ -36,8 +36,6 @@ for r in base:
     else: a[1] = min(a[1], r[1]); a[2] = max(a[2], r[2]); a[4] = r[4]
 tk = sorted(agg)
 SER['M'] = (np.array(tk), np.array([agg[t][2] for t in tk]), np.array([agg[t][1] for t in tk]), np.array([agg[t][4] for t in tk]), 14400)
-SER['O'], _ = load(900, ts(2024, 6, 1))
-SER['G'], _ = load(300, ts(2025, 6, 1))
 @njit(cache=True)
 def er_arr(x, n):
     out = np.zeros(len(x)); cs = np.zeros(len(x))
@@ -74,39 +72,39 @@ def score(col, mh, ml, shift):
         if up: errs.append(abs(mh[j] - up) / up)
         if lo: errs.append(abs(ml[j] - lo) / lo)
     return float(np.mean(errs)), errs
-NS = (10, 14, 16, 20, 25, 30, 40, 50, 60, 80)
-FAST = (2, 3, 4, 6, 8, 12, 16, 24)
-SLOW = (100, 150, 200, 300, 400, 600, 800, 1200)
+
+SNAPS = {  # 오른쪽 끝 봉 마감 후보(UTC) → 태그. 시각은 가격 일치로 좁힌 후보
+ 'S1': dict(times=[ts(2026, 9, 3, 16), ts(2026, 9, 4, 0)], M=(75642.9, 74758.5), C=(75453.5, 75031.2)),
+ 'S2': dict(times=[ts(2026, 11, 28, 4), ts(2026, 11, 27, 16)], M=(68179.0, 67105.0), C=(64570.1, 64088.2)),
+ 'S3': dict(times=[ts(2026, 2, 22, 16) + 14400 * i for i in range(0, 14)], M=(77085.8, 75897.2), C=(72023.8, 71484.7)),
+ 'S4': dict(times=[ts(2022, 10, 23, 8), ts(2022, 10, 22, 8)], M=(21971.6, 21652.4), C=(19861.2, 19759.3)),
+ 'S5': dict(times=[ts(2021, 5, 1, 16), ts(2021, 5, 3, 20)], C=(54802.3, 54260.9)),
+}
+CAND = {
+ 'M': [('KAMA_HL', (20, 6, 300)), ('ERP3_HL', (16, 16, 600)), ('ERP3_HL', (20, 24, 300)), ('ERP3_HL+W', (20, 12, 1200, 20, 0.8)), ('ERP3_HL+W', (16, 16, 600, 100, 1.0)), ('ERP3_HL+W', (20, 12, 1200, 100, 1.0))],
+ 'C': [('KAMA_HL', (60, 6, 200)), ('KAMA_HL', (50, 6, 600)), ('ERP3_HL', (60, 12, 800)), ('KAMA_HL+W', (60, 6, 200, 20, 0.6)), ('KAMA_HL+W', (60, 6, 200, 100, 0.8))],
+}
+def build(col, kind, p):
+    t, h, l, c, g = SER[col]; n, fast, slow = p[:3]; er = er_arr(c, n)
+    if kind.startswith('KAMA'): f = lambda x: kama_a(x, er, fast, slow)
+    else: f = lambda x: adapt(x, er, 2.0 / (slow + 1), 2.0 / (fast + 1), 3.0)
+    if kind.endswith('+W'):
+        cen = f((h + l) / 2); w = ema(h - l, p[3]); m = p[4]
+        return cen + m * w / 2, cen - m * w / 2
+    return f(h), f(l)
 res = {}
-for col in ('M', 'C', 'O', 'G'):
-    t, h, l, c, g = SER[col]; rows = []
-    for n in NS:
-        er = er_arr(c, n)
-        for fast in FAST:
-            for slow in SLOW:
-                mh = kama_a(h, er, fast, slow); ml = kama_a(l, er, fast, slow)
-                for shift in (-1, 0, 1):
-                    r = score(col, mh, ml, shift)
-                    if r: rows.append((r[0], 'KAMA_HL', (n, fast, slow), shift, r[1]))
-                amin = 2.0 / (slow + 1); amax = 2.0 / (fast + 1)
-                mh = adapt(h, er, amin, amax, 3.0); ml = adapt(l, er, amin, amax, 3.0)
-                for shift in (-1, 0, 1):
-                    r = score(col, mh, ml, shift)
-                    if r: rows.append((r[0], 'ERP3_HL', (n, fast, slow), shift, r[1]))
-    rows.sort(key=lambda r: r[0]); top = rows[:10]
-    # 2단계: 상위 후보에서 중심선(고저 평균) ± 평균 폭 구조도 시험
-    hl2 = (h + l) / 2; rng = h - l; rows2 = []
-    for e, kind, (n, fast, slow), shift, _ in top:
-        er = er_arr(c, n)
-        cen = kama_a(hl2, er, fast, slow) if kind == 'KAMA_HL' else adapt(hl2, er, 2.0 / (slow + 1), 2.0 / (fast + 1), 3.0)
-        for wl in (20, 100, 400):
-            w = ema(rng, wl)
-            for m in (0.6, 0.8, 1.0, 1.2):
-                r = score(col, cen + m * w / 2, cen - m * w / 2, shift)
-                if r: rows2.append((r[0], kind + '+W', (n, fast, slow, wl, m), shift, r[1]))
-    rows2.sort(key=lambda r: r[0])
-    out = []
-    for r in (rows[:4] + rows2[:4]):
-        out.append(dict(err=round(r[0] * 100, 4), kind=r[1], p=r[2], shift=r[3], resid=[round(e * 100, 2) for e in r[4]][:14]))
-    res[col] = out
-    json.dump(res, open('data/fit_cloud12.json', 'w'), ensure_ascii=False, indent=1)
+for col in ('M', 'C'):
+    t, h, l, c, g = SER[col]
+    for kind, p in CAND[col]:
+        mh, ml = build(col, kind, p); per = {}; tot = 0; cnt = 0
+        for s, v in SNAPS.items():
+            if col not in v: continue
+            up, lo = v[col]; best = None
+            for tc in v['times']:
+                j = int(np.searchsorted(t, tc - g, side='right') - 1)
+                if j < 100 or t[j] != tc - g: continue
+                e = abs(mh[j] - up) / up + abs(ml[j] - lo) / lo
+                if best is None or e < best[0]: best = (e, tc)
+            if best: per[s] = round(best[0] * 50, 3); tot += best[0] / 2; cnt += 1
+        res.setdefault(col, []).append(dict(kind=kind, p=p, mean_err=round(tot / max(cnt, 1) * 100, 3), per=per))
+json.dump(res, open('data/fit_cloud13.json', 'w'), ensure_ascii=False, indent=1)
