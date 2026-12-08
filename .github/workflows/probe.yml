@@ -1,0 +1,17 @@
+name: probe
+on:
+  push:
+    paths: ['scripts/probe.py']
+permissions:
+  contents: write
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/probe.py
+      - run: |
+          git config user.name "Juno Bot"
+          git config user.email "noreply@github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "probe" && git pull --rebase -q && git push -q)
