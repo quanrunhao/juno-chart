@@ -1,8 +1,8 @@
-name: 구름대 길이 역산 9 (일회성)
+name: 구름대 길이 역산 10 (일회성)
 on:
   push:
     paths:
-      - scripts/fit_cloud9.py
+      - scripts/fit_cloud10.py
 permissions:
   contents: write
 jobs:
@@ -12,10 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install numpy
-      - run: python3 scripts/fit_cloud9.py
+      - run: python3 scripts/fit_cloud10.py
       - name: 결과 저장
         run: |
           git config user.name "Juno Bot"
           git config user.email "noreply@github.com"
-          git add data/fit_cloud9.json
-          git diff --cached --quiet || (git commit -m "구름대 역산 결과 9" && git pull --rebase -q && git push -q)
+          git add data/fit_cloud10.json
+          git diff --cached --quiet || (git commit -m "구름대 역산 결과 10" && git pull --rebase -q && git push -q)
