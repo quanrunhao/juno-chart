@@ -250,10 +250,10 @@
   // ---------- ATH BASE (구름대 + 고래 표시) ----------
   var AB_COL = ['#43d17a', '#f0a030', '#3fb7e8', '#c05be0'];
   function athBase(d, P) {
-    return memo(d, 'ab' + [P.p1, P.p2, P.p3, P.p4, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
+    return memo(d, 'ab' + [P.p1, P.p2, P.p3, P.p4, P.htf, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
       var n = d.c.length, per = [P.p1, P.p2, P.p3, P.p4], i, k, sec = n > 1 ? d.t[n - 1] - d.t[n - 2] : 86400;
       var idx = new Array(n), H = [], L = [], C = [], day = null, di = -1;
-      if (sec >= 86400 - 1) { for (i = 0; i < n; i++) { idx[i] = i; H.push(d.h[i]); L.push(d.l[i]); C.push(d.c[i]); } }
+      if (!P.htf || sec >= 86400 - 1) { for (i = 0; i < n; i++) { idx[i] = i; H.push(d.h[i]); L.push(d.l[i]); C.push(d.c[i]); } }
       else for (i = 0; i < n; i++) {
         var k2 = Math.floor(d.t[i] / 86400);
         if (k2 !== day) { day = k2; di++; H.push(d.h[i]); L.push(d.l[i]); C.push(d.c[i]); }
@@ -262,7 +262,7 @@
       }
       var hi = [], lo = [], mid = [];
       per.forEach(function (p) {
-        var a = sma(H, p), b = sma(L, p), c = sma(C, p);
+        var f = P.htf ? sma : ema, a = f(H, p), b = f(L, p), c = f(C, p);
         hi.push(idx.map(function (j) { return a[j]; })); lo.push(idx.map(function (j) { return b[j]; })); mid.push(idx.map(function (j) { return c[j]; }));
       });
       var st = new Array(n), mk = [];
@@ -344,7 +344,7 @@
       markers: function (ind, d) { return hullBand(d, ind.p).mk; },
       lines: function (i) { var p = i.p; return [{ color: HB_UP, calc: function (d) { return hbLine(d, p, 'ma'); } }, { color: HB_UP, calc: function (d) { return hbLine(d, p, 'sh'); } }]; } },
     athbase: { label: 'ATH BASE (구름대 + 고래 표시)', group: 'overlay', color: '#43d17a',
-      params: [P('p1', '초록대 (일)', 2, 400, 1, 7), P('p2', '주황대 (일)', 2, 400, 1, 25), P('p3', '하늘대 (일)', 2, 400, 1, 100), P('p4', '보라대 (일)', 2, 600, 1, 200),
+      params: [P('htf', '일봉 기준 계단선(0=지금 차트의 봉, 1=일봉)', 0, 1, 1, 0), P('p1', '초록대 (봉)', 2, 400, 1, 7), P('p2', '주황대 (봉)', 2, 400, 1, 25), P('p3', '하늘대 (봉)', 2, 400, 1, 100), P('p4', '보라대 (봉)', 2, 600, 1, 200),
         P('sig', '정배열/역배열 전환 표시', 0, 1, 1, 1), P('wh', '고래(거래량 폭증) 표시', 0, 1, 1, 1), P('vl', '평균 거래량 기간', 2, 200, 1, 20), P('vm', '폭증 기준(평균의 몇 배)', 1, 20, 0.1, 3)],
       name: function (i) { return 'ATH BASE ' + [i.p.p1, i.p.p2, i.p.p3, i.p.p4].join('/'); },
       markers: function (ind, d) { return athBase(d, ind.p).mk; },
@@ -385,7 +385,7 @@
   defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
   defs.athbase.names = ['초록 위', '초록 아래', '주황 위', '주황 아래', '하늘 위', '하늘 아래', '보라 위', '보라 아래'];
   defs.athbase.fills = AB_COL.map(function (c, k) { return { a: k * 2, b: k * 2 + 1, name: ['초록대', '주황대', '하늘대', '보라대'][k] + ' 채우기', color: c, alpha: 0.12 }; });
-  defs.athbase.params.forEach(function (q) { if (q.k === 'sig') q.l = '정배열/역배열 전환 표시'; if (q.k === 'wh') q.l = '고래(거래량 폭증) 표시'; });
+  defs.athbase.params.forEach(function (q) { if (q.k === 'htf') q.l = '일봉 기준 계단선'; if (q.k === 'sig') q.l = '정배열/역배열 전환 표시'; if (q.k === 'wh') q.l = '고래(거래량 폭증) 표시'; });
   defs.vwb.names = function (i) { return i.p.mode === 1 ? ['단일 밴드'] : i.p.mode === 2 ? ['추세선'] : ['상단', '하단', '추세선']; };
   defs.bb.fills = [{ a: 0, b: 2, name: '밴드 채우기', color: '#2196f3', alpha: 0.1 }];
   defs.donchian.fills = [{ a: 0, b: 2, name: '채널 채우기', color: '#03a9f4', alpha: 0.08 }];
