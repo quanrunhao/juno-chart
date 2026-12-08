@@ -246,6 +246,47 @@
   }
   function hbLine(d, P, k) { var r = hullBand(d, P); return { v: r[k], c: r[k].map(function (x, i) { return x == null ? null : r.dir[i] > 0 ? HB_UP : r.dir[i] < 0 ? HB_DN : null; }) }; }
 
+
+  // ---------- ATH BASE (구름대 + 고래 표시) ----------
+  var AB_COL = ['#43d17a', '#f0a030', '#3fb7e8', '#c05be0'];
+  function athBase(d, P) {
+    return memo(d, 'ab' + [P.p1, P.p2, P.p3, P.p4, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
+      var n = d.c.length, per = [P.p1, P.p2, P.p3, P.p4], i, k, sec = n > 1 ? d.t[n - 1] - d.t[n - 2] : 86400;
+      var idx = new Array(n), H = [], L = [], C = [], day = null, di = -1;
+      if (sec >= 86400 - 1) { for (i = 0; i < n; i++) { idx[i] = i; H.push(d.h[i]); L.push(d.l[i]); C.push(d.c[i]); } }
+      else for (i = 0; i < n; i++) {
+        var k2 = Math.floor(d.t[i] / 86400);
+        if (k2 !== day) { day = k2; di++; H.push(d.h[i]); L.push(d.l[i]); C.push(d.c[i]); }
+        else { if (d.h[i] > H[di]) H[di] = d.h[i]; if (d.l[i] < L[di]) L[di] = d.l[i]; C[di] = d.c[i]; }
+        idx[i] = di;
+      }
+      var hi = [], lo = [], mid = [];
+      per.forEach(function (p) {
+        var a = sma(H, p), b = sma(L, p), c = sma(C, p);
+        hi.push(idx.map(function (j) { return a[j]; })); lo.push(idx.map(function (j) { return b[j]; })); mid.push(idx.map(function (j) { return c[j]; }));
+      });
+      var st = new Array(n), mk = [];
+      for (i = 0; i < n; i++) {
+        var m = [mid[0][i], mid[1][i], mid[2][i], mid[3][i]];
+        if (m.some(function (x) { return x == null; })) { st[i] = 0; continue; }
+        st[i] = (m[0] > m[1] && m[1] > m[2] && m[2] > m[3]) ? 1 : (m[0] < m[1] && m[1] < m[2] && m[2] < m[3]) ? -1 : 0;
+      }
+      if (P.sig) {
+        var prev = 0;
+        for (i = 0; i < n; i++) {
+          if (st[i] !== 0 && st[i] !== prev) { if (prev !== 0 || i > 0) mk.push(st[i] > 0 ? { i: i, pos: 'below', shape: 'arrowUp', color: '#43d17a', text: '정배열' } : { i: i, pos: 'above', shape: 'arrowDown', color: '#e06c6c', text: '역배열' }); }
+          if (st[i] !== 0) prev = st[i];
+        }
+      }
+      if (P.wh) {
+        var vm = sma(d.v, P.vl);
+        for (i = P.vl; i < n; i++) if (vm[i - 1] != null && d.v[i] > vm[i - 1] * P.vm) mk.push(d.c[i] >= d.o[i] ? { i: i, pos: 'below', shape: 'square', color: '#43d17a', text: '' } : { i: i, pos: 'above', shape: 'square', color: '#ff4fd8', text: '' });
+      }
+      mk.sort(function (x, y) { return x.i - y.i; });
+      return { hi: hi, lo: lo, mid: mid, st: st, mk: mk };
+    });
+  }
+
   // ---------- 정의 ----------
   var UP = '#26a69a', DN = '#ef5350';
   function P(k, l, min, max, step, def) { return { k: k, l: l, min: min, max: max, step: step, def: def }; }
@@ -302,6 +343,19 @@
       name: function (i) { return ['헐', 'EMA', 'WMA', 'SMA'][i.p.type] + ' 밴드 ' + i.p.len + ' ' + i.p.shift; },
       markers: function (ind, d) { return hullBand(d, ind.p).mk; },
       lines: function (i) { var p = i.p; return [{ color: HB_UP, calc: function (d) { return hbLine(d, p, 'ma'); } }, { color: HB_UP, calc: function (d) { return hbLine(d, p, 'sh'); } }]; } },
+    athbase: { label: 'ATH BASE (구름대 + 고래 표시)', group: 'overlay', color: '#43d17a',
+      params: [P('p1', '초록대 (일)', 2, 400, 1, 7), P('p2', '주황대 (일)', 2, 400, 1, 25), P('p3', '하늘대 (일)', 2, 400, 1, 100), P('p4', '보라대 (일)', 2, 600, 1, 200),
+        P('sig', '정배열/역배열 전환 표시', 0, 1, 1, 1), P('wh', '고래(거래량 폭증) 표시', 0, 1, 1, 1), P('vl', '평균 거래량 기간', 2, 200, 1, 20), P('vm', '폭증 기준(평균의 몇 배)', 1, 20, 0.1, 3)],
+      name: function (i) { return 'ATH BASE ' + [i.p.p1, i.p.p2, i.p.p3, i.p.p4].join('/'); },
+      markers: function (ind, d) { return athBase(d, ind.p).mk; },
+      lines: function (i) {
+        var p = i.p, out = [];
+        [0, 1, 2, 3].forEach(function (k) {
+          out.push({ color: AB_COL[k], calc: function (d) { return athBase(d, p).hi[k]; } });
+          out.push({ color: AB_COL[k], calc: function (d) { return athBase(d, p).lo[k]; } });
+        });
+        return out;
+      } },
     rsi: { label: 'RSI', group: 'sub', color: '#9c27b0', params: [P('len', '기간', 2, 200, 1, 14)], levels: [30, 70], range: [0, 100],
       name: function (i) { return 'RSI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return rsi(d.c, p.len); } }]; } },
     macd: { label: 'MACD', group: 'sub', params: [P('f', '단기', 1, 200, 1, 12), P('s', '장기', 2, 400, 1, 26), P('g', '시그널', 1, 100, 1, 9)], levels: [0],
@@ -322,13 +376,16 @@
     obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
     donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
   Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
   defs.hullband.names = ['빠른선', '비교선(몇 봉 전)'];
   defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
+  defs.athbase.names = ['초록 위', '초록 아래', '주황 위', '주황 아래', '하늘 위', '하늘 아래', '보라 위', '보라 아래'];
+  defs.athbase.fills = AB_COL.map(function (c, k) { return { a: k * 2, b: k * 2 + 1, name: ['초록대', '주황대', '하늘대', '보라대'][k] + ' 채우기', color: c, alpha: 0.12 }; });
+  defs.athbase.params.forEach(function (q) { if (q.k === 'sig') q.l = '정배열/역배열 전환 표시'; if (q.k === 'wh') q.l = '고래(거래량 폭증) 표시'; });
   defs.vwb.names = function (i) { return i.p.mode === 1 ? ['단일 밴드'] : i.p.mode === 2 ? ['추세선'] : ['상단', '하단', '추세선']; };
   defs.bb.fills = [{ a: 0, b: 2, name: '밴드 채우기', color: '#2196f3', alpha: 0.1 }];
   defs.donchian.fills = [{ a: 0, b: 2, name: '채널 채우기', color: '#03a9f4', alpha: 0.08 }];
@@ -346,5 +403,5 @@
       if (q.k === 'bb') q.l = '재진입 신호 (↑ ↓)';
     });
   })();
-  window.JunoInd = { defs: defs, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap, hullBand: hullBand, wma: wma, hma: hma, vwb: vwb } };
+  window.JunoInd = { defs: defs, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap, hullBand: hullBand, wma: wma, hma: hma, vwb: vwb, athBase: athBase } };
 })();
