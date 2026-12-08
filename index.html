@@ -811,7 +811,7 @@
     var d = this.data, n = d.length, ivl = this.ivl(), i;
     var close = new Array(n), vol = new Array(n), hl2 = new Array(n), hi = new Array(n), lo = new Array(n), op = new Array(n), tm = new Array(n);
     for (i = 0; i < n; i++) { close[i] = d[i].close; vol[i] = d[i].volume; hl2[i] = (d[i].high + d[i].low) / 2; hi[i] = d[i].high; lo[i] = d[i].low; op[i] = d[i].open; tm[i] = d[i].time; }
-    var D = { c: close, v: vol, h: hi, l: lo, o: op, t: tm, tf: this.cfg.tf };
+    var D = { c: close, v: vol, h: hi, l: lo, o: op, t: tm, tf: this.cfg.tf, sym: this.cfg.s };
     function tAt(j) { return j < 0 ? d[0].time + j * ivl : j < n ? d[j].time : d[n - 1].time + (j - (n - 1)) * ivl; }
     this.indS.forEach(function (g) {
       g.lines.forEach(function (L) {
@@ -1788,6 +1788,7 @@
     commitInd: function (p) { commit(p, !!indOpen); },
     showInd: showInd, showTpl: showTpl, on: function (e, f) { Bus.on(e, f); }, emit: function (e, a) { Bus.emit(e, a); }
   };
+  if (window.JunoInd) window.JunoInd.refresh = function () { panels.forEach(function (p) { if (p) p.indDirty = true; }); };
   // ---------- 되돌리기 / 다시 실행 (그림 + 지표 변경) ----------
   var Hist = window.__hist = {
     undo: [], redo: [], last: null, at: 0, busy: false,

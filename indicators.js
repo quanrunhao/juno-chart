@@ -247,18 +247,49 @@
   function hbLine(d, P, k) { var r = hullBand(d, P); return { v: r[k], c: r[k].map(function (x, i) { return x == null ? null : r.dir[i] > 0 ? HB_UP : r.dir[i] < 0 ? HB_DN : null; }) }; }
 
 
+  // 다른 시간대(5분·15분·1시간·4시간) 봉을 거래소에서 따로 받아 둔다 (차트의 봉이 더 길어도 구름대가 끝까지 그려지도록)
+  var HTF = { ver: 0, m: {} };
+  function htfGet(sym, mins, d, len) {
+    var J = window.Juno; if (!J || !J.Api || !sym) return null;
+    var key = sym + '|' + mins, st = HTF.m[key] || (HTF.m[key] = { bars: [], busy: false, done: false, pages: 0, at: 0 });
+    var need = d.t[0] - len * mins * 60 * 1.3, now = Date.now();
+    function page(end) {
+      st.busy = true;
+      var url = J.REST + '/kline?category=linear&symbol=' + sym + '&interval=' + (mins === 1440 ? 'D' : mins) + '&limit=1000' + (end ? '&end=' + end : '');
+      J.Api.get(url, end ? 0 : 20000).then(function (j) {
+        var arr = (j.retCode === 0 ? j.result.list : []).map(function (r) { return { t: Math.floor(+r[0] / 1000), h: +r[2], l: +r[3], c: +r[4] }; }).reverse();
+        if (!arr.length || arr.length < 1000) st.done = true;
+        if (end) st.bars = arr.filter(function (b) { return !st.bars.length || b.t < st.bars[0].t; }).concat(st.bars); else if (!st.bars.length) st.bars = arr; else { var lt = arr.length ? arr[0].t : 0; st.bars = st.bars.filter(function (b) { return b.t < lt; }).concat(arr); }
+        st.pages++; st.busy = false; st.at = Date.now(); HTF.ver++; if (window.JunoInd.refresh) window.JunoInd.refresh();
+      }).catch(function () { st.busy = false; st.at = Date.now(); st.fail = (st.fail || 0) + 1; });
+    }
+    if (!st.busy && (st.fail || 0) < 3) {
+      if (!st.bars.length) page(0);
+      else if (st.bars[0].t > need && !st.done && st.pages < 7) page(st.bars[0].t * 1000 - 1);
+      else if (now - st.at > 60000) { page(0); }
+    }
+    return st.bars.length ? st.bars : null;
+  }
+
   // ---------- ATH BASE (구름대 + 고래 표시) ----------
   // 구름대 = 5분·15분·1시간·4시간 봉의 고가 평균선·저가 평균선을 지금 차트 위에 겹쳐 그린 것 (길이는 추정값)
   var AB_COL = ['#43d17a', '#f0a030', '#3fb7e8', '#c05be0'];
   function athBase(d, P) {
-    return memo(d, 'ab' + [P.m1, P.m2, P.m3, P.m4, P.len, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
+    return memo(d, 'ab' + [d.sym, HTF.ver, P.m1, P.m2, P.m3, P.m4, P.len, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
       var n = d.c.length, i, j, mins = [P.m1, P.m2, P.m3, P.m4], sec = Infinity;
       for (i = Math.max(1, n - 8); i < n; i++) sec = Math.min(sec, d.t[i] - d.t[i - 1]);
       if (!isFinite(sec)) sec = 60;
       var A = [], B = [], mid = [];
       mins.forEach(function (m) {
         var tf = m * 60, a = nul(n), b = nul(n), md = nul(n);
-        if (tf >= sec - 1) {
+        var hb = htfGet(d.sym, m, d, P.len);
+        if (hb) {
+          var Hh = hb.map(function (r) { return r.h; }), Ll = hb.map(function (r) { return r.l; }), h2 = sma(Hh, P.len), l2 = sma(Ll, P.len), q = 0;
+          for (i = 0; i < n; i++) {
+            while (q + 1 < hb.length && hb[q + 1].t <= d.t[i]) q++;
+            if (hb[q].t <= d.t[i] && h2[q] != null && l2[q] != null) { a[i] = h2[q]; b[i] = l2[q]; md[i] = (a[i] + b[i]) / 2; }
+          }
+        } else if (tf >= sec - 1) {
           var idx = new Array(n), H = [], L = [], C = [], key = null, di = -1;
           for (i = 0; i < n; i++) {
             var kk = Math.floor(d.t[i] / tf);
