@@ -76,6 +76,13 @@
   .pfund { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pfund.pos::before { content: '●'; color: var(--up); margin-right: 4px; font-size: 9px; } .pfund.neg::before { content: '●'; color: var(--down); margin-right: 4px; font-size: 9px; }
   @container (max-width: 640px) { .pfund { display: none; } }
+  .datebtn { background: none; border: 0; cursor: pointer; padding: 3px 6px; border-radius: 4px; font-size: 13px; }
+  .datebtn:hover { background: var(--hover); }
+  .gotobox { position: fixed; z-index: 320; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 10px; box-shadow: 0 6px 20px #0006; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+  .gotobox input { background: var(--bg); color: var(--fg); border: 1px solid var(--border, #8884); border-radius: 5px; padding: 5px 7px; font: inherit; }
+  .gotobox .row { display: flex; gap: 6px; }
+  .gotobox button { flex: 1; padding: 5px 8px; border-radius: 5px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; font: inherit; }
+  .gotobox button.sec { background: none; color: var(--fg); }
   .tfbtns { display: flex; gap: 1px; }
   .tfbtns button { background: none; border: 0; color: var(--muted); padding: 3px 8px; border-radius: 4px; cursor: pointer; }
   .tfbtns button:hover { background: var(--hover); color: var(--fg); }
@@ -444,7 +451,9 @@
     });
     this.tfSel.onchange = function () { self.setTf(self.tfSel.value); };
     head.appendChild(this.symBtn); head.appendChild(this.priceEl); head.appendChild(this.chgEl); head.appendChild(this.fundEl);
-    head.appendChild(this.sub); head.appendChild(sp); head.appendChild(this.tfBtns); head.appendChild(this.tfSel);
+    this.dateBtn = el('button', 'datebtn', '\uD83D\uDCC5'); this.dateBtn.type = 'button'; this.dateBtn.title = '날짜로 이동';
+    this.dateBtn.onclick = function (e) { e.stopPropagation(); openGoto(self, self.dateBtn); };
+    head.appendChild(this.sub); head.appendChild(sp); head.appendChild(this.tfBtns); head.appendChild(this.tfSel); head.appendChild(this.dateBtn);
     this.symBtn.onclick = function (e) { e.stopPropagation(); openPicker(self); };
 
     var wrap = this.wrap = el('div', 'cwrap');
@@ -698,6 +707,56 @@
       self.candles.setData(self.data); self.setVolume(); self.indDirty = true;
     }).catch(function () { self.moreAt = Date.now() + 15000; self.pages--; }).then(function () { self.loadingMore = false; });
   };
+
+
+  // 날짜로 이동: 그 날짜까지 과거 봉을 이어서 받아온 뒤 그 자리로 화면을 옮긴다
+  Panel.prototype.gotoDate = function (ts) {
+    var self = this, my = this.gen, pages = 0, MAXP = 120;
+    if (!this.data.length) return;
+    if (this.jumping) return; this.jumping = true; this.loadingMore = true;
+    function finish(msg) {
+      self.jumping = false; self.loadingMore = false; self.showMsg('');
+      var d = self.data, idx = 0, i;
+      if (ts >= d[d.length - 1].time) { self.chart.timeScale().scrollToRealTime(); self.toast && self.toast('가장 최근 봉으로 이동했습니다'); return; }
+      for (i = 0; i < d.length; i++) if (d[i].time >= ts) { idx = i; break; }
+      self.chart.timeScale().setVisibleLogicalRange({ from: Math.max(-5, idx - 70), to: idx + 90 });
+      self.vz = 1; try { self.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {}
+      self.indDirty = true;
+      if (msg) { self.showMsg(msg); setTimeout(function () { if (my === self.gen) self.showMsg(''); }, 3500); }
+    }
+    function step() {
+      if (my !== self.gen) { self.jumping = false; self.loadingMore = false; return; }
+      if (self.data[0].time <= ts) { self.candles.setData(self.data); self.setVolume(); finish(); return; }
+      if (self.noMore || pages >= MAXP) { self.candles.setData(self.data); self.setVolume(); finish(self.noMore ? '그 날짜에는 데이터가 없어 가장 오래된 날로 이동했습니다' : '너무 멀어서 불러온 곳까지만 이동했습니다 (분봉이 짧으면 먼 과거는 오래 걸립니다)'); return; }
+      pages++; self.showMsg('그 날짜까지 불러오는 중… (' + pages + ')');
+      self.fetchKlines(self.data[0].time * 1000 - 1).then(function (bars) {
+        if (my !== self.gen) { self.jumping = false; self.loadingMore = false; return; }
+        if (!bars.length) self.noMore = true;
+        else { var seen = {}; self.data.forEach(function (b) { seen[b.time] = 1; }); self.data = bars.filter(function (b) { return !seen[b.time]; }).concat(self.data); }
+        step();
+      }).catch(function () { self.jumping = false; self.loadingMore = false; self.showMsg('불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요'); setTimeout(function () { self.showMsg(''); }, 3000); });
+    }
+    step();
+  };
+  var gotoBox = null;
+  function openGoto(p, anchor) {
+    if (gotoBox) { gotoBox.remove(); gotoBox = null; return; }
+    var box = gotoBox = el('div', 'gotobox'), inp = el('input'), r = anchor.getBoundingClientRect(), ok = el('button', '', '이동'), now = el('button', 'sec', '현재로');
+    inp.type = 'date'; inp.max = '2100-12-31'; inp.min = '2018-01-01';
+    var cur = p.data.length ? new Date(p.data[p.data.length - 1].time * 1000) : new Date();
+    inp.value = cur.getFullYear() + '-' + p2(cur.getMonth() + 1) + '-' + p2(cur.getDate());
+    var hint = el('div', '', '<span style="color:var(--muted)">날짜를 고르거나 입력하세요 (내 시간 기준)</span>'), row = el('div', 'row');
+    row.appendChild(ok); row.appendChild(now);
+    box.appendChild(hint); box.appendChild(inp); box.appendChild(row); document.body.appendChild(box);
+    box.style.top = (r.bottom + 6) + 'px'; box.style.left = Math.max(8, Math.min(window.innerWidth - 230, r.right - 220)) + 'px';
+    function close() { if (gotoBox) { gotoBox.remove(); gotoBox = null; } document.removeEventListener('mousedown', away, true); }
+    function away(e) { if (gotoBox && !gotoBox.contains(e.target) && e.target !== anchor) close(); }
+    document.addEventListener('mousedown', away, true);
+    function go() { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(inp.value); if (!m) { hint.textContent = '날짜를 정확히 입력해 주세요 (예: 2024-03-15)'; return; } var ts = Math.floor(new Date(+m[1], +m[2] - 1, +m[3]).getTime() / 1000); close(); p.gotoDate(ts); }
+    ok.onclick = go; inp.onkeydown = function (e) { if (e.key === 'Enter') go(); if (e.key === 'Escape') close(); };
+    now.onclick = function () { close(); p.gotoDate(Math.floor(Date.now() / 1000) + 86400); };
+    setTimeout(function () { inp.focus(); }, 0);
+  }
 
   Panel.prototype.upsert = function (bar) {
     var last = this.data[this.data.length - 1];
