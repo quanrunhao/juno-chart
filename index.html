@@ -29,6 +29,7 @@
   #top { display: flex; align-items: center; gap: 14px; padding: 6px 12px; background: var(--panel);
          border-bottom: 1px solid var(--line); flex: none; }
   .brand { font-weight: 700; letter-spacing: .02em; }
+  .ver { margin-left: 6px; font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .02em; align-self: center; }
   #layouts { display: flex; gap: 4px; overflow-x: auto; }
   .lbtn { background: none; border: 1px solid transparent; border-radius: 5px; padding: 4px; cursor: pointer; }
   .lbtn:hover { background: var(--hover); }
@@ -168,7 +169,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V001</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
