@@ -247,6 +247,26 @@
   function hbLine(d, P, k) { var r = hullBand(d, P); return { v: r[k], c: r[k].map(function (x, i) { return x == null ? null : r.dir[i] > 0 ? HB_UP : r.dir[i] < 0 ? HB_DN : null; }) }; }
 
 
+  // 적응형 구름대: 종가가 한 방향으로 곧게 움직일수록 빨리, 흔들릴수록 느리게 따라가는 평균 (고저 평균 ± 평균 봉 폭의 절반)
+  // 4시간·1시간 선만 사용. 값은 실제 차트 비교로 맞춘 근사치이며 원본 공식과 같다고 확인된 것은 아님.
+  var AD_CFG = { 240: { mode: 'erp3', n: 20, fast: 12, slow: 1200, wl: 100, m: 1.0, need: 1600 }, 60: { mode: 'kama', n: 60, fast: 6, slow: 200, wl: 100, m: 0.8, need: 800 } };
+  function adaptBand(hb, c) {
+    var N = hb.length, up = new Array(N), lo = new Array(N), i, y = null, a, er, dsum, cs = [0], w = null, aw = 2 / (c.wl + 1);
+    var f = 2 / (c.fast + 1), s = 2 / (c.slow + 1);
+    for (i = 1; i < N; i++) cs.push(cs[i - 1] + Math.abs(hb[i].c - hb[i - 1].c));
+    for (i = 0; i < N; i++) {
+      var x = (hb[i].h + hb[i].l) / 2, rg = hb[i].h - hb[i].l;
+      if (y == null) { y = x; w = rg; } else {
+        w += aw * (rg - w);
+        er = 0; if (i >= c.n) { dsum = cs[i] - cs[i - c.n]; er = dsum > 0 ? Math.abs(hb[i].c - hb[i - c.n].c) / dsum : 0; }
+        a = c.mode === 'kama' ? Math.pow(er * (f - s) + s, 2) : s + (f - s) * er * er * er;
+        y += a * (x - y);
+      }
+      up[i] = y + c.m * w / 2; lo[i] = y - c.m * w / 2;
+    }
+    return { h: up, l: lo };
+  }
+
   // 다른 시간대(5분·15분·1시간·4시간) 봉을 거래소에서 따로 받아 둔다 (차트의 봉이 더 길어도 구름대가 끝까지 그려지도록)
   var HTF = { ver: 0, m: {} };
   function htfGet(sym, mins, d, len) {
@@ -275,16 +295,17 @@
   // 구름대 = 5분·15분·1시간·4시간 봉의 고가 평균선·저가 평균선을 지금 차트 위에 겹쳐 그린 것 (고가·저가의 지수 이동평균 한 쌍, 직접 설계)
   var AB_COL = ['#43d17a', '#f0a030', '#3fb7e8', '#c05be0'];
   function athBase(d, P) {
-    return memo(d, 'ab' + [d.sym, HTF.ver, P.m1, P.m2, P.m3, P.m4, P.l1, P.l2, P.l3, P.l4, P.smo, P.hold, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
+    return memo(d, 'ab' + [d.sym, HTF.ver, P.m1, P.m2, P.m3, P.m4, P.l1, P.l2, P.l3, P.l4, P.ad, P.smo, P.hold, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
       var n = d.c.length, i, j, mins = [P.m1, P.m2, P.m3, P.m4], sec = Infinity;
       for (i = Math.max(1, n - 8); i < n; i++) sec = Math.min(sec, d.t[i] - d.t[i - 1]);
       if (!isFinite(sec)) sec = 60;
       var A = [], B = [], mid = [];
       mins.forEach(function (m) {
         var tf = m * 60, a = nul(n), b = nul(n), md = nul(n);
-        var LN = [P.l1, P.l2, P.l3, P.l4][mins.indexOf(m)] || 20, hb = htfGet(d.sym, m, d, LN);
+        var LN = [P.l1, P.l2, P.l3, P.l4][mins.indexOf(m)] || 20, ac = (P.ad == null || P.ad) ? AD_CFG[m] : null, hb = htfGet(d.sym, m, d, ac ? ac.need : LN);
         if (hb) {
-          var h2 = ema(hb.map(function (r) { return r.h; }), LN), l2 = ema(hb.map(function (r) { return r.l; }), LN), q = 0;
+          var ab = ac ? adaptBand(hb, ac) : null;
+          var h2 = ab ? ab.h : ema(hb.map(function (r) { return r.h; }), LN), l2 = ab ? ab.l : ema(hb.map(function (r) { return r.l; }), LN), q = 0;
           for (i = 0; i < n; i++) {
             while (q + 1 < hb.length && hb[q + 1].t <= d.t[i]) q++;
             if (hb[q].t > d.t[i]) continue;
@@ -397,7 +418,7 @@
       lines: function (i) { var p = i.p; return [{ color: HB_UP, calc: function (d) { return hbLine(d, p, 'ma'); } }, { color: HB_UP, calc: function (d) { return hbLine(d, p, 'sh'); } }]; } },
     athbase: { label: '멀티 타임프레임 구름대 (5분·15분·1시간·4시간 + 고래 표시)', group: 'overlay', color: '#43d17a',
       params: [P('m1', '초록 구름대 (분봉)', 1, 1440, 1, 5), P('m2', '주황 구름대 (분봉)', 1, 1440, 1, 15), P('m3', '파랑 구름대 (분봉)', 1, 1440, 1, 60), P('m4', '보라 구름대 (분봉)', 1, 1440, 1, 240),
-        P('l1', '초록 길이(5분봉 개수)', 2, 2000, 1, 1120), P('l2', '주황 길이(15분봉 개수)', 2, 2000, 1, 700), P('l3', '파랑 길이(1시간봉 개수)', 2, 1000, 1, 366), P('l4', '보라 길이(4시간봉 개수)', 2, 600, 1, 180), P('smo', '부드럽게 보기 (계단을 이어 줌, 선이 한 봉 늦게 따라옴)', 0, 1, 1, 1), P('one', '중심선 1개만 보기 (끄면 위아래 띠)', 0, 1, 1, 0), P('hold', '정배열/역배열 인정까지 필요한 봉 수 (클수록 덜 흔들림)', 1, 100, 1, 6),
+        P('l1', '초록 길이(5분봉 개수)', 2, 2000, 1, 1120), P('l2', '주황 길이(15분봉 개수)', 2, 2000, 1, 700), P('l3', '파랑 길이(1시간봉 개수)', 2, 1000, 1, 366), P('l4', '보라 길이(4시간봉 개수)', 2, 600, 1, 180), P('ad', '4시간·1시간 구름대를 적응형 평균으로 (끄면 이전 방식)', 0, 1, 1, 1), P('smo', '부드럽게 보기 (계단을 이어 줌, 선이 한 봉 늦게 따라옴)', 0, 1, 1, 1), P('one', '중심선 1개만 보기 (끄면 위아래 띠)', 0, 1, 1, 0), P('hold', '정배열/역배열 인정까지 필요한 봉 수 (클수록 덜 흔들림)', 1, 100, 1, 6),
         P('sig', '정배열/역배열 전환 표시', 0, 1, 1, 1), P('wh', '고래(거래량 폭증) 표시', 0, 1, 1, 1), P('vl', '평균 거래량 기간', 2, 200, 1, 20), P('vm', '폭증 기준(평균의 몇 배)', 1, 20, 0.1, 5)],
       name: function (i) { return '구름대 ' + [i.p.m1, i.p.m2, i.p.m3, i.p.m4].join('/'); },
       markers: function (ind, d) { return athBase(d, ind.p).mk; },
