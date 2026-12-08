@@ -272,10 +272,10 @@
   }
 
   // ---------- ATH BASE (구름대 + 고래 표시) ----------
-  // 구름대 = 5분·15분·1시간·4시간 봉의 고가 평균선·저가 평균선을 지금 차트 위에 겹쳐 그린 것 (전환선·기준선 한 쌍으로 추정)
+  // 구름대 = 5분·15분·1시간·4시간 봉의 고가 평균선·저가 평균선을 지금 차트 위에 겹쳐 그린 것 (고가·저가의 지수 이동평균 한 쌍, 직접 설계)
   var AB_COL = ['#43d17a', '#f0a030', '#3fb7e8', '#c05be0'];
   function athBase(d, P) {
-    return memo(d, 'ab' + [d.sym, HTF.ver, P.m1, P.m2, P.m3, P.m4, P.t, P.k, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
+    return memo(d, 'ab' + [d.sym, HTF.ver, P.m1, P.m2, P.m3, P.m4, P.len, P.vl, P.vm, P.sig, P.wh].join('_'), function () {
       var n = d.c.length, i, j, mins = [P.m1, P.m2, P.m3, P.m4], sec = Infinity;
       for (i = Math.max(1, n - 8); i < n; i++) sec = Math.min(sec, d.t[i] - d.t[i - 1]);
       if (!isFinite(sec)) sec = 60;
@@ -284,7 +284,7 @@
         var tf = m * 60, a = nul(n), b = nul(n), md = nul(n);
         var hb = htfGet(d.sym, m, d, P.len);
         if (hb) {
-          var ic2 = ichimoku({ h: hb.map(function (r) { return r.h; }), l: hb.map(function (r) { return r.l; }), c: hb.map(function (r) { return r.c; }) }, P.t, P.k, P.k), h2 = ic2.ten, l2 = ic2.kij, q = 0;
+          var h2 = ema(hb.map(function (r) { return r.h; }), P.len), l2 = ema(hb.map(function (r) { return r.l; }), P.len), q = 0;
           for (i = 0; i < n; i++) {
             while (q + 1 < hb.length && hb[q + 1].t <= d.t[i]) q++;
             if (hb[q].t <= d.t[i] && h2[q] != null && l2[q] != null) { a[i] = h2[q]; b[i] = l2[q]; md[i] = (a[i] + b[i]) / 2; }
@@ -298,7 +298,7 @@
             else { if (d.h[i] > H[di]) H[di] = d.h[i]; if (d.l[i] < L[di]) L[di] = d.l[i]; C[di] = d.c[i]; }
             idx[i] = di;
           }
-          var ic3 = ichimoku({ h: H, l: L, c: C }, P.t, P.k, P.k), hh = ic3.ten, ll = ic3.kij;
+          var hh = ema(H, P.len), ll = ema(L, P.len);
           for (i = 0; i < n; i++) {
             j = idx[i];
             if (hh[j] != null && ll[j] != null) { a[i] = hh[j]; b[i] = ll[j]; md[i] = (a[i] + b[i]) / 2; }
@@ -384,11 +384,11 @@
       name: function (i) { return ['헐', 'EMA', 'WMA', 'SMA'][i.p.type] + ' 밴드 ' + i.p.len + ' ' + i.p.shift; },
       markers: function (ind, d) { return hullBand(d, ind.p).mk; },
       lines: function (i) { var p = i.p; return [{ color: HB_UP, calc: function (d) { return hbLine(d, p, 'ma'); } }, { color: HB_UP, calc: function (d) { return hbLine(d, p, 'sh'); } }]; } },
-    athbase: { label: 'ATH BASE (구름대 + 고래 표시)', group: 'overlay', color: '#43d17a',
+    athbase: { label: '멀티 타임프레임 구름대 (5분·15분·1시간·4시간 + 고래 표시)', group: 'overlay', color: '#43d17a',
       params: [P('m1', '초록 구름대 (분봉)', 1, 1440, 1, 5), P('m2', '주황 구름대 (분봉)', 1, 1440, 1, 15), P('m3', '파랑 구름대 (분봉)', 1, 1440, 1, 60), P('m4', '보라 구름대 (분봉)', 1, 1440, 1, 240),
-        P('t', '전환선 길이(봉)', 1, 200, 1, 9), P('k', '기준선 길이(봉)', 1, 200, 1, 26),
-        P('sig', '정배열/역배열 전환 표시', 0, 1, 1, 1), P('wh', '고래(거래량 폭증) 표시', 0, 1, 1, 1), P('vl', '평균 거래량 기간', 2, 200, 1, 20), P('vm', '폭증 기준(평균의 몇 배)', 1, 20, 0.1, 3)],
-      name: function (i) { return 'ATH BASE ' + [i.p.m1, i.p.m2, i.p.m3, i.p.m4].join('/'); },
+        P('len', '구름대 길이(각 시간대의 봉 수)', 2, 400, 1, 20),
+        P('sig', '정배열/역배열 전환 표시', 0, 1, 1, 1), P('wh', '고래(거래량 폭증) 표시', 0, 1, 1, 1), P('vl', '평균 거래량 기간', 2, 200, 1, 20), P('vm', '폭증 기준(평균의 몇 배)', 1, 20, 0.1, 5)],
+      name: function (i) { return '구름대 ' + [i.p.m1, i.p.m2, i.p.m3, i.p.m4].join('/'); },
       markers: function (ind, d) { return athBase(d, ind.p).mk; },
       lines: function (i) {
         var p = i.p, out = [];
@@ -425,7 +425,7 @@
   Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
   defs.hullband.names = ['빠른선', '비교선(몇 봉 전)'];
   defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
-  defs.athbase.names = ['초록 전환선', '초록 기준선', '주황 전환선', '주황 기준선', '파랑 전환선', '파랑 기준선', '보라 전환선', '보라 기준선'];
+  defs.athbase.names = ['초록 위', '초록 아래', '주황 위', '주황 아래', '파랑 위', '파랑 아래', '보라 위', '보라 아래'];
   defs.athbase.fills = AB_COL.map(function (c, k) { return { a: k * 2, b: k * 2 + 1, name: ['초록(5분)', '주황(15분)', '파랑(1시간)', '보라(4시간)'][k] + ' 채우기', color: c, alpha: 0.12 }; });
   defs.athbase.params.forEach(function (q) { if (q.k === 'sig') q.l = '정배열/역배열 전환 표시'; if (q.k === 'wh') q.l = '고래(거래량 폭증) 표시'; });
   defs.vwb.names = function (i) { return i.p.mode === 1 ? ['단일 밴드'] : i.p.mode === 2 ? ['추세선'] : ['상단', '하단', '추세선']; };
