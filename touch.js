@@ -44,7 +44,54 @@
     var ids = {}; Object.keys(J.Draw.map).forEach(function (s) { J.Draw.map[s].forEach(function (d) { if (d.ta) ids[d.id] = 1; }); });
     Object.keys(ST).forEach(function (k) { if (!ids[k.split('|')[0]]) delete ST[k]; });
   }
+  // ---------- 서버 감시: 닿음신호 선을 저장소(data/touchwatch.json)에 올리면, GitHub가 5분마다 확인해 텔레그램으로 알린다 ----------
+  var GH = J.store('juno.gh') || { token: '', on: false }, ghSt = '', ghLast = '', ghTimer = null, ghEl = null;   // juno.gh = GitHub 토큰 (백업에 넣지 않음)
+  var REPO = 'quanrunhao/juno-chart', PATH = 'data/touchwatch.json';
+  function ghSave() { J.store('juno.gh', GH); }
+  function ghShow(t) { ghSt = t; if (ghEl) ghEl.textContent = t; }
+  function watchLines() {
+    var out = [];
+    Object.keys(J.Draw.map).forEach(function (sy) {
+      J.Draw.map[sy].forEach(function (d) {
+        if (d.ta && KINDS.indexOf(d.type) >= 0 && d.pts && d.pts.length) out.push({ id: d.id, sym: sy, type: d.type, pts: d.pts.slice(0, 2).map(function (q) { return { t: Math.round(q.t), p: q.p }; }), off: d.off || 0, n: d.n || 2 });
+      });
+    });
+    return out;
+  }
+  function b64(str) { return btoa(unescape(encodeURIComponent(str))); }
+  function ghPush(force) {
+    if (!GH.on || !GH.token) return Promise.resolve();
+    var lines = watchLines(), body = JSON.stringify({ lines: lines }), api = 'https://api.github.com/repos/' + REPO + '/contents/' + PATH;
+    if (!force && body === ghLast) return Promise.resolve();
+    var hd = { Authorization: 'Bearer ' + GH.token, Accept: 'application/vnd.github+json' };
+    ghShow('올리는 중…');
+    return fetch(api, { headers: hd }).then(function (r) { return r.status === 404 ? null : r.json(); }).then(function (cur) {
+      var put = { message: '닿음신호 감시 목록 갱신', content: b64(JSON.stringify({ lines: lines, updated: new Date().toISOString() }, null, 1)) };
+      if (cur && cur.sha) put.sha = cur.sha;
+      return fetch(api, { method: 'PUT', headers: hd, body: JSON.stringify(put) });
+    }).then(function (r) {
+      if (r.ok) { ghLast = body; ghShow('올렸어요 (' + lines.length + '개 선) · ' + new Date().toLocaleTimeString('ko-KR')); }
+      else ghShow(r.status === 401 || r.status === 403 || r.status === 404 ? '올리지 못했어요: 토큰이 없거나 권한이 부족해요 (' + r.status + ')' : '올리지 못했어요 (' + r.status + ')');
+    }).catch(function () { ghShow('올리지 못했어요: 네트워크 오류'); });
+  }
+  function ghSoon() { clearTimeout(ghTimer); ghTimer = setTimeout(function () { ghPush(false); }, 4000); }
+  // 알림 창에 넣을 설정 칸
+  J.touchUI = function (box) {
+    var sec = J.el('div', 'sec'); sec.appendChild(J.el('h4', '', '닿음신호 서버 감시 (탭을 닫아도 알림)'));
+    sec.appendChild(J.el('div', 'muted', '켜면 닿음신호를 켠 선이 저장소에 올라가고, GitHub가 5분마다 확인해 텔레그램으로 알려요. 저장소가 공개라 올린 선 가격은 누구나 볼 수 있어요. 최대 5~10분 늦을 수 있어요.'));
+    var on = J.el('label', 'chk'), oc = document.createElement('input'); oc.type = 'checkbox'; oc.checked = !!GH.on;
+    oc.onchange = function () { GH.on = oc.checked; ghSave(); if (GH.on) ghPush(true); else ghShow('꺼짐'); };
+    on.appendChild(oc); on.appendChild(document.createTextNode('서버 감시 켜기'));
+    var f = J.el('div', 'frm'), tk = J.el('input', 'sinp'); tk.type = 'password'; tk.placeholder = 'GitHub 토큰 (이 저장소 Contents 쓰기 권한만)'; tk.value = GH.token || '';
+    tk.onchange = function () { GH.token = tk.value.trim(); ghSave(); if (GH.on) ghPush(true); };
+    var nb = J.el('button', 'sbtn', '지금 올리기'); nb.type = 'button'; nb.onclick = function () { GH.token = tk.value.trim(); ghSave(); GH.on = true; oc.checked = true; ghPush(true); };
+    f.appendChild(tk); f.appendChild(nb);
+    ghEl = J.el('div', 'muted', ghSt); 
+    sec.appendChild(on); sec.appendChild(f); sec.appendChild(ghEl);
+    sec.appendChild(J.el('div', 'muted', '토큰은 이 브라우저에만 저장되고 백업에도 들어가지 않아요. 텔레그램 토큰·채팅 ID는 저장소 Settings → Secrets에 TG_TOKEN, TG_CHAT 이름으로 따로 넣어야 해요.'));
+    box.appendChild(sec);
+  };
   var lastVer = -1;
-  setInterval(function () { if (J.Draw.ver !== lastVer) { lastVer = J.Draw.ver; sync(); } }, 1500);
+  setInterval(function () { if (J.Draw.ver !== lastVer) { lastVer = J.Draw.ver; sync(); ghSoon(); } }, 1500);
   setTimeout(sync, 2500);
 })();

@@ -1,0 +1,29 @@
+name: 닿음신호 서버 감시
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: touchwatch
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .state
+          key: touchstate-none
+          restore-keys: touchstate-
+      - run: python3 scripts/touch_watch.py
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .state
+          key: touchstate-${{ github.run_id }}

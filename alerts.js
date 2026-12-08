@@ -260,6 +260,7 @@
     var note = el('div', 'muted', '텔레그램 토큰은 이 브라우저에만 저장되고, 서버나 저장소에는 올라가지 않습니다. 남과 공유하는 기기에서는 입력하지 마세요.');
     nt.appendChild(sd); nt.appendChild(fr); nt.appendChild(bn); nt.appendChild(tt); nt.appendChild(tg); nt.appendChild(note); sc.appendChild(nt);
 
+    if (J.touchUI) J.touchUI(sc);
     var lg = el('div', 'sec'); lg.appendChild(el('h4', '', '울린 기록')); logEl = el('div', 'lg'); lg.appendChild(logEl); sc.appendChild(lg);
     sc.appendChild(el('div', 'muted', '알림은 이 페이지가 열려 있는 동안만 작동합니다. 폰에서는 화면이 꺼지거나 다른 앱으로 가면 멈출 수 있습니다.'));
     render();
