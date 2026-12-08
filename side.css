@@ -191,6 +191,8 @@ body.dock-closed #dres, body.dock-closed #dock { display: none; }
 /* 설정 창 (트레이딩뷰 스타일) */
 #sdlg { position: fixed; inset: 0; z-index: 400; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.5); padding: 12px; }
 #sdlg.on { display: flex; }
+#sdlg.moved { background: transparent; pointer-events: none; }
+#sdlg.moved .sdcard { pointer-events: auto; }
 .sdcard { width: 400px; max-width: 100%; max-height: 88vh; display: flex; flex-direction: column; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,.55); }
 .sdhead { display: flex; align-items: center; gap: 8px; padding: 16px 18px 6px; font-size: 18px; }
 .sdhead .sp { flex: 1; }

@@ -62,6 +62,22 @@
     foot.appendChild(wrapDef); foot.appendChild(el('span', 'sp')); foot.appendChild(cancel); foot.appendChild(ok);
     card.appendChild(head); card.appendChild(tabsEl); card.appendChild(bodyEl); card.appendChild(foot);
     back.appendChild(card); document.body.appendChild(back);
+    // 제목줄을 끌어 창 옮기기 (옮기면 뒤 배경이 투명해지고 차트를 그대로 만질 수 있음)
+    head.title = '끌어서 옮기기'; head.style.cursor = 'move'; head.style.touchAction = 'none';
+    head.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('button')) return;
+      var sx = e.clientX, sy = e.clientY, ox = card._dx || 0, oy = card._dy || 0, r = card.getBoundingClientRect();
+      try { head.setPointerCapture(e.pointerId); } catch (er) {}
+      function mv(ev) {
+        var dx = ox + ev.clientX - sx, dy = oy + ev.clientY - sy;
+        var minX = ox - r.left, maxX = ox + innerWidth - r.right, minY = oy - r.top, maxY = oy + innerHeight - r.bottom;
+        dx = Math.max(Math.min(minX, 0), Math.min(maxX, dx)); dy = Math.max(Math.min(minY, 0), Math.min(maxY, dy));
+        card._dx = dx; card._dy = dy; card.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; back.classList.add('moved');
+      }
+      function up() { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); }
+      head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+      e.preventDefault();
+    });
     back.addEventListener('pointerdown', function (e) { if (e.target === back) close(true); });
     document.addEventListener('keydown', function (e) { if (back && back.classList.contains('on') && e.key === 'Escape') { e.stopPropagation(); close(false); } }, true);
   }
@@ -76,6 +92,7 @@
   function open(spec) {
     if (!back) build();
     if (back.classList.contains('on')) close(true);
+    card._dx = 0; card._dy = 0; card.style.transform = ''; back.classList.remove('moved');
     cfgSpec = spec; curTab = 0; titleEl.textContent = spec.title;
     spec.snap = spec.snapshot(); back.classList.add('on'); renderTab();
   }
