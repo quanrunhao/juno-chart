@@ -268,14 +268,31 @@
   }
 
   // 다른 시간대(5분·15분·1시간·4시간) 봉을 거래소에서 따로 받아 둔다 (차트의 봉이 더 길어도 구름대가 끝까지 그려지도록)
-  var HTF = { ver: 0, m: {} };
+  var HTF = { ver: 0, m: {}, keep: {} };
+  var BYB = [1, 3, 5, 15, 30, 60, 120, 240, 360, 720, 1440, 10080];
   function htfGet(sym, mins, d, len) {
+    var b = 1, i;
+    if (BYB.indexOf(mins) >= 0) return htfRaw(sym, mins, d, len);
+    for (i = BYB.length - 1; i >= 0; i--) if (BYB[i] < mins && mins % BYB[i] === 0) { b = BYB[i]; break; }
+    var raw = htfRaw(sym, b, d, Math.ceil(len * mins / b));
+    if (!raw) return null;
+    var key = sym + '|' + mins + '|agg', c = HTF.m[key];
+    if (c && c.n === raw.length && c.last === raw[raw.length - 1].t && c.l0 === raw[0].t && c.h === raw[raw.length - 1].h) return c.bars;
+    var out = [], tf = mins * 60, cur = null;
+    raw.forEach(function (r) {
+      var k = Math.floor(r.t / tf) * tf;
+      if (!cur || cur.t !== k) { cur = { t: k, h: r.h, l: r.l, c: r.c }; out.push(cur); } else { if (r.h > cur.h) cur.h = r.h; if (r.l < cur.l) cur.l = r.l; cur.c = r.c; }
+    });
+    HTF.m[key] = { n: raw.length, last: raw[raw.length - 1].t, l0: raw[0].t, h: raw[raw.length - 1].h, bars: out };
+    return out;
+  }
+  function htfRaw(sym, mins, d, len) {
     var J = window.Juno; if (!J || !J.Api || !sym) return null;
     var key = sym + '|' + mins, st = HTF.m[key] || (HTF.m[key] = { bars: [], busy: false, done: false, pages: 0, at: 0 });
     var need = d.t[0] - len * mins * 60 * 1.3, now = Date.now();
     function page(end) {
       st.busy = true;
-      var url = J.REST + '/kline?category=linear&symbol=' + sym + '&interval=' + (mins === 1440 ? 'D' : mins) + '&limit=1000' + (end ? '&end=' + end : '');
+      var url = J.REST + '/kline?category=linear&symbol=' + sym + '&interval=' + (mins === 1440 ? 'D' : mins === 10080 ? 'W' : mins) + '&limit=1000' + (end ? '&end=' + end : '');
       J.Api.get(url, end ? 0 : 20000).then(function (j) {
         var arr = (j.retCode === 0 ? j.result.list : []).map(function (r) { return { t: Math.floor(+r[0] / 1000), h: +r[2], l: +r[3], c: +r[4] }; }).reverse();
         if (!arr.length || arr.length < 1000) st.done = true;
@@ -283,6 +300,7 @@
         st.pages++; st.busy = false; st.at = Date.now(); HTF.ver++; if (window.JunoInd.refresh) window.JunoInd.refresh();
       }).catch(function () { st.busy = false; st.at = Date.now(); st.fail = (st.fail || 0) + 1; });
     }
+    if (st.fail >= 3 && now - st.at > 30000) st.fail = 0;
     if (!st.busy && (st.fail || 0) < 3) {
       if (!st.bars.length) page(0);
       else if (st.bars[0].t > need && !st.done && st.pages < 16) page(st.bars[0].t * 1000 - 1);
@@ -302,7 +320,8 @@
       var A = [], B = [], mid = [];
       mins.forEach(function (m) {
         var tf = m * 60, a = nul(n), b = nul(n), md = nul(n);
-        var LN = [P.l1, P.l2, P.l3, P.l4][mins.indexOf(m)] || 20, ac = (P.ad == null || P.ad) ? AD_CFG[m] : null, hb = htfGet(d.sym, m, d, ac ? ac.need : LN);
+        var LN = [P.l1, P.l2, P.l3, P.l4][mins.indexOf(m)] || 20, ac = (P.ad == null || P.ad) ? AD_CFG[m] : null, hb = htfGet(d.sym, m, d, ac ? ac.need : LN), kp = d.sym + '|k' + mins.indexOf(m);
+        if (hb) HTF.keep[kp] = hb; else hb = HTF.keep[kp] || null;
         if (hb) {
           var ab = ac ? adaptBand(hb, ac) : null;
           var h2 = ab ? ab.h : ema(hb.map(function (r) { return r.h; }), LN), l2 = ab ? ab.l : ema(hb.map(function (r) { return r.l; }), LN), q = 0;
@@ -430,7 +449,7 @@
       lines: function (i) { var p = i.p; return [{ color: HB_UP, calc: function (d) { return hbLine(d, p, 'ma'); } }, { color: HB_UP, calc: function (d) { return hbLine(d, p, 'sh'); } }]; } },
     athbase: { label: '멀티 타임프레임 구름대 (5분·15분·1시간·4시간·흰색 + 고래 표시)', group: 'overlay', color: '#43d17a',
       params: [P('m1', '초록 구름대 (분봉)', 1, 1440, 1, 5), P('m2', '주황 구름대 (분봉)', 1, 1440, 1, 15), P('m3', '파랑 구름대 (분봉)', 1, 1440, 1, 60), P('m4', '보라 구름대 (분봉)', 1, 1440, 1, 240),
-        P('l1', '초록 길이(5분봉 개수)', 2, 2000, 1, 1120), P('l2', '주황 길이(15분봉 개수)', 2, 2000, 1, 700), P('l3', '파랑 길이(1시간봉 개수)', 2, 1000, 1, 366), P('l4', '보라 길이(4시간봉 개수)', 2, 600, 1, 180), P('ad', '4시간·1시간 구름대를 적응형 평균으로 (끄면 이전 방식)', 0, 1, 1, 1), P('wc', '흰 구름대 (1분봉)', 0, 1, 1, 1), P('wl', '흰 구름대 길이(1분봉 개수)', 2, 3000, 1, 1000), P('smo', '부드럽게 보기 (계단을 이어 줌, 선이 한 봉 늦게 따라옴)', 0, 1, 1, 1), P('one', '중심선 1개만 보기 (끄면 위아래 띠)', 0, 1, 1, 0), P('hold', '정배열/역배열 인정까지 필요한 봉 수 (클수록 덜 흔들림)', 1, 100, 1, 6),
+        P('l1', '초록 길이(5분봉 개수)', 2, 2000, 1, 1120), P('l2', '주황 길이(15분봉 개수)', 2, 2000, 1, 700), P('l3', '파랑 길이(1시간봉 개수, 적응형이 켜져 있으면 무시)', 2, 1000, 1, 366), P('l4', '보라 길이(4시간봉 개수, 적응형이 켜져 있으면 무시)', 2, 600, 1, 180), P('ad', '4시간·1시간 구름대를 적응형 평균으로 (끄면 이전 방식)', 0, 1, 1, 1), P('wc', '흰 구름대 (1분봉)', 0, 1, 1, 1), P('wl', '흰 구름대 길이(1분봉 개수)', 2, 3000, 1, 1000), P('smo', '부드럽게 보기 (계단을 이어 줌, 선이 한 봉 늦게 따라옴)', 0, 1, 1, 1), P('one', '중심선 1개만 보기 (끄면 위아래 띠)', 0, 1, 1, 0), P('hold', '정배열/역배열 인정까지 필요한 봉 수 (클수록 덜 흔들림)', 1, 100, 1, 6),
         P('sig', '정배열/역배열 전환 표시', 0, 1, 1, 1), P('wh', '고래(거래량 폭증) 표시', 0, 1, 1, 1), P('vl', '평균 거래량 기간', 2, 200, 1, 20), P('vm', '폭증 기준(평균의 몇 배)', 1, 20, 0.1, 5)],
       name: function (i) { return '구름대 ' + [i.p.m1, i.p.m2, i.p.m3, i.p.m4].join('/'); },
       markers: function (ind, d) { return athBase(d, ind.p).mk; },
