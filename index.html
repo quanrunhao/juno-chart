@@ -159,7 +159,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=11">
+<link rel="stylesheet" href="side.css?v=12">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -169,7 +169,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V011</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V012</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -188,8 +188,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script src="vendor/lightweight-charts.standalone.production.js?v=11"></script>
-<script src="indicators.js?v=11"></script>
+<script src="vendor/lightweight-charts.standalone.production.js?v=12"></script>
+<script src="indicators.js?v=12"></script>
 <script>
 (function () {
   'use strict';
@@ -367,6 +367,7 @@
   };
   var tool = 'cursor';       // cursor | trend | ray | hline | vline | rect | fib
   var sel = null;            // { s, id }
+  var msel = null;           // 여러 개 선택: { s, ids: [...] } (Ctrl+끌기)
   var creating = null;       // { panel, d }
   var activePanel = null;
   var selInd = null, indClip = null;   // 선택한 지표 / 복사해 둔 지표
@@ -1016,7 +1017,7 @@
     if (!this.cw || !this.data.length) return;
     var vr = this.chart.timeScale().getVisibleLogicalRange();
     var sig = [vr ? vr.from + ',' + vr.to : '', this.pToY(1000), this.pToY(50), this.cw, this.ch, Draw.ver,
-      sel ? sel.id : '', creating ? 1 : 0, tool, this.indVer || 0, tool !== 'cursor' && this.mouse ? this.mouse.x + ',' + this.mouse.y : '',
+      sel ? sel.id : '', msel ? msel.ids.join(',') : '', creating ? 1 : 0, tool, this.indVer || 0, tool !== 'cursor' && this.mouse ? this.mouse.x + ',' + this.mouse.y : '',
       this.data.length, this.data[this.data.length - 1].time, activePanel === this ? 1 : 0, this.drag ? 1 : 0].join('|');
     if (sig === this.sig) return;
     this.sig = sig; this.draw();
@@ -1040,7 +1041,7 @@
     if (window.Juno && window.Juno.econDraw) { try { window.Juno.econDraw(this, ctx, pl); } catch (x) { console.error("econDraw", x); } }
     if (window.Juno && window.Juno.okxDraw) { try { window.Juno.okxDraw(this, ctx, pl); } catch (x) {} }
     this.shapes().forEach(function (d) {
-      var isSel = sel && sel.id === d.id && sel.s === self.cfg.s;
+      var isSel = (sel && sel.id === d.id && sel.s === self.cfg.s) || (msel && msel.s === self.cfg.s && msel.ids.indexOf(d.id) >= 0);
       self.drawShape(ctx, d, pl, accent, isSel);
     });
     if (tool !== 'cursor' && this.mouse && !this.drag) {
@@ -1227,6 +1228,27 @@
     t = Math.max(0, Math.min(1, t));
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
+  // 그림이 차지하는 화면 영역 (선택 상자와 겹치는지 보려고)
+  Panel.prototype.drawBox = function (d) {
+    var xs = [], ys = [], i, c, W = 1e6;
+    if (d.type === 'hline') { c = this.toPx(d.pts[0]); return c.y == null ? null : { x1: -W, x2: W, y1: c.y, y2: c.y }; }
+    if (d.type === 'vline') { c = this.toPx(d.pts[0]); return c.x == null ? null : { x1: c.x, x2: c.x, y1: -W, y2: W }; }
+    if (d.type === 'text') { var a = this.toPx(d.pts[0]); if (a.x == null || a.y == null) return null; var tb = this.textBox(this.ctx, d, a); return { x1: tb.x, x2: tb.x + tb.w, y1: tb.y, y2: tb.y + tb.h }; }
+    for (i = 0; i < d.pts.length; i++) { c = this.toPx(d.pts[i]); if (c.x != null && c.y != null) { xs.push(c.x); ys.push(c.y); } }
+    if (!xs.length) return null;
+    var b = { x1: Math.min.apply(null, xs), x2: Math.max.apply(null, xs), y1: Math.min.apply(null, ys), y2: Math.max.apply(null, ys) };
+    if (d.type === 'ray') { var dir = d.pts[1] && d.pts[1].t < d.pts[0].t ? -1 : 1; if (dir > 0) b.x2 = W; else b.x1 = -W; }
+    return b;
+  };
+  Panel.prototype.boxSelect = function (r) {
+    var self = this, ids = [];
+    Draw.list(this.cfg.s).forEach(function (d) {
+      if (HideAll.draw || d.hid || d.ghost || (d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0)) return;
+      var b = self.drawBox(d); if (!b) return;
+      if (b.x2 >= r.x1 && b.x1 <= r.x2 && b.y2 >= r.y1 && b.y1 <= r.y2) ids.push(d.id);
+    });
+    return ids;
+  };
   Panel.prototype.hit = function (x, y) {
     var self = this, list = Draw.list(this.cfg.s).filter(function (d) { return !HideAll.draw && !d.hid && !d.ghost && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); }), T = this.tol || 7;   // 유령은 터치/클릭 안 됨
     for (var i = list.length - 1; i >= 0; i--) {
@@ -1319,7 +1341,12 @@
       try { ov.setPointerCapture(e.pointerId); } catch (x) {}
       if (tool === 'cursor') {
         var h = self.hit(p.x, p.y);
-        if (!h) { sel = null; Draw.ver++; ov.style.pointerEvents = 'none'; return; }
+        if (!h) { sel = null; if (msel) { msel = null; hint(''); } Draw.ver++; ov.style.pointerEvents = 'none'; return; }
+        if (msel && msel.s === self.cfg.s && msel.ids.length > 1 && msel.ids.indexOf(h.d.id) >= 0) {      // 선택한 여러 그림을 한꺼번에 이동
+          var grp = Draw.list(self.cfg.s).filter(function (d) { return msel.ids.indexOf(d.id) >= 0 && !d.lock; }).map(function (d) { return { d: d, orig: JSON.parse(JSON.stringify(d.pts)) }; });
+          self.drag = { d: h.d, mode: 'move', start: p, group: grp, moved: false }; Draw.ver++; return;
+        }
+        if (msel) { msel = null; hint(''); }
         sel = { s: self.cfg.s, id: h.d.id }; Draw.ver++;
         if (selInd) { selInd = null; panels.forEach(function (q) { q.legKey = ''; }); }
         var nt = Date.now();
@@ -1350,11 +1377,33 @@
 
     // 터치는 '올려놓기(hover)'가 없으므로, 커서 모드에서 누른 자리에 그림이 있으면 차트보다 먼저 가로채서 선택/이동
     this.wrap.addEventListener('pointerdown', function (e) {
+      if (tool === 'cursor' && e.ctrlKey && e.pointerType === 'mouse' && e.button === 0) {   // Ctrl+끌기: 상자 안에 들어온 그림을 한꺼번에 선택
+        var p0 = pos(e), box = document.createElement('div');
+        box.style.cssText = 'position:absolute;pointer-events:none;z-index:6;border:1px dashed var(--accent);background:rgba(255,90,60,.12)';
+        self.wrap.appendChild(box); e.stopPropagation(); e.preventDefault(); setActive(self);
+        var mv = function (ev) {
+          var q = pos(ev), x1 = Math.min(p0.x, q.x), y1 = Math.min(p0.y, q.y);
+          box.style.left = (ov.offsetLeft + x1) + 'px'; box.style.top = (ov.offsetTop + y1) + 'px'; box.style.width = Math.abs(q.x - p0.x) + 'px'; box.style.height = Math.abs(q.y - p0.y) + 'px';
+        };
+        var up = function (ev) {
+          window.removeEventListener('pointermove', mv, true); window.removeEventListener('pointerup', up, true); box.remove();
+          var q = pos(ev), r = { x1: Math.min(p0.x, q.x), x2: Math.max(p0.x, q.x), y1: Math.min(p0.y, q.y), y2: Math.max(p0.y, q.y) };
+          if (r.x2 - r.x1 < 4 && r.y2 - r.y1 < 4) { sel = null; msel = null; hint(''); Draw.ver++; return; }
+          var ids = self.boxSelect(r);
+          if (selInd) { selInd = null; panels.forEach(function (pp) { pp.legKey = ''; }); }
+          if (ids.length === 1) { sel = { s: self.cfg.s, id: ids[0] }; msel = null; hint(''); }
+          else if (ids.length > 1) { sel = null; msel = { s: self.cfg.s, ids: ids }; hint(ids.length + '개 선택됨 · 끌면 같이 이동 · Delete로 삭제 · Esc로 해제'); }
+          else { sel = null; msel = null; hint(''); }
+          Draw.ver++;
+        };
+        window.addEventListener('pointermove', mv, true); window.addEventListener('pointerup', up, true);
+        return;
+      }
       if (tool !== 'cursor' || e.target === ov) return;
       var mouse = e.pointerType === 'mouse';
       self.tol = mouse ? 7 : 18;
       var p = pos(e), h = self.hit(p.x, p.y);
-      if (!h) { if (sel) { sel = null; Draw.ver++; } return; }
+      if (!h) { if (sel || msel) { sel = null; if (msel) { msel = null; hint(''); } Draw.ver++; } return; }
       if (mouse) {
         var nw = Date.now();
         if (self.lastTap && self.lastTap.id === h.d.id && nw - self.lastTap.t < 450 && window.Juno.SD) {
@@ -1400,9 +1449,19 @@
   };
 
   Panel.prototype.moveDrag = function (p) {
-    var dr = this.drag, dx = p.x - dr.start.x, dy = p.y - dr.start.y;
+    var dr = this.drag, dx = p.x - dr.start.x, dy = p.y - dr.start.y, self = this;
     if (!dr.moved && Math.hypot(dx, dy) < 2) return;
     dr.moved = true;
+    if (dr.group) {      // 여러 개 선택한 그림을 같이 이동
+      dr.group.forEach(function (g) {
+        for (var i = 0; i < g.orig.length; i++) {
+          var o = g.orig[i], ox = self.timeToX(o.t), oy = self.pToY(o.p); if (ox == null || oy == null) continue;
+          var q = self.fromPx(ox + dx, oy + dy); if (q.t == null || q.p == null) continue;
+          g.d.pts[i] = g.d.type === 'hline' ? { t: o.t, p: q.p } : g.d.type === 'vline' ? { t: q.t, p: o.p } : q;
+        }
+      });
+      Draw.ver++; return;
+    }
     if (dr.mode === 'off') {
       var cq = this.fromPx(p.x, p.y), d0 = dr.d.pts[0], d1 = dr.d.pts[1];
       if (cq.t != null && cq.p != null && d1.t !== d0.t) {
@@ -1517,7 +1576,10 @@
     box.style.display = 'flex';
     if (focusEditor) { focusEditor = false; setTimeout(function () { ti.focus(); ti.select(); }, 0); }
   }
-  function deleteSelected() { if (sel) { Draw.remove(sel.s, sel.id); sel = null; Draw.ver++; } }
+  function deleteSelected() {
+    if (msel) { var m = msel; msel = null; hint(''); m.ids.forEach(function (id) { Draw.map[m.s] = Draw.list(m.s).filter(function (d) { return d.id !== id; }); }); Draw.save(); return; }
+    if (sel) { Draw.remove(sel.s, sel.id); sel = null; Draw.ver++; }
+  }
   // 키보드로 시간 단위 바꾸기: 숫자(분) + 선택 글자 m/h/d/w. 예) 5, 60, 4h, 1d, w
   var tfBuf = '', tfTimer = null, tfBox = null;
   function tfParse(b) {
@@ -1567,8 +1629,8 @@
       if (tfBuf && e.key === 'Enter') { tfEnd(true); e.preventDefault(); return; }
       if (tfBuf && (e.key === 'Escape' || e.key === 'Backspace')) { if (e.key === 'Backspace' && tfBuf.length > 1) { tfBuf = tfBuf.slice(0, -1); tfShow(tfBuf + ' 분'); } else tfEnd(false); e.preventDefault(); return; }
     }
-    if (e.key === 'Escape') { if (tool !== 'cursor' || creating) setTool('cursor'); else { sel = null; Draw.ver++; } closePicker(); }
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); deleteSelected(); }
+    if (e.key === 'Escape') { if (tool !== 'cursor' || creating) setTool('cursor'); else { sel = null; if (msel) { msel = null; hint(''); } Draw.ver++; } closePicker(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && (sel || msel)) { e.preventDefault(); deleteSelected(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && selInd) {          // 선택한 지표 삭제
       e.preventDefault(); var sp = selInd.panel, sg = selInd.ind;
       if (sp && sp.cfg.ind && sp.cfg.ind.indexOf(sg) >= 0) {
@@ -1876,7 +1938,7 @@
     refreshInd: function () { panels.forEach(function (p) { p.rebuildInd(); }); if (indOpen) renderInd(); },
     addIndicator: function (type) { var p = activePanel || panels[0]; if (!p) return; p.cfg.ind = p.cfg.ind || []; p.cfg.ind.push(newInd(type, p)); commit(p, true); },
     getSel: function () { return { draw: sel, ind: selInd }; },
-    selectDraw: function (s, id) { sel = id ? { s: s, id: id } : null; if (id && selInd) { selInd = null; panels.forEach(function (q) { q.legKey = ''; }); } Draw.ver++; },
+    selectDraw: function (s, id) { msel = null; sel = id ? { s: s, id: id } : null; if (id && selInd) { selInd = null; panels.forEach(function (q) { q.legKey = ''; }); } Draw.ver++; },
     selectInd: function (p, ind) { selInd = { panel: p, ind: ind }; if (ind && sel) { sel = null; Draw.ver++; } panels.forEach(function (q) { q.legKey = ''; q.setIndLegend(null); }); },
     deleteDraw: function (s, id) { if (sel && sel.id === id) sel = null; Draw.remove(s, id); Draw.ver++; },
     SHAPE_LIST: SHAPE_LIST,
@@ -1932,33 +1994,33 @@ document.getElementById('reload').onclick = function () {
   } catch (e) { go(); }
 };
 </script>
-<script src="side.js?v=11"></script>
-<script src="watch.js?v=11"></script>
-<script src="book.js?v=11"></script>
-<script src="screener.js?v=11"></script>
-<script src="alerts.js?v=11"></script>
-<script src="anomaly.js?v=11"></script>
-<script src="tree.js?v=11"></script>
-<script src="layers.js?v=11"></script>
-<script src="sync.js?v=11"></script>
-<script src="custom.js?v=11"></script>
-<script src="settings.js?v=11"></script>
-<script src="news.js?v=11"></script>
-<script src="econ.js?v=11"></script>
-<script src="insight.js?v=11"></script>
-<script src="briefing.js?v=11"></script>
-<script src="sectors.js?v=11"></script>
-<script src="fear.js?v=11"></script>
-<script src="dominance.js?v=11"></script>
-<script src="liq.js?v=11"></script>
-<script src="lev.js?v=11"></script>
-<script src="lab.js?v=11"></script>
-<script src="tf.js?v=11"></script>
-<script src="whale.js?v=11"></script>
-<script src="bookassist.js?v=11"></script>
-<script src="journal.js?v=11"></script>
-<script src="okx.js?v=11"></script>
-<script src="links.js?v=11"></script>
-<script src="bar.js?v=11"></script>
+<script src="side.js?v=12"></script>
+<script src="watch.js?v=12"></script>
+<script src="book.js?v=12"></script>
+<script src="screener.js?v=12"></script>
+<script src="alerts.js?v=12"></script>
+<script src="anomaly.js?v=12"></script>
+<script src="tree.js?v=12"></script>
+<script src="layers.js?v=12"></script>
+<script src="sync.js?v=12"></script>
+<script src="custom.js?v=12"></script>
+<script src="settings.js?v=12"></script>
+<script src="news.js?v=12"></script>
+<script src="econ.js?v=12"></script>
+<script src="insight.js?v=12"></script>
+<script src="briefing.js?v=12"></script>
+<script src="sectors.js?v=12"></script>
+<script src="fear.js?v=12"></script>
+<script src="dominance.js?v=12"></script>
+<script src="liq.js?v=12"></script>
+<script src="lev.js?v=12"></script>
+<script src="lab.js?v=12"></script>
+<script src="tf.js?v=12"></script>
+<script src="whale.js?v=12"></script>
+<script src="bookassist.js?v=12"></script>
+<script src="journal.js?v=12"></script>
+<script src="okx.js?v=12"></script>
+<script src="links.js?v=12"></script>
+<script src="bar.js?v=12"></script>
 </body>
 </html>
