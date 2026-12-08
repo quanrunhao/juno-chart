@@ -96,6 +96,12 @@
   .legend { position: absolute; left: 8px; top: 6px; z-index: 5; font-size: 12px; color: var(--muted);
             font-variant-numeric: tabular-nums; pointer-events: none; }
   .legend span { margin-right: 8px; } .legend b { font-weight: 600; }
+  .rpbtn { background: none; border: 0; cursor: pointer; padding: 3px 6px; border-radius: 4px; font-size: 12px; color: var(--fg); font-family: inherit; }
+  .rpbtn:hover, .rpbtn.on { background: var(--hover); }
+  .rpbar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 8; display: none; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 5px 8px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.3); white-space: nowrap; }
+  .rpbar button, .rpbar select { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 3px 9px; font: inherit; cursor: pointer; }
+  .rpbar .rpmsg { color: var(--muted); }
+  .cwrap.rppick, .cwrap.rppick canvas { cursor: crosshair !important; }
   .vz { position: absolute; right: 70px; bottom: 34px; z-index: 6; display: flex; gap: 2px; opacity: .55; }
   .vz:hover { opacity: 1; }
   .vz button { width: 26px; height: 26px; border: 1px solid var(--line); background: var(--panel); border-radius: 5px; cursor: pointer; font-weight: 700; line-height: 1; }
@@ -159,7 +165,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=16">
+<link rel="stylesheet" href="side.css?v=17">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -169,7 +175,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V016</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V017</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -188,8 +194,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script src="vendor/lightweight-charts.standalone.production.js?v=16"></script>
-<script src="indicators.js?v=16"></script>
+<script src="vendor/lightweight-charts.standalone.production.js?v=17"></script>
+<script src="indicators.js?v=17"></script>
 <script>
 (function () {
   'use strict';
@@ -470,7 +476,9 @@
     head.appendChild(this.symBtn); head.appendChild(this.priceEl); head.appendChild(this.chgEl); head.appendChild(this.fundEl);
     this.dateBtn = el('button', 'datebtn', '\uD83D\uDCC5'); this.dateBtn.type = 'button'; this.dateBtn.title = '날짜로 이동';
     this.dateBtn.onclick = function (e) { e.stopPropagation(); openGoto(self, self.dateBtn); };
-    head.appendChild(this.sub); head.appendChild(sp); head.appendChild(this.tfBtns); head.appendChild(this.tfSel); head.appendChild(this.dateBtn);
+    this.rpBtn = el('button', 'rpbtn', '\u23EA 리플레이'); this.rpBtn.type = 'button'; this.rpBtn.title = '과거 시점부터 한 봉씩 다시 보기';
+    this.rpBtn.onclick = function (e) { e.stopPropagation(); if (self.rp || self.rpPicking) self.rpEnd(); else self.rpPick(); };
+    head.appendChild(this.sub); head.appendChild(sp); head.appendChild(this.tfBtns); head.appendChild(this.tfSel); head.appendChild(this.dateBtn); head.appendChild(this.rpBtn);
     this.symBtn.onclick = function (e) { e.stopPropagation(); openPicker(self); };
 
     var wrap = this.wrap = el('div', 'cwrap');
@@ -498,8 +506,8 @@
     this.logBtn = el('button', '', 'L'); this.logBtn.type = 'button'; this.logBtn.title = '로그 스케일 켜기 / 끄기';
     this.logBtn.onclick = function () { self.cfg.log = !self.cfg.log; saveState(); self.applyLog(); };
     vz.appendChild(this.logBtn);
-    this.msg = el('div', 'msg');
-    wrap.appendChild(this.chartDiv); wrap.appendChild(this.ov); wrap.appendChild(this.legend); wrap.appendChild(this.legend2); wrap.appendChild(vz); wrap.appendChild(this.msg);
+    this.msg = el('div', 'msg'); this.rpBar = el('div', 'rpbar');
+    wrap.appendChild(this.chartDiv); wrap.appendChild(this.ov); wrap.appendChild(this.legend); wrap.appendChild(this.legend2); wrap.appendChild(vz); wrap.appendChild(this.rpBar); wrap.appendChild(this.msg);
     root.appendChild(head); root.appendChild(wrap);
     $('grid').appendChild(root);
 
@@ -671,6 +679,7 @@
   };
 
   Panel.prototype.load = function (attempt, retry) {
+    if (this.rp || this.rpPicking) this.rpEnd(true);
     var self = this, my = ++this.gen, sym = this.cfg.s;
     if (!retry) Bus.emit('chartchange');
     this.data = []; this.noMore = false; this.readyAt = Infinity; this.pages = 0; this.moreAt = 0;
@@ -679,7 +688,7 @@
     this.priceEl.textContent = '--'; this.chgEl.textContent = '';
     if (this.unK) this.unK(); if (this.unT) this.unT();
     this.unK = Feed.sub('kline.' + this.cfg.tf + '.' + sym, function (m) {
-      if (my !== self.gen || !self.data.length) return;
+      if (my !== self.gen || !self.data.length || self.rp) return;
       m.data.forEach(function (k) {
         self.upsert({ time: Math.floor(k.start / 1000), open: +k.open, high: +k.high, low: +k.low, close: +k.close, volume: +k.volume });
       });
@@ -713,7 +722,7 @@
 
   Panel.prototype.loadMore = function () {
     var self = this, my = this.gen;
-    if (this.loadingMore || this.noMore || !this.data.length) return;
+    if (this.rp || this.loadingMore || this.noMore || !this.data.length) return;
     if (Date.now() < this.readyAt || Date.now() < this.moreAt || this.pages >= 8) return;
     this.loadingMore = true; this.pages++; this.moreAt = Date.now() + 2000;
     this.fetchKlines(this.data[0].time * 1000 - 1).then(function (bars) {
@@ -775,7 +784,74 @@
     setTimeout(function () { inp.focus(); }, 0);
   }
 
-  Panel.prototype.upsert = function (bar) {
+  // ----- 리플레이: 고른 봉 이후를 숨기고 한 봉씩 다시 보여 줌 -----
+  var RP_SPEEDS = [['느리게 (1초)', 1000], ['보통 (0.5초)', 500], ['빠르게 (0.2초)', 200], ['아주 빠르게 (0.05초)', 50]];
+  Panel.prototype.rpPick = function () {
+    var self = this; if (!this.data.length) return;
+    this.rpPicking = true; this.wrap.classList.add('rppick'); this.rpBtn.classList.add('on');
+    this.rpBar.innerHTML = '<span class="rpmsg">시작할 봉을 클릭하세요 (Esc 취소)</span>'; this.rpBar.style.display = 'flex';
+    this.rpPickFn = function (e) {
+      if (e.target.closest && e.target.closest('.rpbar, .vz, .legend2')) return;
+      e.preventDefault(); e.stopPropagation();
+      var r = self.chartDiv.getBoundingClientRect(), idx = self.chart.timeScale().coordinateToLogical(e.clientX - r.left);
+      if (idx == null) return;
+      var i = Math.max(0, Math.round(idx));
+      if (i >= self.data.length - 1) { self.rpBar.innerHTML = '<span class="rpmsg">마지막 봉이라 다시 볼 게 없어요. 더 과거 봉을 클릭하세요 (Esc 취소)</span>'; return; }
+      self.rpStart(i);
+    };
+    this.wrap.addEventListener('pointerdown', this.rpPickFn, true);
+  };
+  Panel.prototype.rpStart = function (i) {
+    var self = this;
+    if (this.rpPickFn) { this.wrap.removeEventListener('pointerdown', this.rpPickFn, true); this.rpPickFn = null; }
+    this.rpPicking = false; this.wrap.classList.remove('rppick');
+    this.rp = { all: this.data.slice(), i: i, timer: null, speed: 500 };
+    this.data = this.rp.all.slice(0, i + 1);
+    this.candles.setData(this.data); this.setVolume(); this.indDirty = true; this.setLegend(this.data[i]);
+    this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, i - 120), to: i + 12 });
+    this.rpBtn.classList.add('on'); this.rpBtn.textContent = '\u23F9 리플레이 끝내기';
+    var bar = this.rpBar; bar.innerHTML = '';
+    this.rpPlayBtn = el('button', '', '\u25B6 재생'); this.rpPlayBtn.type = 'button'; this.rpPlayBtn.onclick = function () { if (self.rp.timer) self.rpPause(); else self.rpPlay(); };
+    var nx = el('button', '', '\u23ED 한 봉'); nx.type = 'button'; nx.title = '한 봉 앞으로 (→ 키)'; nx.onclick = function () { self.rpPause(); self.rpStep(); };
+    var sp = el('select'); RP_SPEEDS.forEach(function (v) { var o = el('option', '', v[0]); o.value = v[1]; sp.appendChild(o); }); sp.value = '500';
+    sp.onchange = function () { self.rp.speed = +sp.value; if (self.rp.timer) { self.rpPause(); self.rpPlay(); } };
+    this.rpInfo = el('span', 'rpmsg', '');
+    var ex = el('button', '', '\u2715 끝내기'); ex.type = 'button'; ex.onclick = function () { self.rpEnd(); };
+    [this.rpPlayBtn, nx, sp, this.rpInfo, ex].forEach(function (n) { bar.appendChild(n); });
+    bar.style.display = 'flex'; this.rpUpdate();
+  };
+  Panel.prototype.rpUpdate = function () {
+    if (!this.rp || !this.rpInfo) return;
+    var left = this.rp.all.length - 1 - this.rp.i;
+    this.rpInfo.textContent = left > 0 ? '남은 봉 ' + left + '개' : '마지막 봉입니다';
+  };
+  Panel.prototype.rpStep = function () {
+    var rp = this.rp; if (!rp) return false;
+    if (rp.i + 1 >= rp.all.length) { this.rpPause(); this.rpUpdate(); return false; }
+    rp.i++; this.upsert(rp.all[rp.i], true); this.setLegend(rp.all[rp.i]); this.rpUpdate();
+    return true;
+  };
+  Panel.prototype.rpPlay = function () {
+    var self = this, rp = this.rp; if (!rp) return;
+    if (rp.i + 1 >= rp.all.length) return;
+    this.rpPlayBtn.textContent = '\u23F8 멈춤';
+    rp.timer = setInterval(function () { self.rpStep(); }, rp.speed);
+  };
+  Panel.prototype.rpPause = function () {
+    var rp = this.rp; if (!rp) return;
+    if (rp.timer) { clearInterval(rp.timer); rp.timer = null; }
+    if (this.rpPlayBtn) this.rpPlayBtn.textContent = '\u25B6 재생';
+  };
+  Panel.prototype.rpEnd = function (noReload) {
+    if (this.rpPickFn) { this.wrap.removeEventListener('pointerdown', this.rpPickFn, true); this.rpPickFn = null; }
+    this.rpPicking = false; this.wrap.classList.remove('rppick');
+    if (this.rp) { this.rpPause(); this.rp = null; }
+    this.rpBar.style.display = 'none'; this.rpBar.innerHTML = '';
+    this.rpBtn.classList.remove('on'); this.rpBtn.textContent = '\u23EA 리플레이';
+    if (!noReload) this.load();
+  };
+  Panel.prototype.upsert = function (bar, force) {
+    if (this.rp && !force) return;      // 리플레이 중엔 실시간 봉을 받지 않음
     var last = this.data[this.data.length - 1];
     if (last && bar.time < last.time) return;
     if (last && bar.time === last.time) this.data[this.data.length - 1] = bar; else this.data.push(bar);
@@ -808,6 +884,7 @@
   };
 
   Panel.prototype.destroy = function () {
+    if (this.rp || this.rpPicking) this.rpEnd(true);
     if (this.unK) this.unK(); if (this.unT) this.unT();
     this.gen++; this.ro.disconnect(); this.chart.remove(); this.root.remove();
   };
@@ -1667,6 +1744,10 @@
       if (tfBuf && e.key === 'Enter') { tfEnd(true); e.preventDefault(); return; }
       if (tfBuf && (e.key === 'Escape' || e.key === 'Backspace')) { if (e.key === 'Backspace' && tfBuf.length > 1) { tfBuf = tfBuf.slice(0, -1); tfShow(tfBuf + ' 분'); } else tfEnd(false); e.preventDefault(); return; }
     }
+    if (activePanel && (activePanel.rp || activePanel.rpPicking)) {
+      if (e.key === 'ArrowRight' && activePanel.rp) { e.preventDefault(); activePanel.rpPause(); activePanel.rpStep(); return; }
+      if (e.key === 'Escape' && activePanel.rpPicking) { e.preventDefault(); activePanel.rpEnd(true); return; }
+    }
     if (e.key === 'Escape') { if (tool !== 'cursor' || creating) setTool('cursor'); else { sel = null; if (msel) { msel = null; hint(''); } Draw.ver++; } closePicker(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && (sel || msel)) { e.preventDefault(); deleteSelected(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && selInd) {          // 선택한 지표 삭제
@@ -2032,33 +2113,33 @@ document.getElementById('reload').onclick = function () {
   } catch (e) { go(); }
 };
 </script>
-<script src="side.js?v=16"></script>
-<script src="watch.js?v=16"></script>
-<script src="book.js?v=16"></script>
-<script src="screener.js?v=16"></script>
-<script src="alerts.js?v=16"></script>
-<script src="anomaly.js?v=16"></script>
-<script src="tree.js?v=16"></script>
-<script src="layers.js?v=16"></script>
-<script src="sync.js?v=16"></script>
-<script src="custom.js?v=16"></script>
-<script src="settings.js?v=16"></script>
-<script src="news.js?v=16"></script>
-<script src="econ.js?v=16"></script>
-<script src="insight.js?v=16"></script>
-<script src="briefing.js?v=16"></script>
-<script src="sectors.js?v=16"></script>
-<script src="fear.js?v=16"></script>
-<script src="dominance.js?v=16"></script>
-<script src="liq.js?v=16"></script>
-<script src="lev.js?v=16"></script>
-<script src="lab.js?v=16"></script>
-<script src="tf.js?v=16"></script>
-<script src="whale.js?v=16"></script>
-<script src="bookassist.js?v=16"></script>
-<script src="journal.js?v=16"></script>
-<script src="okx.js?v=16"></script>
-<script src="links.js?v=16"></script>
-<script src="bar.js?v=16"></script>
+<script src="side.js?v=17"></script>
+<script src="watch.js?v=17"></script>
+<script src="book.js?v=17"></script>
+<script src="screener.js?v=17"></script>
+<script src="alerts.js?v=17"></script>
+<script src="anomaly.js?v=17"></script>
+<script src="tree.js?v=17"></script>
+<script src="layers.js?v=17"></script>
+<script src="sync.js?v=17"></script>
+<script src="custom.js?v=17"></script>
+<script src="settings.js?v=17"></script>
+<script src="news.js?v=17"></script>
+<script src="econ.js?v=17"></script>
+<script src="insight.js?v=17"></script>
+<script src="briefing.js?v=17"></script>
+<script src="sectors.js?v=17"></script>
+<script src="fear.js?v=17"></script>
+<script src="dominance.js?v=17"></script>
+<script src="liq.js?v=17"></script>
+<script src="lev.js?v=17"></script>
+<script src="lab.js?v=17"></script>
+<script src="tf.js?v=17"></script>
+<script src="whale.js?v=17"></script>
+<script src="bookassist.js?v=17"></script>
+<script src="journal.js?v=17"></script>
+<script src="okx.js?v=17"></script>
+<script src="links.js?v=17"></script>
+<script src="bar.js?v=17"></script>
 </body>
 </html>
