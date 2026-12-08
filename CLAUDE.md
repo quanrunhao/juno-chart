@@ -7,4 +7,4 @@ Personal BTC/ETH (Bybit USDT perpetual) chart site, hosted on GitHub Pages from 
 - All data comes from Bybit's public API (REST + WebSocket); calls go through `Juno.Api` (queued, cached, retries on rate limits). Never fire raw `fetch` loops at Bybit.
 - Always reply to the owner in Korean, in a short, plain style.
 
-- Version label: the top bar shows `V00n` next to the brand (`<span class="ver">` in `index.html`). Bump it by one (and the date in its `title`) in every commit that is pushed, so the owner can confirm an update has deployed.
+- Version label: the top bar shows `V00n` next to the brand (`<span class="ver">` in `index.html`). Before every push run `./bump.sh` (it raises the number, updates the date in its `title`, and adds `?v=N` to every local script/CSS URL so browsers never keep stale files). Without it the owner may see the new number but old behavior because of browser caching.
