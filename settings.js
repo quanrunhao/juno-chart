@@ -243,6 +243,11 @@
             var r = el('div', 'sdr sdline'); r.appendChild(tfS); r.appendChild(nI); r.appendChild(el('span', 'sdl', '개 연속')); r.appendChild(dl); r.appendChild(ck.row); b.appendChild(r);
             if (an.last) b.appendChild(el('div', 'muted', '⚡ 마지막 이변: ' + new Date(an.last.t * 1000).toLocaleString('ko-KR') + ' · ' + (an.last.dir > 0 ? '선 위로 이탈' : '선 아래로 이탈')));
           }
+          if (['hline', 'trend', 'ray', 'channel'].indexOf(d.type) >= 0) {
+            b.appendChild(sect('닿음신호'));
+            b.appendChild(el('div', 'muted', '가격이 이 선에 닿으면 알림을 보내요 (소리·화면·텔레그램·알림 기록). 페이지가 열려 있는 동안 1분봉 실시간 값으로 확인해요.'));
+            b.appendChild(chk('🔔 닿음신호', d.ta, function (v) { d.ta = v; apply(); }).row);
+          }
           b.appendChild(sect('기타'));
           b.appendChild(chk('🔒 고정 (움직이지 않게)', d.lock, function (v) { d.lock = v; apply(); }).row);
         } },

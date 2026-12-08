@@ -173,7 +173,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=19">
+<link rel="stylesheet" href="side.css?v=20">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -183,7 +183,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V019</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V020</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -202,8 +202,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script src="vendor/lightweight-charts.standalone.production.js?v=19"></script>
-<script src="indicators.js?v=19"></script>
+<script src="vendor/lightweight-charts.standalone.production.js?v=20"></script>
+<script src="indicators.js?v=20"></script>
 <script>
 (function () {
   'use strict';
@@ -1748,6 +1748,10 @@
       var ml = el('label', '', '중앙선 '), mc = el('input'); mc.type = 'checkbox'; mc.checked = !!d.mid;
       mc.onchange = function () { d.mid = mc.checked; Draw.remember(d); Draw.save(); }; ml.appendChild(mc); box.appendChild(ml);
     }
+    if (['hline', 'trend', 'ray', 'channel'].indexOf(d.type) >= 0) {
+      var tal = el('label', '', '🔔 닿음신호 '), tac = el('input'); tac.type = 'checkbox'; tac.checked = !!d.ta; tac.title = '가격이 이 선에 닿으면 알림 (소리·화면·텔레그램)';
+      tac.onchange = function () { d.ta = tac.checked; Draw.save(); }; tal.appendChild(tac); box.appendChild(tal);
+    }
     var kl = el('label', '', '🔒 고정 '), kc = el('input'); kc.type = 'checkbox'; kc.checked = !!d.lock; kc.title = '고정하면 실수로 움직이거나 크기가 바뀌지 않습니다';
     kc.onchange = function () { d.lock = kc.checked; Draw.save(); }; kl.appendChild(kc); box.appendChild(kl);
     var gb = el('button', '', '⚙ 설정'); gb.type = 'button'; gb.onclick = function () { if (window.Juno.SD && sel) { var s0 = sel.s, i0 = sel.id; window.Juno.SD.openDraw(s0, i0); } }; box.appendChild(gb);
@@ -2190,38 +2194,39 @@ document.getElementById('reload').onclick = function () {
     if (window.caches) jobs.push(caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }));
     if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }));
     // 스크립트·스타일 파일도 캐시를 무시하고 새로 받아 둔다
-    ['./', 'index.html', 'indicators.js', 'side.js', 'side.css', 'watch.js', 'book.js', 'screener.js', 'alerts.js', 'tree.js', 'bar.js'].forEach(function (f) { jobs.push(fetch(f, { cache: 'reload' }).catch(function () {})); });
+    ['./', 'index.html', 'indicators.js', 'side.js', 'side.css', 'watch.js', 'book.js', 'screener.js', 'alerts.js', 'touch.js', 'tree.js', 'bar.js'].forEach(function (f) { jobs.push(fetch(f, { cache: 'reload' }).catch(function () {})); });
     Promise.all(jobs).then(go, go);
   } catch (e) { go(); }
 };
 </script>
-<script src="side.js?v=19"></script>
-<script src="watch.js?v=19"></script>
-<script src="book.js?v=19"></script>
-<script src="screener.js?v=19"></script>
-<script src="alerts.js?v=19"></script>
-<script src="anomaly.js?v=19"></script>
-<script src="tree.js?v=19"></script>
-<script src="layers.js?v=19"></script>
-<script src="sync.js?v=19"></script>
-<script src="custom.js?v=19"></script>
-<script src="settings.js?v=19"></script>
-<script src="news.js?v=19"></script>
-<script src="econ.js?v=19"></script>
-<script src="insight.js?v=19"></script>
-<script src="briefing.js?v=19"></script>
-<script src="sectors.js?v=19"></script>
-<script src="fear.js?v=19"></script>
-<script src="dominance.js?v=19"></script>
-<script src="liq.js?v=19"></script>
-<script src="lev.js?v=19"></script>
-<script src="lab.js?v=19"></script>
-<script src="tf.js?v=19"></script>
-<script src="whale.js?v=19"></script>
-<script src="bookassist.js?v=19"></script>
-<script src="journal.js?v=19"></script>
-<script src="okx.js?v=19"></script>
-<script src="links.js?v=19"></script>
-<script src="bar.js?v=19"></script>
+<script src="side.js?v=20"></script>
+<script src="watch.js?v=20"></script>
+<script src="book.js?v=20"></script>
+<script src="screener.js?v=20"></script>
+<script src="alerts.js?v=20"></script>
+<script src="touch.js?v=20"></script>
+<script src="anomaly.js?v=20"></script>
+<script src="tree.js?v=20"></script>
+<script src="layers.js?v=20"></script>
+<script src="sync.js?v=20"></script>
+<script src="custom.js?v=20"></script>
+<script src="settings.js?v=20"></script>
+<script src="news.js?v=20"></script>
+<script src="econ.js?v=20"></script>
+<script src="insight.js?v=20"></script>
+<script src="briefing.js?v=20"></script>
+<script src="sectors.js?v=20"></script>
+<script src="fear.js?v=20"></script>
+<script src="dominance.js?v=20"></script>
+<script src="liq.js?v=20"></script>
+<script src="lev.js?v=20"></script>
+<script src="lab.js?v=20"></script>
+<script src="tf.js?v=20"></script>
+<script src="whale.js?v=20"></script>
+<script src="bookassist.js?v=20"></script>
+<script src="journal.js?v=20"></script>
+<script src="okx.js?v=20"></script>
+<script src="links.js?v=20"></script>
+<script src="bar.js?v=20"></script>
 </body>
 </html>
