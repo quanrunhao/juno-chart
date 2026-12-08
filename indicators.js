@@ -423,6 +423,14 @@
         { color: i.color, calc: function (d) { return rollMax(d.h, p.len); } },
         { color: '#f5a623', calc: function (d) { var u = rollMax(d.h, p.len), l = rollMin(d.l, p.len); return u.map(function (x, k) { return x == null ? null : (x + l[k]) / 2; }); } },
         { color: i.color, calc: function (d) { return rollMin(d.l, p.len); } }]; } },
+    ribbon: { label: '리본', group: 'overlay', color: '#ff5252',
+      params: [P('a', '선1 (SMA)', 1, 1000, 1, 20), P('b', '선2 (SMA)', 1, 1000, 1, 50), P('c', '선3 (VWMA, 거래량 가중)', 1, 1000, 1, 100), P('e', '선4 (SMA)', 1, 1000, 1, 200)],
+      name: function (i) { return '리본 SMA ' + i.p.a + ' SMA ' + i.p.b + ' VWMA ' + i.p.c + ' SMA ' + i.p.e; },
+      lines: function (i) { var p = i.p; return [
+        { color: '#ff5252', calc: function (d) { return sma(d.c, p.a); } },
+        { color: '#ffb300', calc: function (d) { return sma(d.c, p.b); } },
+        { color: '#26c6da', calc: function (d) { return vwmaA(d.c, d.v, p.c); } },
+        { color: '#7e57c2', calc: function (d) { return sma(d.c, p.e); } }]; } },
     vwb: { label: '거래량 가중 밴드', group: 'overlay', color: '#5cf0d7',
       params: [P('len', '추세 길이', 1, 500, 1, 24), P('smooth', '추가 평활', 1, 200, 1, 14), P('mult', '밴드 폭(ATR 배수)', 0.1, 10, 0.1, 1.0), P('atrLen', 'ATR 기간', 1, 200, 1, 14),
         P('mode', '표시(0 밴드,1 단일,2 선만)', 0, 2, 1, 0), P('sig', '상승/하락 신호(1 켬,0 끔)', 0, 1, 1, 1), P('barc', '캔들 색칠(1 켬,0 끔)', 0, 1, 1, 1),
@@ -483,10 +491,10 @@
     obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
-    donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
+    ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
   Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
   defs.hullband.names = ['빠른선', '비교선(몇 봉 전)'];
   defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
