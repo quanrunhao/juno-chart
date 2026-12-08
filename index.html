@@ -169,7 +169,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V001</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V002</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -221,6 +221,7 @@
   function tfInfo(v) { for (var i = 0; i < TFS.length; i++) if (TFS[i][1] === v) return TFS[i]; return TFS[3]; }
   function fmt(n, d) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
   function p2(x) { return String(x).padStart(2, '0'); }
+  var HideAll = Object.assign({ draw: false, ind: false }, store('juno.hideall') || {});   // 레이어의 '전체 숨기기' (개별 숨김 설정은 건드리지 않는다)
   function decimals(s) { s = String(s); var i = s.indexOf('.'); return i < 0 ? 0 : s.replace(/0+$/, '').length - i - 1; }
 
   // ---------- tiny event bus shared with the side modules ----------
@@ -800,7 +801,7 @@
   function indLines(def, ind) {          // 선 이름 목록
     var n = def && def.names; return typeof n === 'function' ? n(ind) : (n || null);
   }
-  Panel.prototype.indOn = function (ind) { return !!ind.vis && !(ind.hideTf && ind.hideTf.indexOf(this.cfg.tf) >= 0); };
+  Panel.prototype.indOn = function (ind) { return !HideAll.ind && !!ind.vis && !(ind.hideTf && ind.hideTf.indexOf(this.cfg.tf) >= 0); };
   Panel.prototype.rebuildInd = function () {
     var self = this, JI = window.JunoInd;
     (this.indS || []).forEach(function (g) { g.lines.forEach(function (L) { self.chart.removeSeries(L.series); }); });
@@ -989,7 +990,7 @@
   };
 
   Panel.prototype.shapes = function () {
-    var self = this, arr = Draw.list(this.cfg.s).filter(function (d) { return !d.hid && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); });
+    var self = this, arr = Draw.list(this.cfg.s).filter(function (d) { return !HideAll.draw && !d.hid && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); });
     if (creating && creating.panel === this) arr.push(creating.d);
     return arr;
   };
@@ -1194,7 +1195,7 @@
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
   Panel.prototype.hit = function (x, y) {
-    var self = this, list = Draw.list(this.cfg.s).filter(function (d) { return !d.hid && !d.ghost && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); }), T = this.tol || 7;   // 유령은 터치/클릭 안 됨
+    var self = this, list = Draw.list(this.cfg.s).filter(function (d) { return !HideAll.draw && !d.hid && !d.ghost && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); }), T = this.tol || 7;   // 유령은 터치/클릭 안 됨
     for (var i = list.length - 1; i >= 0; i--) {
       var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
       if (d.type === 'brush') {
@@ -1846,6 +1847,7 @@
     selectInd: function (p, ind) { selInd = { panel: p, ind: ind }; if (ind && sel) { sel = null; Draw.ver++; } panels.forEach(function (q) { q.legKey = ''; q.setIndLegend(null); }); },
     deleteDraw: function (s, id) { if (sel && sel.id === id) sel = null; Draw.remove(s, id); Draw.ver++; },
     commitInd: function (p) { commit(p, !!indOpen); },
+    hideAll: function (k, v) { if (v === undefined) return !!HideAll[k]; HideAll[k] = !!v; store('juno.hideall', HideAll); if (k === 'ind') panels.forEach(function (p) { commit(p, false); }); else Draw.ver++; },
     showInd: showInd, showTpl: showTpl, on: function (e, f) { Bus.on(e, f); }, emit: function (e, a) { Bus.emit(e, a); }
   };
   if (window.JunoInd) window.JunoInd.refresh = function () { panels.forEach(function (p) { if (p) p.indDirty = true; }); };

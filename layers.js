@@ -13,7 +13,7 @@
     var g = J.getSel();
     return [p.cfg.s, panelsIdx(p), (p.cfg.ind || []).map(function (i) { return i.id + J.indName(i) + (i.vis ? 1 : 0); }).join(','),
       J.Draw.list(p.cfg.s).map(function (d) { return d.id + (d.hid ? 1 : 0) + (d.lock ? 'L' : '') + (d.ghost ? 'G' : '') + (d.txt || '') + (d.col || ''); }).join(','),
-      g.draw ? g.draw.id : '', g.ind ? g.ind.ind.id : ''].join('|');
+      g.draw ? g.draw.id : '', g.ind ? g.ind.ind.id : '', J.hideAll('draw') ? 'D' : '', J.hideAll('ind') ? 'I' : ''].join('|');
   }
   function panelsIdx(p) { return J.panels().indexOf(p) + 1; }
 
@@ -41,7 +41,14 @@
     var p = J.active(); lastSig = sigOf(); list.innerHTML = '';
     if (!p) return;
     var g = J.getSel();
-    var h1 = el('h4'); h1.textContent = '지표 · 차트 ' + panelsIdx(p) + ' (' + p.cfg.s + ')'; list.appendChild(h1);
+    function head(txt, key, what) {
+      var h = el('h4', 'lyrhead'), sp = el('span'); sp.textContent = txt; h.appendChild(sp);
+      var b = el('button', 'lyrall' + (J.hideAll(key) ? ' on' : ''), J.hideAll(key) ? what + ' 전체 보이기' : what + ' 전체 숨기기'); b.type = 'button';
+      b.title = J.hideAll(key) ? '숨겨 둔 ' + what + '을(를) 다시 보입니다 (개별 숨김 설정은 그대로 유지돼요)' : what + ' 전체를 한 번에 숨깁니다 (개별 숨김 설정은 건드리지 않아요)';
+      b.onclick = function () { J.hideAll(key, !J.hideAll(key)); render(); };
+      h.appendChild(b); list.appendChild(h);
+    }
+    head('지표 · 차트 ' + panelsIdx(p) + ' (' + p.cfg.s + ')', 'ind', '지표');
     var inds = p.cfg.ind || [];
     if (!inds.length) list.appendChild(el('div', 'muted', '지표가 없습니다.'));
     inds.slice().reverse().forEach(function (ind) {
@@ -51,7 +58,7 @@
         function () { p.cfg.ind = p.cfg.ind.filter(function (x) { return x !== ind; }); if (g.ind && g.ind.ind === ind) J.selectInd(null, null); J.commitInd(p); },
         null, null, function () { J.SD && J.SD.openInd(p, ind); }));
     });
-    var h2 = el('h4'); h2.textContent = '그림 · ' + p.cfg.s + ' (같은 종목 차트에 모두 보임)'; list.appendChild(h2);
+    head('그림 · ' + p.cfg.s + ' (같은 종목 차트에 모두 보임)', 'draw', '그림');
     var ds = J.Draw.list(p.cfg.s);
     if (!ds.length) list.appendChild(el('div', 'muted', '그린 선이나 텍스트가 없습니다.'));
     ds.slice().reverse().forEach(function (d) {

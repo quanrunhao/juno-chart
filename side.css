@@ -415,3 +415,6 @@ details[open] > * { margin-top: 6px; }
 .scrscale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
 .scrsub { display: flex; gap: 10px; flex-wrap: wrap; } .scrchip { flex: 1; min-width: 96px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; } .scrchip span { color: var(--muted); } .scrchip b { font-size: 18px; } .scrchip small { color: var(--muted); }
 .scrmix { font-size: 13px; line-height: 1.6; background: var(--bg); border-radius: 10px; padding: 10px 12px; } .scrmix b { margin-right: 8px; }
+
+.lyrhead { display: flex; align-items: center; gap: 8px; } .lyrhead span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyrall { flex: none; font-size: 11px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; font-weight: 500; } .lyrall.on { background: var(--accent); border-color: var(--accent); color: #fff; }
