@@ -183,3 +183,4 @@ for tf in ('5', '15', '60', '240'):
         out.append(dict(err=round(r[0] * 100, 4), kind=r[1], p=r[2], per=r[3]))
     res[tf] = out
     json.dump(res, open('data/fit_cloud7.json', 'w'), ensure_ascii=False, indent=1)
+
