@@ -386,7 +386,7 @@
       lines: function (i) { var p = i.p; return [{ color: HB_UP, calc: function (d) { return hbLine(d, p, 'ma'); } }, { color: HB_UP, calc: function (d) { return hbLine(d, p, 'sh'); } }]; } },
     athbase: { label: 'ATH BASE (구름대 + 고래 표시)', group: 'overlay', color: '#43d17a',
       params: [P('m1', '초록 구름대 (분봉)', 1, 1440, 1, 5), P('m2', '주황 구름대 (분봉)', 1, 1440, 1, 15), P('m3', '파랑 구름대 (분봉)', 1, 1440, 1, 60), P('m4', '보라 구름대 (분봉)', 1, 1440, 1, 240),
-        P('len', '구름대 평균 길이(봉)', 2, 400, 1, 50),
+        P('len', '구름대 평균 길이(봉, 작을수록 들쭉날쭉)', 2, 400, 1, 12),
         P('sig', '정배열/역배열 전환 표시', 0, 1, 1, 1), P('wh', '고래(거래량 폭증) 표시', 0, 1, 1, 1), P('vl', '평균 거래량 기간', 2, 200, 1, 20), P('vm', '폭증 기준(평균의 몇 배)', 1, 20, 0.1, 3)],
       name: function (i) { return 'ATH BASE ' + [i.p.m1, i.p.m2, i.p.m3, i.p.m4].join('/'); },
       markers: function (ind, d) { return athBase(d, ind.p).mk; },
