@@ -1,0 +1,21 @@
+name: 구름대 길이 역산 2 (일회성)
+on:
+  push:
+    paths:
+      - scripts/fit_cloud2.py
+permissions:
+  contents: write
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install numpy
+      - run: python3 scripts/fit_cloud2.py
+      - name: 결과 저장
+        run: |
+          git config user.name "Juno Bot"
+          git config user.email "noreply@github.com"
+          git add data/fit_cloud2.json
+          git diff --cached --quiet || (git commit -m "구름대 역산 결과 2" && git pull --rebase -q && git push -q)
