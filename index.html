@@ -159,7 +159,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=12">
+<link rel="stylesheet" href="side.css?v=13">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -169,7 +169,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V012</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V013</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -188,8 +188,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script src="vendor/lightweight-charts.standalone.production.js?v=12"></script>
-<script src="indicators.js?v=12"></script>
+<script src="vendor/lightweight-charts.standalone.production.js?v=13"></script>
+<script src="indicators.js?v=13"></script>
 <script>
 (function () {
   'use strict';
@@ -363,6 +363,19 @@
     list: function (s) { return this.map[s] || (this.map[s] = []); },
     save: function () { store('juno.draw', this.map); this.ver++; if (window.__hist) window.__hist.rec(); },
     find: function (s, id) { var l = this.list(s); for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; },
+    // 종류별 기본 스타일 기억: 한 번 바꾼 색·굵기 등은 같은 종류의 새 그림에만 이어진다
+    SK: ['col', 'w', 'ls', 'tc', 'nb', 'nf', 'fc', 'fa', 'hb', 'hs', 'lv', 'mid', 'n'],
+    defs: store('juno.drawdef') || {},
+    remember: function (d) {
+      var o = {}, me = this; me.SK.forEach(function (k) { if (d[k] !== undefined) o[k] = JSON.parse(JSON.stringify(d[k])); });
+      me.defs[d.type] = o; store('juno.drawdef', me.defs);
+    },
+    forget: function (type) { delete this.defs[type]; store('juno.drawdef', this.defs); },
+    applyDef: function (d) {
+      var o = this.defs[d.type]; if (!o) return d;
+      for (var k in o) d[k] = JSON.parse(JSON.stringify(o[k]));
+      return d;
+    },
     remove: function (s, id) { var l = this.list(s); this.map[s] = l.filter(function (d) { return d.id !== id; }); this.save(); }
   };
   var tool = 'cursor';       // cursor | trend | ray | hline | vline | rect | fib
@@ -1367,6 +1380,7 @@
       if (tool === 'hline' || tool === 'vline' || tool === 'text') {
         var d1 = { id: newId(), type: tool, pts: [q] }, isTxt = tool === 'text';
         if (isTxt) d1.txt = '텍스트';
+        Draw.applyDef(d1);
         Draw.list(self.cfg.s).push(d1); sel = { s: self.cfg.s, id: d1.id }; if (isTxt) focusEditor = true; Draw.save(); setTool('cursor');
         return;
       }
@@ -1436,7 +1450,7 @@
       if (self.drag) { var m = self.drag.moved; self.drag = null; if (tool === 'cursor') { ov.style.pointerEvents = 'none'; ov.style.cursor = ''; } if (m) Draw.save(); else Draw.ver++; return; }
       if (creating && creating.panel === self && creating.d.type === 'brush') {
         var bd = creating.d; creating = null;
-        if (bd.pts.length >= 2) { Draw.list(self.cfg.s).push(bd); sel = { s: self.cfg.s, id: bd.id }; Draw.save(); } else Draw.ver++;
+        if (bd.pts.length >= 2) { Draw.applyDef(bd); Draw.list(self.cfg.s).push(bd); sel = { s: self.cfg.s, id: bd.id }; Draw.save(); } else Draw.ver++;
         return;
       }
       if (creating && creating.panel === self && creating.d.start) {
@@ -1488,6 +1502,7 @@
     var d = c.d; delete d.start;
     if (d.type === 'channel') { var pr = Math.abs(d.pts[1].p - d.pts[0].p); d.off = Math.max(pr * 0.5, d.pts[0].p * 0.003); d.n = 2; }
     if (d.pts[0].t === d.pts[1].t && d.pts[0].p === d.pts[1].p) { Draw.ver++; setTool('cursor'); return; }
+    Draw.applyDef(d);
     Draw.list(c.panel.cfg.s).push(d); sel = { s: c.panel.cfg.s, id: d.id };
     Draw.save(); setTool('cursor');
   }
@@ -1552,10 +1567,10 @@
     var isT = d.type === 'text', ti;
     box.appendChild(el('b', '', isT ? '텍스트' : '선 설정'));
     var cl = el('label', '', '색 '), ci = el('input'); ci.type = 'color'; ci.value = hex6(d.col || css('--accent'));
-    ci.oninput = function () { d.col = ci.value; Draw.save(); }; cl.appendChild(ci); box.appendChild(cl);
+    ci.oninput = function () { d.col = ci.value; Draw.remember(d); Draw.save(); }; cl.appendChild(ci); box.appendChild(cl);
     var wl = el('label', '', isT ? '크기 ' : '굵기 '), ws = el('select');
     [1, 2, 3, 4, 5].forEach(function (w) { var o = el('option', '', String(w)); o.value = w; ws.appendChild(o); });
-    ws.value = String(Math.round(d.w || 1.5)); ws.onchange = function () { d.w = +ws.value; Draw.save(); }; wl.appendChild(ws); box.appendChild(wl);
+    ws.value = String(Math.round(d.w || 1.5)); ws.onchange = function () { d.w = +ws.value; Draw.remember(d); Draw.save(); }; wl.appendChild(ws); box.appendChild(wl);
     var tl = el('label', '', '글자 '); ti = el('input'); ti.type = 'text'; ti.maxLength = 60; ti.placeholder = '선에 넣을 글자'; ti.value = d.txt || '';
     ti.oninput = function () { d.txt = ti.value; Draw.save(); };
     ti.onkeydown = function (e) { if (e.key === 'Enter' || e.key === 'Escape') { ti.blur(); } };
@@ -1563,11 +1578,11 @@
     if (d.type === 'channel') {
       var nl = el('label', '', '한쪽 선 개수 '), ns = el('select');
       [1, 2, 3, 4, 5, 6].forEach(function (v) { var o = el('option', '', String(v)); o.value = v; ns.appendChild(o); });
-      ns.value = String(d.n || 2); ns.onchange = function () { d.n = +ns.value; Draw.save(); }; nl.appendChild(ns); box.appendChild(nl);
+      ns.value = String(d.n || 2); ns.onchange = function () { d.n = +ns.value; Draw.remember(d); Draw.save(); }; nl.appendChild(ns); box.appendChild(nl);
     }
     if (d.type === 'rect') {
       var ml = el('label', '', '중앙선 '), mc = el('input'); mc.type = 'checkbox'; mc.checked = !!d.mid;
-      mc.onchange = function () { d.mid = mc.checked; Draw.save(); }; ml.appendChild(mc); box.appendChild(ml);
+      mc.onchange = function () { d.mid = mc.checked; Draw.remember(d); Draw.save(); }; ml.appendChild(mc); box.appendChild(ml);
     }
     var kl = el('label', '', '🔒 고정 '), kc = el('input'); kc.type = 'checkbox'; kc.checked = !!d.lock; kc.title = '고정하면 실수로 움직이거나 크기가 바뀌지 않습니다';
     kc.onchange = function () { d.lock = kc.checked; Draw.save(); }; kl.appendChild(kc); box.appendChild(kl);
@@ -1994,33 +2009,33 @@ document.getElementById('reload').onclick = function () {
   } catch (e) { go(); }
 };
 </script>
-<script src="side.js?v=12"></script>
-<script src="watch.js?v=12"></script>
-<script src="book.js?v=12"></script>
-<script src="screener.js?v=12"></script>
-<script src="alerts.js?v=12"></script>
-<script src="anomaly.js?v=12"></script>
-<script src="tree.js?v=12"></script>
-<script src="layers.js?v=12"></script>
-<script src="sync.js?v=12"></script>
-<script src="custom.js?v=12"></script>
-<script src="settings.js?v=12"></script>
-<script src="news.js?v=12"></script>
-<script src="econ.js?v=12"></script>
-<script src="insight.js?v=12"></script>
-<script src="briefing.js?v=12"></script>
-<script src="sectors.js?v=12"></script>
-<script src="fear.js?v=12"></script>
-<script src="dominance.js?v=12"></script>
-<script src="liq.js?v=12"></script>
-<script src="lev.js?v=12"></script>
-<script src="lab.js?v=12"></script>
-<script src="tf.js?v=12"></script>
-<script src="whale.js?v=12"></script>
-<script src="bookassist.js?v=12"></script>
-<script src="journal.js?v=12"></script>
-<script src="okx.js?v=12"></script>
-<script src="links.js?v=12"></script>
-<script src="bar.js?v=12"></script>
+<script src="side.js?v=13"></script>
+<script src="watch.js?v=13"></script>
+<script src="book.js?v=13"></script>
+<script src="screener.js?v=13"></script>
+<script src="alerts.js?v=13"></script>
+<script src="anomaly.js?v=13"></script>
+<script src="tree.js?v=13"></script>
+<script src="layers.js?v=13"></script>
+<script src="sync.js?v=13"></script>
+<script src="custom.js?v=13"></script>
+<script src="settings.js?v=13"></script>
+<script src="news.js?v=13"></script>
+<script src="econ.js?v=13"></script>
+<script src="insight.js?v=13"></script>
+<script src="briefing.js?v=13"></script>
+<script src="sectors.js?v=13"></script>
+<script src="fear.js?v=13"></script>
+<script src="dominance.js?v=13"></script>
+<script src="liq.js?v=13"></script>
+<script src="lev.js?v=13"></script>
+<script src="lab.js?v=13"></script>
+<script src="tf.js?v=13"></script>
+<script src="whale.js?v=13"></script>
+<script src="bookassist.js?v=13"></script>
+<script src="journal.js?v=13"></script>
+<script src="okx.js?v=13"></script>
+<script src="links.js?v=13"></script>
+<script src="bar.js?v=13"></script>
 </body>
 </html>

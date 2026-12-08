@@ -179,13 +179,13 @@
   var TYPE_NAMES = { trend: '추세선', ray: '연장선', hline: '수평선', vline: '수직선', rect: '사각형', fib: '피보나치 되돌림', text: '텍스트', measure: '자', brush: '브러시', channel: '평행 채널' };
   SD.openDraw = function (s, id) {
     var d = J.Draw.find(s, id); if (!d) return;
-    function apply() { J.Draw.save(); }
+    function apply() { J.Draw.remember(d); J.Draw.save(); }
     var accent = J.css('--accent');
     var spec = {
       title: (TYPE_NAMES[d.type] || '그림') + ' 설정',
       snapshot: function () { return JSON.stringify(d); },
       restore: function (snap) { restoreObj(d, snap); apply(); },
-      reset: function () { ['col', 'w', 'ls', 'tc', 'nb', 'nf', 'fc', 'fa', 'hb', 'hs', 'lv', 'mid', 'hideTf'].forEach(function (k) { delete d[k]; }); apply(); },
+      reset: function () { ['col', 'w', 'ls', 'tc', 'nb', 'nf', 'fc', 'fa', 'hb', 'hs', 'lv', 'mid', 'hideTf'].forEach(function (k) { delete d[k]; }); J.Draw.forget(d.type); J.Draw.save(); },
       tabs: [
         { name: '모양', render: function (b) {
           if (d.type === 'text') {
