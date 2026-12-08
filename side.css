@@ -399,3 +399,9 @@ details[open] > * { margin-top: 6px; }
 .levf input { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 8px 10px; font-size: 15px; width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums; } .levf small { color: var(--muted); font-size: 11px; }
 .levbar { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; } .levchart { width: 100%; height: 420px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
 .levres { display: flex; flex-direction: column; gap: 12px; }
+.tawrap { overflow-x: auto; } .tatab { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13px; }
+.tatab th { font-weight: 600; color: var(--muted); font-size: 12px; padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--line); }
+.tatab td { text-align: center; padding: 10px 6px; border-bottom: 1px solid var(--line); } .tatab td.tatf { font-weight: 600; text-align: left; }
+.tatab td small, .tatab .tasum small { color: var(--muted); font-size: 11px; } .tatab .tafoot td { border-bottom: 0; }
+.tadot { display: inline-block; width: 20px; height: 20px; border-radius: 50%; vertical-align: middle; }
+.tadot.bull { background: #3b82f6; } .tadot.bear { background: #ef4444; } .tadot.neu { background: #8884; }
