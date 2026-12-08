@@ -45,19 +45,24 @@ for r in c1:
     if a is None: agg[k] = [k, r[1], r[2], r[3], r[4], r[5]]
     else: a[1] = min(a[1], r[1]); a[2] = max(a[2], r[2]); a[4] = r[4]
 data['240'] = [agg[k] for k in sorted(agg)]
+def wma(v, n):
+    if len(v) < n: return None
+    w = list(range(1, n + 1)); return sum(x * y for x, y in zip(v[-n:], w)) / sum(w)
 fits = {}
 for name, (tf, thi, tlo) in TARGET.items():
     cs = [r for r in data[tf] if r[0] <= T]
-    H = [r[2] for r in cs]; L = [r[1] for r in cs]
-    rows = []
-    for kind, fn in (('SMA', sma), ('EMA', ema)):
-        for n in range(2, 700):
-            h = fn(H, n); l = fn(L, n)
-            if h is None or l is None: continue
-            e = abs(h - thi) / thi + abs(l - tlo) / tlo
-            rows.append((e, kind, n, round(h, 1), round(l, 1)))
-    rows.sort()
-    fits[name] = {'target': [thi, tlo], 'bars': len(cs), 'top': [dict(err=round(r[0] * 100, 3), kind=r[1], n=r[2], hi=r[3], lo=r[4]) for r in rows[:6]]}
+    src = {'high': [r[2] for r in cs], 'low': [r[1] for r in cs], 'close': [r[4] for r in cs], 'hl2': [(r[1] + r[2]) / 2 for r in cs], 'ohlc4': [(r[1] + r[2] + r[3] + r[4]) / 4 for r in cs]}
+    out = {'bars': len(cs), 'price': cs[-1][4]}
+    for lab, tv in (('위선', thi), ('아래선', tlo)):
+        rows = []
+        for sn, v in src.items():
+            for kind, fn in (('SMA', sma), ('EMA', ema), ('WMA', wma)):
+                for n in list(range(2, 400)) + list(range(400, min(len(v) - 1, 1800), 5)):
+                    x = fn(v, n)
+                    if x is None: continue
+                    rows.append((abs(x - tv) / tv, sn, kind, n, round(x, 1)))
+        rows.sort()
+        out[lab] = {'target': tv, 'top': [dict(err=round(r[0] * 100, 3), src=r[1], kind=r[2], n=r[3], val=r[4]) for r in rows[:8]]}
+    fits[name] = out
 res['fits'] = fits
 json.dump(res, open('data/fit_cloud.json', 'w'), ensure_ascii=False, indent=1)
-print(json.dumps(res, ensure_ascii=False, indent=1))
