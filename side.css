@@ -404,4 +404,4 @@ details[open] > * { margin-top: 6px; }
 .tatab td { text-align: center; padding: 10px 6px; border-bottom: 1px solid var(--line); } .tatab td.tatf { font-weight: 600; text-align: left; }
 .tatab td small, .tatab .tasum small { color: var(--muted); font-size: 11px; } .tatab .tafoot td { border-bottom: 0; }
 .tadot { display: inline-block; width: 20px; height: 20px; border-radius: 50%; vertical-align: middle; }
-.tadot.bull { background: #3b82f6; } .tadot.bear { background: #ef4444; } .tadot.neu { background: #8884; }
+.tadot.bull { background: #22c55e; } .tadot.bear { background: #ef4444; } .tadot.neu { background: #8884; }

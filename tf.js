@@ -74,7 +74,7 @@
   function render() {
     box.innerHTML = '';
     var h = el('div', 'inshead'), t = el('h2'); t.textContent = '지표분석'; h.appendChild(t); box.appendChild(h);
-    box.appendChild(Object.assign(el('div', 'muted'), { textContent: '불·베어 기준이 있는 지표들이 시간대마다 지금 어떤 상태인지 한눈에 보는 표예요. 파란 원은 불(오름), 빨간 원은 베어(내림), 회색은 중립이거나 아직 판단 전이에요. 원에 마우스를 올리면 몇 봉째 그 상태인지 나와요.' }));
+    box.appendChild(Object.assign(el('div', 'muted'), { textContent: '불·베어 기준이 있는 지표들이 시간대마다 지금 어떤 상태인지 한눈에 보는 표예요. 초록 원은 불(오름), 빨간 원은 베어(내림), 회색은 중립이거나 아직 판단 전이에요. 원에 마우스를 올리면 몇 봉째 그 상태인지 나와요.' }));
     var card = el('section', 'fsec'), row = el('div', 'levrow'); card.appendChild(row);
     var sym = el('input'); sym.value = CFG.sym; sym.setAttribute('list', 'ta-syms');
     sym.onchange = function () { CFG.sym = sym.value.trim().toUpperCase() || 'BTCUSDT'; sym.value = CFG.sym; save(); run(); };
