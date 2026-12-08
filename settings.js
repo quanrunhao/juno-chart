@@ -150,6 +150,7 @@
               L.hist ? null : (o.w || ind.w || 1), function (v) { o.w = v; apply(); },
               L.hist ? null : (o.d || 'solid'), function (v) { o.d = v; apply(); });
             b.appendChild(r);
+            if (!L.hist && J.SHAPE_LIST) { var sr = el('div', 'sdr sdshape'); sr.appendChild(el('span', 'sdl muted', '선 모양')); sr.appendChild(sel(J.SHAPE_LIST, o.s || 'line', function (v) { o.s = v; apply(); })); b.appendChild(sr); }
           });
           var fl = fillsOf();
           if (fl.length) {

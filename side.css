@@ -420,3 +420,6 @@ details[open] > * { margin-top: 6px; }
 
 .lyrhead { display: flex; align-items: center; gap: 8px; } .lyrhead span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lyrall { flex: none; font-size: 11px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; font-weight: 500; } .lyrall.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.sdshape { margin: -4px 0 8px; padding-left: 30px; gap: 8px; align-items: center; }
+.sdshape .sdsel { flex: 1; max-width: 100%; }

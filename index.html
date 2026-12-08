@@ -159,7 +159,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=10">
+<link rel="stylesheet" href="side.css?v=11">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -169,7 +169,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V010</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V011</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -188,8 +188,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script src="vendor/lightweight-charts.standalone.production.js?v=10"></script>
-<script src="indicators.js?v=10"></script>
+<script src="vendor/lightweight-charts.standalone.production.js?v=11"></script>
+<script src="indicators.js?v=11"></script>
 <script>
 (function () {
   'use strict';
@@ -798,6 +798,36 @@
   };
 
   // ----- indicators -----
+  // ----- 지표 선 모양 (설정 > 모양 > 선별 선택) -----
+  // t: L=선 A=영역 H=막대, brk=값이 비는 곳에서 끊기, lt=계단, pt=점 표시, nl=선 숨김(점만)
+  var SHAPES = {
+    line: { t: 'L' }, linebreak: { t: 'L', brk: 1 }, step: { t: 'L', lt: 1 }, stepbreak: { t: 'L', lt: 1, brk: 1 }, stepdiam: { t: 'L', lt: 1, pt: 1 },
+    hist: { t: 'H' }, cross: { t: 'L', pt: 1, nl: 1 }, area: { t: 'A' }, areabreak: { t: 'A', brk: 1 }, columns: { t: 'H' }, circles: { t: 'L', pt: 1, nl: 1 }
+  };
+  var SHAPE_LIST = [['line', '라인'], ['linebreak', '라인 브레이크'], ['step', '스텝 라인'], ['stepbreak', '브레이크가 있는 스텝 라인'], ['stepdiam', '다이어몬드와 함께 발맞추기'],
+    ['hist', '막대그래프'], ['cross', '크로스'], ['area', '영역'], ['areabreak', '영역 브레이크'], ['columns', '컬럼'], ['circles', '서클']];
+  function alphaOf(c, a) {
+    var m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return c;
+    var v = parseInt(m[1], 16); return 'rgba(' + (v >> 16) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + a + ')';
+  }
+  function shapeOpts(L, o, ind) {      // 새 시리즈를 만들 때 쓸 옵션
+    var sh = SHAPES[o.s] || SHAPES.line, base = L.opt || {}, col = o.c || L.color, w = o.w || ind.w || 1;
+    var op = { priceScaleId: base.priceScaleId, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+    if (base.priceFormat) op.priceFormat = base.priceFormat;
+    if (base.autoscaleInfoProvider) op.autoscaleInfoProvider = base.autoscaleInfoProvider;
+    if (sh.t === 'L') { op.color = col; op.lineWidth = w; op.lineType = sh.lt ? 1 : 0; op.lineVisible = !sh.nl; op.pointMarkersVisible = !!sh.pt; op.pointMarkersRadius = sh.nl ? 3 : 4; }
+    else if (sh.t === 'A') { op.lineColor = col; op.topColor = alphaOf(col, 0.35); op.bottomColor = alphaOf(col, 0); op.lineWidth = w; }
+    else { op.color = col; }
+    return op;
+  }
+  function swapShape(panel, L, o, ind) {
+    var sh = SHAPES[o.s]; if (!sh) return;
+    var op = shapeOpts(L, o, ind), ns;
+    panel.chart.removeSeries(L.series);
+    ns = sh.t === 'A' ? panel.chart.addAreaSeries(op) : sh.t === 'H' ? panel.chart.addHistogramSeries(op) : panel.chart.addLineSeries(op);
+    if (L.lv) L.lv.forEach(function (lv) { ns.createPriceLine({ price: lv, color: '#888a', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' }); });
+    L.series = ns; L.kind = sh.t; L.brk = !!sh.brk; L.flat = sh.t === 'A' ? true : L.flat;
+  }
   function indLines(def, ind) {          // 선 이름 목록
     var n = def && def.names; return typeof n === 'function' ? n(ind) : (n || null);
   }
@@ -816,7 +846,7 @@
       function add(color, calc, off, width) {
         var s = self.chart.addLineSeries({ color: color, lineWidth: width || ind.w || 1, priceLineVisible: false,
           lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: function () { return null; } });
-        g.lines.push({ series: s, calc: calc, off: off || 0, color: color, pts: [] });
+        g.lines.push({ series: s, calc: calc, off: off || 0, color: color, pts: [], opt: { priceScaleId: 'right', autoscaleInfoProvider: function () { return null; } } });
       }
       if (def) {
         var sub = def.group === 'sub', sid = null;
@@ -830,8 +860,9 @@
             var s;
             if (ln.kind === 'hist') s = self.chart.addHistogramSeries(opt);
             else { opt.color = ln.color; opt.lineWidth = ind.w || 1; s = self.chart.addLineSeries(opt); }
-            if (def.range) s.applyOptions({ autoscaleInfoProvider: function () { return { priceRange: { minValue: def.range[0], maxValue: def.range[1] } }; } });
-            g.lines.push({ series: s, calc: ln.calc, off: ln.off || 0, color: ln.color, pts: [], isD: true, hist: ln.kind === 'hist' });
+            var aip = null;
+            if (def.range) { aip = function () { return { priceRange: { minValue: def.range[0], maxValue: def.range[1] } }; }; s.applyOptions({ autoscaleInfoProvider: aip }); }
+            g.lines.push({ series: s, calc: ln.calc, off: ln.off || 0, color: ln.color, pts: [], isD: true, hist: ln.kind === 'hist', lv: made ? null : (def.levels || null), opt: { priceScaleId: sid, priceFormat: opt.priceFormat, autoscaleInfoProvider: aip || undefined } });
             if (!made) {
               made = true;
               (def.levels || []).forEach(function (lv) { s.createPriceLine({ price: lv, color: '#888a', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' }); });
@@ -842,7 +873,7 @@
           def.lines(ind).forEach(function (ln) {
             var s = self.chart.addLineSeries({ color: ln.color, lineWidth: ind.w || 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
               lineVisible: ln.kind !== 'points', pointMarkersVisible: ln.kind === 'points', pointMarkersRadius: 2, autoscaleInfoProvider: function () { return null; } });
-            g.lines.push({ series: s, calc: ln.calc, off: ln.off || 0, color: ln.color, pts: [], isD: true });
+            g.lines.push({ series: s, calc: ln.calc, off: ln.off || 0, color: ln.color, pts: [], isD: true, opt: { priceScaleId: 'right', autoscaleInfoProvider: function () { return null; } } });
           });
         }
       } else if (ind.type === 'ma') add(ind.color, function (c) { return MA_FN[p.kind](c, p.len); });
@@ -855,11 +886,12 @@
       // 설정 창에서 고른 선별 켜기/끄기, 색, 굵기, 선 종류
       g.lines.forEach(function (L, li) {
         var o = ind.ls && ind.ls[li]; if (!o) return;
+        if (o.s && o.s !== 'line' && !L.hist) swapShape(self, L, o, ind);
         var op = {};
         if (o.v === false) op.visible = false;
-        if (o.c) { op.color = o.c; L.color = o.c; L.flat = true; }
-        if (o.w && !L.hist) op.lineWidth = o.w;
-        if (o.d) op.lineStyle = o.d === 'dash' ? 2 : o.d === 'dot' ? 1 : 0;
+        if (o.c) { if (L.kind === 'A') { op.lineColor = o.c; op.topColor = alphaOf(o.c, 0.35); op.bottomColor = alphaOf(o.c, 0); } else op.color = o.c; L.color = o.c; L.flat = true; }
+        if (o.w && !L.hist && L.kind !== 'H') op.lineWidth = o.w;
+        if (o.d && L.kind !== 'H' && L.kind !== 'A') op.lineStyle = o.d === 'dash' ? 2 : o.d === 'dot' ? 1 : 0;
         if (Object.keys(op).length) L.series.applyOptions(op);
         L.off = (L.off || 0);
       });
@@ -880,13 +912,14 @@
         if (n) {
           var arr = L.isD ? L.calc(D) : L.calc(close, vol, hl2), cols = null;
           if (arr && !Array.isArray(arr)) { cols = arr.c; arr = arr.v; }
-          for (var k = 0; k < n; k++) if (arr[k] != null) {
+          for (var k = 0; k < n; k++) {
+            if (arr[k] == null) { if (L.brk) pts.push({ time: tAt(k + L.off) }); continue; }
             var pt = { time: tAt(k + L.off), value: arr[k] };
             if (cols && cols[k] && !L.flat) pt.color = cols[k];
             pts.push(pt);
           }
         }
-        L.series.setData(pts); L.pts = pts;
+        L.series.setData(pts); L.pts = L.brk ? pts.filter(function (q) { return q.value != null; }) : pts;
       });
     });
     this.applyIndExtras(D, tAt); this.sig = '';
@@ -1846,6 +1879,7 @@
     selectDraw: function (s, id) { sel = id ? { s: s, id: id } : null; if (id && selInd) { selInd = null; panels.forEach(function (q) { q.legKey = ''; }); } Draw.ver++; },
     selectInd: function (p, ind) { selInd = { panel: p, ind: ind }; if (ind && sel) { sel = null; Draw.ver++; } panels.forEach(function (q) { q.legKey = ''; q.setIndLegend(null); }); },
     deleteDraw: function (s, id) { if (sel && sel.id === id) sel = null; Draw.remove(s, id); Draw.ver++; },
+    SHAPE_LIST: SHAPE_LIST,
     commitInd: function (p) { commit(p, !!indOpen); },
     hideAll: function (k, v) { if (v === undefined) return !!HideAll[k]; HideAll[k] = !!v; store('juno.hideall', HideAll); if (k === 'ind') panels.forEach(function (p) { commit(p, false); }); else Draw.ver++; },
     showInd: showInd, showTpl: showTpl, on: function (e, f) { Bus.on(e, f); }, emit: function (e, a) { Bus.emit(e, a); }
@@ -1898,33 +1932,33 @@ document.getElementById('reload').onclick = function () {
   } catch (e) { go(); }
 };
 </script>
-<script src="side.js?v=10"></script>
-<script src="watch.js?v=10"></script>
-<script src="book.js?v=10"></script>
-<script src="screener.js?v=10"></script>
-<script src="alerts.js?v=10"></script>
-<script src="anomaly.js?v=10"></script>
-<script src="tree.js?v=10"></script>
-<script src="layers.js?v=10"></script>
-<script src="sync.js?v=10"></script>
-<script src="custom.js?v=10"></script>
-<script src="settings.js?v=10"></script>
-<script src="news.js?v=10"></script>
-<script src="econ.js?v=10"></script>
-<script src="insight.js?v=10"></script>
-<script src="briefing.js?v=10"></script>
-<script src="sectors.js?v=10"></script>
-<script src="fear.js?v=10"></script>
-<script src="dominance.js?v=10"></script>
-<script src="liq.js?v=10"></script>
-<script src="lev.js?v=10"></script>
-<script src="lab.js?v=10"></script>
-<script src="tf.js?v=10"></script>
-<script src="whale.js?v=10"></script>
-<script src="bookassist.js?v=10"></script>
-<script src="journal.js?v=10"></script>
-<script src="okx.js?v=10"></script>
-<script src="links.js?v=10"></script>
-<script src="bar.js?v=10"></script>
+<script src="side.js?v=11"></script>
+<script src="watch.js?v=11"></script>
+<script src="book.js?v=11"></script>
+<script src="screener.js?v=11"></script>
+<script src="alerts.js?v=11"></script>
+<script src="anomaly.js?v=11"></script>
+<script src="tree.js?v=11"></script>
+<script src="layers.js?v=11"></script>
+<script src="sync.js?v=11"></script>
+<script src="custom.js?v=11"></script>
+<script src="settings.js?v=11"></script>
+<script src="news.js?v=11"></script>
+<script src="econ.js?v=11"></script>
+<script src="insight.js?v=11"></script>
+<script src="briefing.js?v=11"></script>
+<script src="sectors.js?v=11"></script>
+<script src="fear.js?v=11"></script>
+<script src="dominance.js?v=11"></script>
+<script src="liq.js?v=11"></script>
+<script src="lev.js?v=11"></script>
+<script src="lab.js?v=11"></script>
+<script src="tf.js?v=11"></script>
+<script src="whale.js?v=11"></script>
+<script src="bookassist.js?v=11"></script>
+<script src="journal.js?v=11"></script>
+<script src="okx.js?v=11"></script>
+<script src="links.js?v=11"></script>
+<script src="bar.js?v=11"></script>
 </body>
 </html>
