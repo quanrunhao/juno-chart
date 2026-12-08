@@ -30,13 +30,10 @@ TARGET = {'초록(5분)': ('5', 47988.7, 47819.6), '주황(15분)': ('15', 50439
 res = {'now': datetime.datetime.utcnow().isoformat()}
 c1 = candles(3600, 1900)
 res['n1h'] = len(c1)
-# 화면의 1시간봉(시 47585.1 · 고 47635.6 · 저 47440.1)과 가장 닮은 봉을 찾아 그 시각(+17분)을 기준 시점 T로 쓴다
-best = None
-for r in c1[-80:]:
-    err = abs(r[3] - 47585.1) + abs(r[2] - 47635.6) + abs(r[1] - 47440.1)
-    if best is None or err < best[0]: best = (err, r[0])
-res['match'] = {'err': best[0], 'time': best[1], 'iso': datetime.datetime.utcfromtimestamp(best[1]).isoformat()}
-T = best[1] + 17 * 60
+# 화면 시각: 1시간봉 시가 47585.1, 남은 시간 43:03 → UTC 2026-12-08 08:00 봉의 17분째 (08:17)
+T = int(datetime.datetime(2026, 12, 8, 8, 17, tzinfo=datetime.timezone.utc).timestamp())
+c8 = [r for r in c1 if r[0] == T - 17 * 60]
+res['match'] = {'coinbase_0800': c8[0] if c8 else None, 'screen': {'open': 47585.1, 'high': 47635.6, 'low': 47440.1}}
 def bars_upto(cs, gran, T):
     return [r for r in cs if r[0] <= T]
 data = {'5': candles(300, 2200), '15': candles(900, 2200), '60': c1}
