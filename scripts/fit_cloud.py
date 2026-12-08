@@ -51,18 +51,14 @@ def wma(v, n):
 fits = {}
 for name, (tf, thi, tlo) in TARGET.items():
     cs = [r for r in data[tf] if r[0] <= T]
-    src = {'high': [r[2] for r in cs], 'low': [r[1] for r in cs], 'close': [r[4] for r in cs], 'hl2': [(r[1] + r[2]) / 2 for r in cs], 'ohlc4': [(r[1] + r[2] + r[3] + r[4]) / 4 for r in cs]}
-    out = {'bars': len(cs), 'price': cs[-1][4]}
-    for lab, tv in (('위선', thi), ('아래선', tlo)):
-        rows = []
-        for sn, v in src.items():
-            for kind, fn in (('SMA', sma), ('EMA', ema), ('WMA', wma)):
-                for n in list(range(2, 400)) + list(range(400, min(len(v) - 1, 1800), 5)):
-                    x = fn(v, n)
-                    if x is None: continue
-                    rows.append((abs(x - tv) / tv, sn, kind, n, round(x, 1)))
-        rows.sort()
-        out[lab] = {'target': tv, 'top': [dict(err=round(r[0] * 100, 3), src=r[1], kind=r[2], n=r[3], val=r[4]) for r in rows[:8]]}
-    fits[name] = out
+    H = [r[2] for r in cs]; L = [r[1] for r in cs]
+    rows = []
+    for kind, fn in (('SMA', sma), ('EMA', ema), ('WMA', wma)):
+        for n in range(2, min(len(H) - 1, 2300)):
+            h = fn(H, n); l = fn(L, n)
+            if h is None or l is None: continue
+            rows.append((abs(h - thi) / thi + abs(l - tlo) / tlo, kind, n, round(h, 1), round(l, 1)))
+    rows.sort()
+    fits[name] = {'target': [thi, tlo], 'bars': len(cs), 'top': [dict(err=round(r[0] * 100, 3), kind=r[1], n=r[2], hi=r[3], lo=r[4]) for r in rows[:8]], 'byKind': {k: min([dict(err=round(r[0] * 100, 3), n=r[2], hi=r[3], lo=r[4]) for r in rows if r[1] == k], key=lambda x: x['err']) for k in ('SMA', 'EMA', 'WMA')}}
 res['fits'] = fits
 json.dump(res, open('data/fit_cloud.json', 'w'), ensure_ascii=False, indent=1)
