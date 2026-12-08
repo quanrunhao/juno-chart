@@ -2,7 +2,7 @@
    마감된 봉만 쓴다(아직 진행 중인 봉은 뺀다). 파란 원 = 불(오름), 빨간 원 = 베어(내림), 회색 = 아직 모름/중립. */
 (function () {
   'use strict';
-  var J = window.Juno, el = J.el, box, grid, stamp, busy = false, timer = null, shown = false;
+  var J = window.Juno, el = J.el, box, grid, scoreBox, stamp, busy = false, timer = null, shown = false;
   var TFROWS = [['5분', '5', 300], ['15분', '15', 900], ['1시간', '60', 3600], ['4시간', '240', 14400], ['일', 'D', 86400]];
   var S = J.store('juno.ta') || {}, CFG = { sym: S.sym || 'BTCUSDT' };
   function save() { J.store('juno.ta', CFG); }
@@ -27,6 +27,48 @@
     var s = el('span', 'tadot ' + (v > 0 ? 'bull' : v < 0 ? 'bear' : 'neu')); s.title = tip; return s;
   }
   function since(arr) { var n = arr.length - 1, v = arr[n], k = 0; if (!v) return 0; while (n - k >= 0 && arr[n - k] === v) k++; return k; }
+  // ---------- 점수 ----------
+  // 시간대가 클수록 영향이 크다: 5분 1 · 15분 2 · 1시간 3 · 4시간 5 · 일 8. 지표는 모두 같은 비중. 불 +, 베어 -, 중립 0 → 0~100점으로 환산(50 = 균형)
+  var WT = { '5': 1, '15': 2, '60': 3, '240': 5, 'D': 8 };
+  var BANDS = [
+    [80, '강한 상승', 'up2', '큰 시간대까지 대부분 불이에요. 추세는 확실하지만 이미 많이 오른 구간일 수 있어서 추격 진입은 조심해야 해요.'],
+    [60, '상승 우세', 'up1', '불이 많지만 일부 시간대는 쉬는 중이에요. 눌림이 나올 때 상승 방향으로 보는 구간이에요.'],
+    [40, '혼조·중립', 'mid', '불과 베어가 섞여 방향이 없어요. 횡보하거나 방향이 바뀌는 중일 수 있어서 진입을 줄이는 구간이에요.'],
+    [20, '하락 우세', 'dn1', '베어가 많아요. 반등이 나와도 짧게 끝날 수 있어요.'],
+    [0, '강한 하락', 'dn2', '큰 시간대까지 대부분 베어예요. 추세는 확실하지만 과하게 빠진 뒤의 반등이 나올 수 있어요.']
+  ];
+  function band(sc) { for (var i = 0; i < BANDS.length; i++) if (sc >= BANDS[i][0]) return BANDS[i]; return BANDS[BANDS.length - 1]; }
+  function score(res, keys) {
+    var net = 0, max = 0;
+    keys.forEach(function (k) { var r = res[k]; if (!r) return; IND.forEach(function (x) { var a = r.st[x.id]; if (!a) return; max += WT[k]; net += WT[k] * a[a.length - 1]; }); });
+    return max ? 50 + 50 * net / max : null;
+  }
+  function buildScore(res) {
+    scoreBox.innerHTML = '';
+    var all = score(res, ['5', '15', '60', '240', 'D']); if (all == null) return;
+    var sh = score(res, ['5', '15', '60']), lg = score(res, ['240', 'D']), b = band(all);
+    var h = el('div', 'fhead'), t = el('h3'); t.textContent = '종합 점수'; h.appendChild(t); var sm = el('small'); sm.textContent = '시간대가 클수록 점수에 더 크게 반영돼요 (5분 1 · 15분 2 · 1시간 3 · 4시간 5 · 일 8)'; h.appendChild(sm); scoreBox.appendChild(h);
+    var top = el('div', 'scrtop'), big = el('div', 'scrbig ' + b[2]); big.innerHTML = Math.round(all) + '<small>점</small>'; top.appendChild(big);
+    var lab = el('div', 'scrlab'); lab.innerHTML = '<b>' + b[1] + '</b><span>' + b[3] + '</span>'; top.appendChild(lab); scoreBox.appendChild(top);
+    var bar = el('div', 'scrbar'); BANDS.slice().reverse().forEach(function (x) { var seg = el('i', x[2]); bar.appendChild(seg); });
+    var mk = el('em'); mk.style.left = Math.max(1, Math.min(99, all)) + '%'; bar.appendChild(mk); scoreBox.appendChild(bar);
+    var sc = el('div', 'scrscale'); sc.innerHTML = '<span>0 강한 하락</span><span>50</span><span>100 강한 상승</span>'; scoreBox.appendChild(sc);
+    var sub = el('div', 'scrsub');
+    function chip(name, v) { var c = el('div', 'scrchip'), bb = v == null ? null : band(v); c.innerHTML = '<span>' + name + '</span><b' + (bb ? ' class="' + bb[2] + '"' : '') + '>' + (v == null ? '-' : Math.round(v) + '점') + '</b><small>' + (bb ? bb[1] : '') + '</small>'; return c; }
+    [['5분', '5'], ['15분', '15'], ['1시간', '60'], ['4시간', '240'], ['일', 'D']].forEach(function (x) { sub.appendChild(chip(x[0], score(res, [x[1]]))); });
+    scoreBox.appendChild(sub);
+    var mix = el('div', 'scrmix'), msg;
+    if (sh != null && lg != null) {
+      if (sh >= 60 && lg <= 40) msg = '단기는 강세인데 장기는 약세예요. 하락 속의 반등일 가능성이 있어서 장기 방향이 바뀌었는지 확인이 필요해요.';
+      else if (sh <= 40 && lg >= 60) msg = '장기는 강세인데 단기는 약세예요. 상승 속의 조정(눌림)일 수 있어요. 단기가 다시 불로 돌아서는지 보는 구간이에요.';
+      else if (sh >= 60 && lg >= 60) msg = '단기와 장기가 모두 강세예요. 방향이 일치해서 추세가 가장 믿을 만한 구간이에요.';
+      else if (sh <= 40 && lg <= 40) msg = '단기와 장기가 모두 약세예요. 방향이 일치해서 하락 추세가 가장 뚜렷한 구간이에요.';
+      else msg = '단기와 장기의 방향이 뚜렷하게 갈리지 않아요. 한쪽으로 쏠릴 때까지 지켜보는 구간이에요.';
+      mix.innerHTML = '<b>단기·장기 비교</b> 단기(5분·15분·1시간) ' + Math.round(sh) + '점 · 장기(4시간·일) ' + Math.round(lg) + '점<br>' + msg;
+    }
+    scoreBox.appendChild(mix);
+    var nt = el('div', 'muted'); nt.textContent = '지금 추세가 어느 쪽인지를 보여주는 점수예요. 앞으로의 방향을 예측하지는 않고, 점수대별 설명은 일반적인 해석이에요. 지표가 모두 추세를 따라가는 종류라 서로 비슷하게 움직여요.'; scoreBox.appendChild(nt);
+  }
   function build(res) {
     grid.innerHTML = '';
     var tb = el('table', 'tatab'), hd = el('tr'), th = el('th'); th.textContent = '시간대'; hd.appendChild(th);
@@ -53,6 +95,7 @@
     tot.forEach(function (t) { var td = el('td'); td.appendChild(dot(t[0] > t[1] ? 1 : t[1] > t[0] ? -1 : 0, '불 ' + t[0] + ' · 베어 ' + t[1])); var s = el('small'); s.textContent = ' ' + t[0] + ':' + t[1]; td.appendChild(s); fr.appendChild(td); });
     fr.appendChild(el('td')); tb.appendChild(fr);
     var wrap = el('div', 'tawrap'); wrap.appendChild(tb); grid.appendChild(wrap);
+    buildScore(res);
     stamp.textContent = CFG.sym + ' · 마감된 봉 기준 · ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 갱신';
   }
   function run() {
@@ -85,6 +128,7 @@
     grid = el('div'); card.appendChild(grid);
     var lg = el('div', 'muted'); lg.innerHTML = '<span class="tadot bull"></span> 불 &nbsp; <span class="tadot bear"></span> 베어 &nbsp; <span class="tadot neu"></span> 중립/판단 전 &nbsp;·&nbsp; 마감된 봉만 쓰고, 진행 중인 봉은 뺐어요. 지표 설정값은 차트 기본값과 같아요.';
     card.appendChild(lg); box.appendChild(card);
+    scoreBox = el('section', 'fsec'); box.appendChild(scoreBox);
   }
   J.insight.register('ta', { label: '지표분석', order: 75, mount: function (c) { box = el('div', 'inswrap'); c.appendChild(box); render(); }, onShow: function () { shown = true; run(); if (!timer) timer = setInterval(function () { if (document.hidden) return; var p = box && box.offsetParent; if (p) run(); }, 60000); } });
 })();

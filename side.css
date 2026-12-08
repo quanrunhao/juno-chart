@@ -405,3 +405,13 @@ details[open] > * { margin-top: 6px; }
 .tatab td small, .tatab .tasum small { color: var(--muted); font-size: 11px; } .tatab .tafoot td { border-bottom: 0; }
 .tadot { display: inline-block; width: 20px; height: 20px; border-radius: 50%; vertical-align: middle; }
 .tadot.bull { background: #22c55e; } .tadot.bear { background: #ef4444; } .tadot.neu { background: #8884; }
+
+.scrtop { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; } .scrbig { font-size: 56px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; } .scrbig small { font-size: 18px; font-weight: 600; margin-left: 4px; }
+.scrlab { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 220px; } .scrlab b { font-size: 18px; } .scrlab span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.scrbig.up2, .scrchip b.up2 { color: #16a34a; } .scrbig.up1, .scrchip b.up1 { color: #22c55e; } .scrbig.mid, .scrchip b.mid { color: #9a9a9a; } .scrbig.dn1, .scrchip b.dn1 { color: #f87171; } .scrbig.dn2, .scrchip b.dn2 { color: #dc2626; }
+.scrbar { position: relative; display: flex; height: 14px; border-radius: 7px; overflow: visible; margin-top: 6px; } .scrbar i { flex: 1; } .scrbar i:first-child { border-radius: 7px 0 0 7px; } .scrbar i:last-of-type { border-radius: 0 7px 7px 0; }
+.scrbar i.dn2 { background: #dc2626; } .scrbar i.dn1 { background: #f87171; } .scrbar i.mid { background: #9a9a9a88; } .scrbar i.up1 { background: #22c55e; } .scrbar i.up2 { background: #16a34a; }
+.scrbar em { position: absolute; top: -5px; width: 4px; height: 24px; margin-left: -2px; background: var(--fg); border-radius: 2px; box-shadow: 0 0 0 2px var(--panel); }
+.scrscale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.scrsub { display: flex; gap: 10px; flex-wrap: wrap; } .scrchip { flex: 1; min-width: 96px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; } .scrchip span { color: var(--muted); } .scrchip b { font-size: 18px; } .scrchip small { color: var(--muted); }
+.scrmix { font-size: 13px; line-height: 1.6; background: var(--bg); border-radius: 10px; padding: 10px 12px; } .scrmix b { margin-right: 8px; }
