@@ -101,6 +101,14 @@
   .rpbar { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 8; display: none; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 5px 8px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.3); white-space: nowrap; }
   .rpbar button, .rpbar select { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 3px 9px; font: inherit; cursor: pointer; }
   .rpbar .rpmsg { color: var(--muted); }
+  .rptr { position: absolute; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 8; display: none; flex-direction: column; align-items: stretch; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.3); min-width: 300px; }
+  .rptr .trow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rptr select { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; font: inherit; }
+  .rptr .tbtns { display: flex; gap: 6px; }
+  .rptr .tbtns button { flex: 1; border: 0; border-radius: 6px; padding: 8px 0; font: inherit; font-weight: 700; cursor: pointer; color: #fff; }
+  .rptr .tl { background: #089981; } .rptr .ts { background: #f23645; } .rptr .tm { background: #5d6673; flex: .8 !important; }
+  .rptr .tbtns button:disabled { opacity: .3; cursor: default; }
+  .rptr .up { color: #089981; font-weight: 700; } .rptr .dn { color: #f23645; font-weight: 700; }
   .cwrap.rppick, .cwrap.rppick canvas { cursor: crosshair !important; }
   .vz { position: absolute; right: 70px; bottom: 34px; z-index: 6; display: flex; gap: 2px; opacity: .55; }
   .vz:hover { opacity: 1; }
@@ -165,7 +173,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=17">
+<link rel="stylesheet" href="side.css?v=18">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -175,7 +183,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V017</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V018</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -194,8 +202,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script src="vendor/lightweight-charts.standalone.production.js?v=17"></script>
-<script src="indicators.js?v=17"></script>
+<script src="vendor/lightweight-charts.standalone.production.js?v=18"></script>
+<script src="indicators.js?v=18"></script>
 <script>
 (function () {
   'use strict';
@@ -506,8 +514,8 @@
     this.logBtn = el('button', '', 'L'); this.logBtn.type = 'button'; this.logBtn.title = '로그 스케일 켜기 / 끄기';
     this.logBtn.onclick = function () { self.cfg.log = !self.cfg.log; saveState(); self.applyLog(); };
     vz.appendChild(this.logBtn);
-    this.msg = el('div', 'msg'); this.rpBar = el('div', 'rpbar');
-    wrap.appendChild(this.chartDiv); wrap.appendChild(this.ov); wrap.appendChild(this.legend); wrap.appendChild(this.legend2); wrap.appendChild(vz); wrap.appendChild(this.rpBar); wrap.appendChild(this.msg);
+    this.msg = el('div', 'msg'); this.rpBar = el('div', 'rpbar'); this.rpTr = el('div', 'rptr');
+    wrap.appendChild(this.chartDiv); wrap.appendChild(this.ov); wrap.appendChild(this.legend); wrap.appendChild(this.legend2); wrap.appendChild(vz); wrap.appendChild(this.rpTr); wrap.appendChild(this.rpBar); wrap.appendChild(this.msg);
     root.appendChild(head); root.appendChild(wrap);
     $('grid').appendChild(root);
 
@@ -790,6 +798,7 @@
     var self = this; if (!this.data.length) return;
     this.rpPicking = true; this.wrap.classList.add('rppick'); this.rpBtn.classList.add('on');
     this.rpBar.innerHTML = '<span class="rpmsg">시작할 봉을 클릭하세요 (Esc 취소)</span>'; this.rpBar.style.display = 'flex';
+    var rb = el('button', '', '\uD83C\uDFB2 랜덤'); rb.type = 'button'; rb.onclick = function () { self.rpRandom(); }; this.rpBar.appendChild(rb);
     this.rpPickFn = function (e) {
       if (e.target.closest && e.target.closest('.rpbar, .vz, .legend2')) return;
       e.preventDefault(); e.stopPropagation();
@@ -805,8 +814,9 @@
     var self = this;
     if (this.rpPickFn) { this.wrap.removeEventListener('pointerdown', this.rpPickFn, true); this.rpPickFn = null; }
     this.rpPicking = false; this.wrap.classList.remove('rppick');
-    this.rp = { all: this.data.slice(), i: i, timer: null, speed: 500 };
-    this.data = this.rp.all.slice(0, i + 1);
+    var src = this.rp ? this.rp.all : this.data.slice(); if (this.rp) this.rpPause();
+    this.rpTradeClear(); this.rp = { all: src, i: i, timer: null, speed: 500, trOn: false, tr: { bal: 100, pos: null } };
+    this.data = this.rp.all.slice(0, i + 1); this.rpTr.style.display = 'none';
     this.candles.setData(this.data); this.setVolume(); this.indDirty = true; this.setLegend(this.data[i]);
     this.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, i - 120), to: i + 12 });
     this.rpBtn.classList.add('on'); this.rpBtn.textContent = '\u23F9 리플레이 끝내기';
@@ -816,10 +826,81 @@
     var sp = el('select'); RP_SPEEDS.forEach(function (v) { var o = el('option', '', v[0]); o.value = v[1]; sp.appendChild(o); }); sp.value = '500';
     sp.onchange = function () { self.rp.speed = +sp.value; if (self.rp.timer) { self.rpPause(); self.rpPlay(); } };
     this.rpInfo = el('span', 'rpmsg', '');
+    var tb = el('button', '', '\uD83D\uDCB0 신속매매'); tb.type = 'button'; tb.title = '가상 100달러로 롱/숏 연습'; tb.onclick = function () { self.rp.trOn = !self.rp.trOn; self.rpTradeUI(); };
+    var rd = el('button', '', '\uD83C\uDFB2 랜덤'); rd.type = 'button'; rd.title = '차트 안의 무작위 시점에서 다시 시작'; rd.onclick = function () { self.rpRandom(); };
     var ex = el('button', '', '\u2715 끝내기'); ex.type = 'button'; ex.onclick = function () { self.rpEnd(); };
-    [this.rpPlayBtn, nx, sp, this.rpInfo, ex].forEach(function (n) { bar.appendChild(n); });
+    [this.rpPlayBtn, nx, sp, tb, rd, this.rpInfo, ex].forEach(function (n) { bar.appendChild(n); });
     bar.style.display = 'flex'; this.rpUpdate();
   };
+
+  // ----- 랜덤 시작 / 가상 신속매매 -----
+  Panel.prototype.rpRandom = function () {
+    var all = this.rp ? this.rp.all : this.data, n = all.length;
+    if (n < 60) { this.rpBar.insertAdjacentHTML('beforeend', '<span class="rpmsg">봉이 너무 적어요</span>'); return; }
+    var lo = Math.min(100, Math.floor(n * 0.3)), hi = n - 1 - Math.min(40, Math.floor(n * 0.1));
+    var i = lo + Math.floor(Math.random() * Math.max(1, hi - lo));
+    if (!this.rp) { this.rp = null; }
+    if (this.rpPickFn) { this.wrap.removeEventListener('pointerdown', this.rpPickFn, true); this.rpPickFn = null; }
+    this.rpStart(i);
+  };
+  var LEVS = [1, 3, 5, 10, 25, 50, 100], FEE = 0.00055;
+  function usd(v) { return '$' + v.toFixed(2); }
+  Panel.prototype.rpTradeClear = function () {
+    if (this.rp && this.rp.tl) { try { this.candles.removePriceLine(this.rp.tl); } catch (e) {} this.rp.tl = null; }
+  };
+  Panel.prototype.rpEquity = function (price) {
+    var t = this.rp.tr, q = t.pos; if (!q) return t.bal;
+    return t.bal + q.size * q.dir * (price / q.entry - 1);
+  };
+  Panel.prototype.rpTradeUI = function () {
+    var self = this, rp = this.rp, box = this.rpTr; if (!rp) return;
+    if (!rp.trOn) { box.style.display = 'none'; return; }
+    box.style.display = 'flex'; box.innerHTML = '';
+    var top = el('div', 'trow'); this.rpTrInfo = el('span', '', ''); top.appendChild(this.rpTrInfo);
+    var lv = el('select'); LEVS.forEach(function (v) { var o = el('option', '', '배율 x' + v); o.value = v; lv.appendChild(o); });
+    lv.value = String(rp.lev || 10); rp.lev = +lv.value; lv.onchange = function () { rp.lev = +lv.value; };
+    lv.title = '배율이 높을수록 손익이 커지고, 반대로 가면 빨리 청산돼요'; this.rpLev = lv; top.appendChild(lv);
+    var rs = el('button', '', '새로 100$'); rs.type = 'button'; rs.style.cssText = 'font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg);cursor:pointer';
+    rs.onclick = function () { self.rpTradeClear(); rp.tr = { bal: 100, pos: null }; self.rpTradeBar(); }; top.appendChild(rs);
+    var bt = el('div', 'tbtns');
+    this.rpBL = el('button', 'tl', '롱'); this.rpBM = el('button', 'tm', '매도'); this.rpBS = el('button', 'ts', '숏');
+    [this.rpBL, this.rpBM, this.rpBS].forEach(function (b) { b.type = 'button'; bt.appendChild(b); });
+    this.rpBL.onclick = function () { self.rpOpen(1); }; this.rpBS.onclick = function () { self.rpOpen(-1); }; this.rpBM.onclick = function () { self.rpClose('매도'); };
+    box.appendChild(top); box.appendChild(bt); this.rpTradeBar();
+  };
+  Panel.prototype.rpOpen = function (dir) {
+    var rp = this.rp, t = rp.tr; if (!rp || t.pos || t.bal <= 0.01) return;
+    var price = rp.all[rp.i].close, lev = rp.lev || 10, size = t.bal * lev, fee = size * FEE;
+    t.bal -= fee; t.pos = { dir: dir, entry: price, lev: lev, size: size, fee: fee };
+    this.rpTradeClear();
+    try { rp.tl = this.candles.createPriceLine({ price: price, color: dir > 0 ? '#089981' : '#f23645', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: dir > 0 ? '롱 진입' : '숏 진입' }); } catch (e) {}
+    this.rpTradeBar();
+  };
+  Panel.prototype.rpClose = function (why, price) {
+    var rp = this.rp, t = rp && rp.tr; if (!t || !t.pos) return;
+    var q = t.pos, p = price != null ? price : rp.all[rp.i].close;
+    var pnl = q.size * q.dir * (p / q.entry - 1) - q.size * FEE;
+    t.bal = Math.max(0, t.bal + pnl); t.pos = null; t.last = why + ' ' + (pnl >= 0 ? '+' : '') + usd(pnl);
+    this.rpTradeClear(); this.rpTradeBar();
+  };
+  // 새 봉이 나올 때마다: 청산 가격에 닿았는지 확인하고 화면 갱신
+  Panel.prototype.rpTradeBar = function (bar) {
+    var rp = this.rp; if (!rp || !rp.trOn || !this.rpTrInfo) return;
+    var t = rp.tr, q = t.pos;
+    if (q && bar) {
+      var liq = q.entry * (1 - q.dir / q.lev);
+      if (q.dir > 0 ? bar.low <= liq : bar.high >= liq) { t.bal = Math.max(0, t.bal - 0); t.bal = Math.max(0, this.rpEquity(liq)); this.rpPause(); t.pos = null; t.last = '청산됨 \\uD83D\\uDCA5'; this.rpTradeClear(); q = null; }
+    }
+    var cur = rp.all[rp.i].close, eq = this.rpEquity(cur), pct = (eq / 100 - 1) * 100, cls = eq >= 100 ? 'up' : 'dn';
+    var h = '원금 $100 · 잔고 <b class="' + cls + '">' + usd(eq) + ' (' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '%)</b>';
+    if (t.pos) { var pp = t.pos, u = pp.size * pp.dir * (cur / pp.entry - 1); h += '<br>' + (pp.dir > 0 ? '롱' : '숏') + ' x' + pp.lev + ' · 평가손익 <b class="' + (u >= 0 ? 'up' : 'dn') + '">' + (u >= 0 ? '+' : '') + usd(u) + '</b>'; }
+    else if (t.last) h += '<br>' + t.last;
+    if (t.bal <= 0.01 && !t.pos) h += ' · 원금을 모두 잃었어요 ("새로 100$"로 다시)';
+    this.rpTrInfo.innerHTML = h;
+    var flat = !t.pos && t.bal > 0.01;
+    this.rpBL.disabled = !flat; this.rpBS.disabled = !flat; this.rpBM.disabled = !t.pos; this.rpLev.disabled = !!t.pos;
+  };
+
   Panel.prototype.rpUpdate = function () {
     if (!this.rp || !this.rpInfo) return;
     var left = this.rp.all.length - 1 - this.rp.i;
@@ -828,7 +909,7 @@
   Panel.prototype.rpStep = function () {
     var rp = this.rp; if (!rp) return false;
     if (rp.i + 1 >= rp.all.length) { this.rpPause(); this.rpUpdate(); return false; }
-    rp.i++; this.upsert(rp.all[rp.i], true); this.setLegend(rp.all[rp.i]); this.rpUpdate();
+    rp.i++; this.upsert(rp.all[rp.i], true); this.setLegend(rp.all[rp.i]); this.rpUpdate(); this.rpTradeBar(rp.all[rp.i]);
     return true;
   };
   Panel.prototype.rpPlay = function () {
@@ -845,6 +926,7 @@
   Panel.prototype.rpEnd = function (noReload) {
     if (this.rpPickFn) { this.wrap.removeEventListener('pointerdown', this.rpPickFn, true); this.rpPickFn = null; }
     this.rpPicking = false; this.wrap.classList.remove('rppick');
+    this.rpTradeClear(); this.rpTr.style.display = 'none';
     if (this.rp) { this.rpPause(); this.rp = null; }
     this.rpBar.style.display = 'none'; this.rpBar.innerHTML = '';
     this.rpBtn.classList.remove('on'); this.rpBtn.textContent = '\u23EA 리플레이';
@@ -2113,33 +2195,33 @@ document.getElementById('reload').onclick = function () {
   } catch (e) { go(); }
 };
 </script>
-<script src="side.js?v=17"></script>
-<script src="watch.js?v=17"></script>
-<script src="book.js?v=17"></script>
-<script src="screener.js?v=17"></script>
-<script src="alerts.js?v=17"></script>
-<script src="anomaly.js?v=17"></script>
-<script src="tree.js?v=17"></script>
-<script src="layers.js?v=17"></script>
-<script src="sync.js?v=17"></script>
-<script src="custom.js?v=17"></script>
-<script src="settings.js?v=17"></script>
-<script src="news.js?v=17"></script>
-<script src="econ.js?v=17"></script>
-<script src="insight.js?v=17"></script>
-<script src="briefing.js?v=17"></script>
-<script src="sectors.js?v=17"></script>
-<script src="fear.js?v=17"></script>
-<script src="dominance.js?v=17"></script>
-<script src="liq.js?v=17"></script>
-<script src="lev.js?v=17"></script>
-<script src="lab.js?v=17"></script>
-<script src="tf.js?v=17"></script>
-<script src="whale.js?v=17"></script>
-<script src="bookassist.js?v=17"></script>
-<script src="journal.js?v=17"></script>
-<script src="okx.js?v=17"></script>
-<script src="links.js?v=17"></script>
-<script src="bar.js?v=17"></script>
+<script src="side.js?v=18"></script>
+<script src="watch.js?v=18"></script>
+<script src="book.js?v=18"></script>
+<script src="screener.js?v=18"></script>
+<script src="alerts.js?v=18"></script>
+<script src="anomaly.js?v=18"></script>
+<script src="tree.js?v=18"></script>
+<script src="layers.js?v=18"></script>
+<script src="sync.js?v=18"></script>
+<script src="custom.js?v=18"></script>
+<script src="settings.js?v=18"></script>
+<script src="news.js?v=18"></script>
+<script src="econ.js?v=18"></script>
+<script src="insight.js?v=18"></script>
+<script src="briefing.js?v=18"></script>
+<script src="sectors.js?v=18"></script>
+<script src="fear.js?v=18"></script>
+<script src="dominance.js?v=18"></script>
+<script src="liq.js?v=18"></script>
+<script src="lev.js?v=18"></script>
+<script src="lab.js?v=18"></script>
+<script src="tf.js?v=18"></script>
+<script src="whale.js?v=18"></script>
+<script src="bookassist.js?v=18"></script>
+<script src="journal.js?v=18"></script>
+<script src="okx.js?v=18"></script>
+<script src="links.js?v=18"></script>
+<script src="bar.js?v=18"></script>
 </body>
 </html>
