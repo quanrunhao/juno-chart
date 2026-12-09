@@ -75,6 +75,7 @@
     }).catch(function () { ghShow('올리지 못했어요: 네트워크 오류'); });
   }
   function ghSoon() { clearTimeout(ghTimer); ghTimer = setTimeout(function () { ghPush(false); }, 4000); }
+  J.ghTok = function (v) { if (v === undefined) return GH.token || ''; GH.token = String(v).trim(); ghSave(); };   // 백업 창과 토큰을 같이 씀
   // 알림 창에 넣을 설정 칸
   J.touchUI = function (box) {
     var sec = J.el('div', 'sec'); sec.appendChild(J.el('h4', '', '닿음신호 서버 감시 (탭을 닫아도 알림)'));
