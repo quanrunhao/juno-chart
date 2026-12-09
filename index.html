@@ -173,17 +173,30 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=22">
+<link rel="stylesheet" href="side.css?v=23">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f141c">
+<script>window.__alarm = /[?&]alarm=1/.test(location.search); if (window.__alarm) document.documentElement.className += ' alarm';</script>
+<style>
+  /* 알람 전용 화면 (?alarm=1): 차트 없이 알림 목록만 크게 보여 줌 */
+  .alarm #grid, .alarm #tools, .alarm #viewsw, .alarm #layouts, .alarm #themebtn, .alarm #dres, .alarm #insight, .alarm .dhead button { display: none !important; }
+  .alarm #center { display: none !important; }
+  .alarm #dock { position: static !important; flex: 1; width: auto !important; box-shadow: none; border-left: 0; display: flex !important; }
+  .alarm #main { display: flex; }
+  .alarm .brand::after { content: ' · 알람'; color: var(--accent); }
+  #alarmbar { display: none; }
+  .alarm #alarmbar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; }
+  #alarmbar b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  #alarmbar .muted { color: var(--muted); }
+</style>
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V022</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V023</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -191,6 +204,7 @@
   <button id="reload" type="button" title="새로고침 (최신 업데이트 불러오기)" aria-label="새로고침">↻ 새로고침</button>
   <span id="status"><i></i><span id="stxt">연결 중</span></span>
 </div>
+<div id="alarmbar"><b id="alclock">--:--:--</b><span class="muted" id="alinfo">알림 감시 중 · 이 화면을 켜 둔 채로 두세요</span><span class="sp" style="flex:1"></span><span class="muted" id="alwake"></span></div>
 <div id="insight" hidden></div>
 <div id="main">
   <div id="tools" aria-label="그리기 도구"></div>
@@ -202,8 +216,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script src="vendor/lightweight-charts.standalone.production.js?v=22"></script>
-<script src="indicators.js?v=22"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=23"><\/script>');</script>
+<script src="indicators.js?v=23"></script>
 <script>
 (function () {
   'use strict';
@@ -2160,7 +2174,8 @@
   // redraw drawings only when something changed
   (function loop() { if (!document.body.classList.contains('view-insight')) panels.forEach(function (p) { p.tick(); }); requestAnimationFrame(loop); })();   // 인사이트 화면에서는 차트 그리기·계산을 멈춰 구형 기기 부담을 줄임
 
-  buildTools(); buildLayoutButtons(); applyLayout(); Feed.connect(); loadSymbols();
+  if (!window.__alarm) { buildTools(); buildLayoutButtons(); applyLayout(); }
+  Feed.connect(); loadSymbols();
   window.Juno = {
     $: $, el: el, store: store, fmt: fmt, p2: p2, css: css, TFS: TFS, tfInfo: tfInfo, Api: Api, Feed: Feed, REST: REST,
     state: state, saveState: saveState, INFO: INFO, MA_FN: MA_FN, MA_NAMES: MA_NAMES, LAYOUTS: LAYOUTS,
@@ -2227,34 +2242,63 @@ document.getElementById('reload').onclick = function () {
   } catch (e) { go(); }
 };
 </script>
-<script src="side.js?v=22"></script>
-<script src="watch.js?v=22"></script>
-<script src="book.js?v=22"></script>
-<script src="screener.js?v=22"></script>
-<script src="alerts.js?v=22"></script>
-<script src="touch.js?v=22"></script>
-<script src="anomaly.js?v=22"></script>
-<script src="tree.js?v=22"></script>
-<script src="layers.js?v=22"></script>
-<script src="sync.js?v=22"></script>
-<script src="custom.js?v=22"></script>
-<script src="settings.js?v=22"></script>
-<script src="news.js?v=22"></script>
-<script src="econ.js?v=22"></script>
-<script src="insight.js?v=22"></script>
-<script src="briefing.js?v=22"></script>
-<script src="sectors.js?v=22"></script>
-<script src="fear.js?v=22"></script>
-<script src="dominance.js?v=22"></script>
-<script src="liq.js?v=22"></script>
-<script src="lev.js?v=22"></script>
-<script src="lab.js?v=22"></script>
-<script src="tf.js?v=22"></script>
-<script src="whale.js?v=22"></script>
-<script src="bookassist.js?v=22"></script>
-<script src="journal.js?v=22"></script>
-<script src="okx.js?v=22"></script>
-<script src="links.js?v=22"></script>
-<script src="bar.js?v=22"></script>
+<script>
+// 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
+[
+  [1, '<script src="side.js?v=23"><\/script>'],
+  [1, '<script src="watch.js?v=23"><\/script>'],
+  [0, '<script src="book.js?v=23"><\/script>'],
+  [0, '<script src="screener.js?v=23"><\/script>'],
+  [1, '<script src="alerts.js?v=23"><\/script>'],
+  [1, '<script src="touch.js?v=23"><\/script>'],
+  [1, '<script src="anomaly.js?v=23"><\/script>'],
+  [0, '<script src="tree.js?v=23"><\/script>'],
+  [0, '<script src="layers.js?v=23"><\/script>'],
+  [1, '<script src="sync.js?v=23"><\/script>'],
+  [0, '<script src="custom.js?v=23"><\/script>'],
+  [0, '<script src="settings.js?v=23"><\/script>'],
+  [0, '<script src="news.js?v=23"><\/script>'],
+  [0, '<script src="econ.js?v=23"><\/script>'],
+  [0, '<script src="insight.js?v=23"><\/script>'],
+  [0, '<script src="briefing.js?v=23"><\/script>'],
+  [0, '<script src="sectors.js?v=23"><\/script>'],
+  [0, '<script src="fear.js?v=23"><\/script>'],
+  [0, '<script src="dominance.js?v=23"><\/script>'],
+  [0, '<script src="liq.js?v=23"><\/script>'],
+  [0, '<script src="lev.js?v=23"><\/script>'],
+  [0, '<script src="lab.js?v=23"><\/script>'],
+  [0, '<script src="tf.js?v=23"><\/script>'],
+  [0, '<script src="whale.js?v=23"><\/script>'],
+  [0, '<script src="bookassist.js?v=23"><\/script>'],
+  [0, '<script src="journal.js?v=23"><\/script>'],
+  [0, '<script src="okx.js?v=23"><\/script>'],
+  [0, '<script src="links.js?v=23"><\/script>'],
+  [0, '<script src="bar.js?v=23"><\/script>']
+].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
+</script>
+<script>
+// 알람 화면: 시계·화면 켜짐 유지·탭 이동
+if (window.__alarm) (function () {
+  var J = window.Juno, $ = function (i) { return document.getElementById(i); };
+  document.getElementById('rail').style.display = 'none';
+  var bar = $('alarmbar'), sp = bar.querySelector('.sp');
+  [['알림', 'alerts'], ['백업·가져오기', 'sync']].forEach(function (t) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = t[0]; b.style.cssText = 'font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer';
+    b.onclick = function () { J.side.open(t[1]); }; bar.insertBefore(b, sp);
+  });
+  setTimeout(function () { J.side.open('alerts'); }, 60);
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  setInterval(function () { var d = new Date(); $('alclock').textContent = two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }, 1000);
+  var lock = null;
+  function wake() {
+    if (!navigator.wakeLock) { $('alwake').textContent = '화면 켜짐 유지 기능 없음 → 설정에서 자동 잠금 "안 함"으로'; return; }
+    navigator.wakeLock.request('screen').then(function (l) { lock = l; $('alwake').textContent = '화면 켜짐 유지 중'; l.addEventListener('release', function () { $('alwake').textContent = ''; }); }).catch(function () { $('alwake').textContent = '화면 켜짐 유지 실패'; });
+  }
+  wake(); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') wake(); });
+  // 소리는 화면을 한 번 눌러야 나올 수 있어서 안내
+  $('alinfo').textContent = '알림 감시 중 · 소리를 켜려면 화면을 한 번 눌러 두세요';
+  document.addEventListener('pointerdown', function () { $('alinfo').textContent = '알림 감시 중 · 이 화면을 켜 둔 채로 두세요'; }, { once: true });
+})();
+</script>
 </body>
 </html>
