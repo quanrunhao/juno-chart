@@ -175,7 +175,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=40">
+<link rel="stylesheet" href="side.css?v=41">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -222,7 +222,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V040</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V041</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -242,8 +242,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=40"><\/script>');</script>
-<script src="indicators.js?v=40"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=41"><\/script>');</script>
+<script src="indicators.js?v=41"></script>
 <script>
 (function () {
   'use strict';
@@ -2034,12 +2034,12 @@ if (!window.ResizeObserver) {
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function snapshot() {
     var L = LAYOUTS[state.layout];
-    return { layout: state.layout, panels: state.panels.slice(0, L.n).map(function (p) { return clone({ s: p.s, tf: p.tf, ind: p.ind || [] }); }) };
+    return { layout: state.layout, panels: state.panels.slice(0, L.n).map(function (p, i) { p = pick ? state.panels[pick[i]] : p; return clone({ s: p.s, tf: p.tf, ind: p.ind || [] }); }) };
   }
   function applyTpl(t) {
     if (!LAYOUTS[t.layout]) return;
     var keep = state.panels.map(function (p) { return p.s; });
-    state.layout = t.layout;
+    state.layout = t.layout; pick = null;
     t.panels.forEach(function (tp, i) {
       var c = clone(tp); c.tf = tfInfo(c.tf)[1]; if (!Array.isArray(c.ind)) c.ind = [];
       if (keepSyms) c.s = keep[i];
@@ -2184,18 +2184,20 @@ if (!window.ResizeObserver) {
       'abcdef'.slice(0, L.n).split('').forEach(function (a) { var s = el('span'); s.style.gridArea = a; ico.appendChild(s); });
       b.appendChild(ico);
       b.onclick = function () {
-        var ai = activePanel ? panels.indexOf(activePanel) : -1;      // 지금 고른 차트가 새 화면 수에 안 들어가면 첫 칸으로 옮겨서 그 차트가 보이게
-        if (ai >= L.n && state.panels[ai]) { var tmp = state.panels[0]; state.panels[0] = state.panels[ai]; state.panels[ai] = tmp; }
+        var ai = activePanel ? panels.indexOf(activePanel) : -1, si = ai >= 0 ? (pick ? pick[ai] : ai) : -1;
+        pick = null;      // 줄일 때 내가 고른 차트가 안 들어가면, 순서는 그대로 두고 이번 화면에만 그 차트를 첫 칸에 보여준다
+        if (si >= L.n) { pick = [si]; for (var q = 0; q < state.panels.length && pick.length < L.n; q++) if (q !== si) pick.push(q); }
         state.layout = k; saveState(); buildLayoutButtons(); applyLayout(); };
       box.appendChild(b);
     });
   }
+  var pick = null;   // 화면 칸 i 에 보여줄 state.panels 번호 (null 이면 0,1,2…)
   function applyLayout() {
     var L = LAYOUTS[state.layout], g = $('grid');
     panels.forEach(function (p) { p.destroy(); }); panels = []; activePanel = null; sel = null; creating = null;
     g.style.gridTemplateColumns = L.cols; g.style.gridTemplateRows = L.rows; g.style.gridTemplateAreas = L.areas;
     for (var i = 0; i < L.n; i++) {
-      var p = new Panel(state.panels[i], 'abcdef'[i], L.n > 1);
+      var p = new Panel(state.panels[pick ? pick[i] : i], 'abcdef'[i], L.n > 1);
       panels.push(p);
     }
     setActive(panels[0]);
@@ -2293,36 +2295,36 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=40"><\/script>'],
-  [1, '<script src="watch.js?v=40"><\/script>'],
-  [0, '<script src="book.js?v=40"><\/script>'],
-  [0, '<script src="screener.js?v=40"><\/script>'],
-  [1, '<script src="quotes.js?v=40"><\/script>'],
-  [1, '<script src="alerts.js?v=40"><\/script>'],
-  [1, '<script src="touch.js?v=40"><\/script>'],
-  [1, '<script src="anomaly.js?v=40"><\/script>'],
-  [0, '<script src="tree.js?v=40"><\/script>'],
-  [0, '<script src="layers.js?v=40"><\/script>'],
-  [1, '<script src="sync.js?v=40"><\/script>'],
-  [0, '<script src="custom.js?v=40"><\/script>'],
-  [0, '<script src="settings.js?v=40"><\/script>'],
-  [0, '<script src="news.js?v=40"><\/script>'],
-  [0, '<script src="econ.js?v=40"><\/script>'],
-  [1, '<script src="insight.js?v=40"><\/script>'],
-  [1, '<script src="briefing.js?v=40"><\/script>'],
-  [1, '<script src="sectors.js?v=40"><\/script>'],
-  [1, '<script src="fear.js?v=40"><\/script>'],
-  [1, '<script src="dominance.js?v=40"><\/script>'],
-  [1, '<script src="liq.js?v=40"><\/script>'],
-  [0, '<script src="lev.js?v=40"><\/script>'],
-  [0, '<script src="lab.js?v=40"><\/script>'],
-  [1, '<script src="tf.js?v=40"><\/script>'],
-  [1, '<script src="whale.js?v=40"><\/script>'],
-  [1, '<script src="bookassist.js?v=40"><\/script>'],
-  [0, '<script src="journal.js?v=40"><\/script>'],
-  [0, '<script src="okx.js?v=40"><\/script>'],
-  [0, '<script src="links.js?v=40"><\/script>'],
-  [0, '<script src="bar.js?v=40"><\/script>']
+  [1, '<script src="side.js?v=41"><\/script>'],
+  [1, '<script src="watch.js?v=41"><\/script>'],
+  [0, '<script src="book.js?v=41"><\/script>'],
+  [0, '<script src="screener.js?v=41"><\/script>'],
+  [1, '<script src="quotes.js?v=41"><\/script>'],
+  [1, '<script src="alerts.js?v=41"><\/script>'],
+  [1, '<script src="touch.js?v=41"><\/script>'],
+  [1, '<script src="anomaly.js?v=41"><\/script>'],
+  [0, '<script src="tree.js?v=41"><\/script>'],
+  [0, '<script src="layers.js?v=41"><\/script>'],
+  [1, '<script src="sync.js?v=41"><\/script>'],
+  [0, '<script src="custom.js?v=41"><\/script>'],
+  [0, '<script src="settings.js?v=41"><\/script>'],
+  [0, '<script src="news.js?v=41"><\/script>'],
+  [0, '<script src="econ.js?v=41"><\/script>'],
+  [1, '<script src="insight.js?v=41"><\/script>'],
+  [1, '<script src="briefing.js?v=41"><\/script>'],
+  [1, '<script src="sectors.js?v=41"><\/script>'],
+  [1, '<script src="fear.js?v=41"><\/script>'],
+  [1, '<script src="dominance.js?v=41"><\/script>'],
+  [1, '<script src="liq.js?v=41"><\/script>'],
+  [0, '<script src="lev.js?v=41"><\/script>'],
+  [0, '<script src="lab.js?v=41"><\/script>'],
+  [1, '<script src="tf.js?v=41"><\/script>'],
+  [1, '<script src="whale.js?v=41"><\/script>'],
+  [1, '<script src="bookassist.js?v=41"><\/script>'],
+  [0, '<script src="journal.js?v=41"><\/script>'],
+  [0, '<script src="okx.js?v=41"><\/script>'],
+  [0, '<script src="links.js?v=41"><\/script>'],
+  [0, '<script src="bar.js?v=41"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
 </script>
 <script>
