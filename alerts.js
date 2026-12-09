@@ -66,6 +66,15 @@
     if (CFG.frieren === false) return;
     try { fetch(FRIEREN_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: String(text).slice(0, 500) }).catch(function () {}); } catch (e) {}
   }
+  function speak(text) {
+    if (CFG.tts === false || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    try {
+      var t = String(text).replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F]/gu, '').replace(/https?:\/\/\S+/g, '').replace(/\s*\n\s*/g, '. ');
+      var u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 1;
+      var vs = speechSynthesis.getVoices().filter(function (v) { return /^ko/i.test(v.lang); }); if (vs.length) u.voice = vs[0];
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
   function fire(a, text) {
     var now = Date.now(); a.last = now;
     LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
@@ -73,6 +82,7 @@
     save(); if (!a.on) stop(a.id);
     toast('🔔 알림', text);
     if (CFG.sound) beep();
+    speak(text);
     try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Juno Chart', { body: text }); } catch (e) {}
     telegram('Juno Chart\n' + text); frieren(text);
     if (!shown) { unread++; J.side.badge('alerts', unread); }
@@ -82,7 +92,7 @@
   // 다른 기능(이변 감시 등)이 같은 알림(토스트·소리·브라우저 알림·텔레그램·기록)을 쓰도록 연다
   J.alertPush = function (text, title) {
     var now = Date.now(); LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
-    toast(title || '🔔 알림', text); if (CFG.sound) beep();
+    toast(title || '🔔 알림', text); if (CFG.sound) beep(); speak(text);
     try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Juno Chart', { body: text }); } catch (e) {}
     telegram('Juno Chart\n' + text); frieren(text);
     if (!shown) { unread++; J.side.badge('alerts', unread); }
@@ -240,6 +250,8 @@
     var nt = el('div', 'sec'); nt.appendChild(el('h4', '', '알림 받는 방법'));
     var sd = el('label', 'chk'), sdc = el('input'); sdc.type = 'checkbox'; sdc.checked = !!CFG.sound; sdc.onchange = function () { CFG.sound = sdc.checked; saveCfg(); };
     sd.appendChild(sdc); sd.appendChild(document.createTextNode('소리'));
+    var tl = el('label', 'chk'), tlc = el('input'); tlc.type = 'checkbox'; tlc.checked = CFG.tts !== false; tlc.onchange = function () { CFG.tts = tlc.checked; saveCfg(); if (tlc.checked) speak('음성 알림을 켰어요'); };
+    tl.appendChild(tlc); tl.appendChild(document.createTextNode('음성으로 읽어주기 (TTS)'));
     var fr = el('label', 'chk'), frc = el('input'); frc.type = 'checkbox'; frc.checked = CFG.frieren !== false; frc.onchange = function () { CFG.frieren = frc.checked; saveCfg(); };
     fr.appendChild(frc); fr.appendChild(document.createTextNode('프리렌에게도 알리기 (내 PC의 프리렌 앱이 켜져 있을 때)'));
     var bn = el('div', 'frm'), bb = el('button', 'sbtn', '브라우저 알림 허용'); bb.type = 'button';
@@ -259,7 +271,7 @@
     };
     tg.appendChild(tok); tg.appendChild(chat); tg.appendChild(tb); tg.appendChild(ts);
     var note = el('div', 'muted', '텔레그램 토큰은 이 브라우저에만 저장되고, 서버나 저장소에는 올라가지 않습니다. 남과 공유하는 기기에서는 입력하지 마세요.');
-    nt.appendChild(sd); nt.appendChild(fr); nt.appendChild(bn); nt.appendChild(tt); nt.appendChild(tg); nt.appendChild(note); sc.appendChild(nt);
+    nt.appendChild(sd); nt.appendChild(tl); nt.appendChild(fr); nt.appendChild(bn); nt.appendChild(tt); nt.appendChild(tg); nt.appendChild(note); sc.appendChild(nt);
 
     if (J.touchUI) J.touchUI(sc);
     var lg = el('div', 'sec'); lg.appendChild(el('h4', '', '울린 기록')); logEl = el('div', 'lg'); lg.appendChild(logEl); sc.appendChild(lg);
