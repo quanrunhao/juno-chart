@@ -1,0 +1,26 @@
+{
+ "naver_marketvalue": [
+  200,
+  "{\"stockListSortType\":\"MARKET_VALUE\",\"stockListCategoryType\":\"KOSPI\",\"stocks\":[{\"stockType\":\"domestic\",\"stockEndType\":\"stock\",\"itemCode\":\"005930\",\"reutersCode\":\"005930\",\"stockName\":\"삼성전자\",\"sosok\":\"0\",\"closePrice\":\"182,300\",\"compareToPreviousClosePrice\":\"-4,700\",\"compareToPreviousPrice\":{\"code\":\"5\",\"text\":\"하락\",\"name\":\"FALLING\"},\"fluctuationsRatio\":\"-2.51\",\"accumulatedTradingVolume\":\"11,2"
+ ],
+ "naver_polling": [
+  200,
+  "{\"resultCode\":\"success\",\"result\":{\"pollingInterval\":7000,\"areas\":[{\"name\":\"SERVICE_ITEM\",\"datas\":[{\"cd\":\"005930\",\"nm\":\"Ｚ\",\"sv\":187000,\"nv\":182300,\"cv\":4700,\"cr\":2.51,\"rf\":\"5\",\"mt\":\"1\",\"ms\":\"OPEN\",\"tyn\":\"N\",\"pcv\":187000,\"ov\":182800,\"hv\":184200,\"lv\":181200,\"ul\":243000,\"ll\":130900,\"aq\":11293600,\"aa\":2059904926900.000,\"nav\":null,\"keps\":6605,\"eps\":31809,\"bps\":92902.55231,\"cnsEps\":45460,\"dv\":5913"
+ ],
+ "naver_basic": [
+  200,
+  "{\"stockEndType\":\"stock\",\"itemCode\":\"005930\",\"reutersCode\":\"005930\",\"stockName\":\"삼성전자\",\"itemLogoUrl\":\"https://ssl.pstatic.net/imgstock/fn/real/logo/stock/Stock005930.svg\",\"itemLogoPngUrl\":\"https://ssl.pstatic.net/imgstock/fn/real/logo/png/stock/Stock005930.png\",\"sosok\":\"0\",\"closePrice\":\"182,300\",\"compareToPreviousClosePrice\":\"-4,700\",\"compareToPreviousPrice\":{\"code\":\"5\",\"text\":\"하락\",\"nam"
+ ],
+ "yahoo_chart": [
+  200,
+  "{\"chart\":{\"result\":[{\"meta\":{\"currency\":\"KRW\",\"symbol\":\"005930.KS\",\"exchangeName\":\"KSC\",\"fullExchangeName\":\"KSE\",\"instrumentType\":\"EQUITY\",\"firstTradeDate\":946944000,\"regularMarketTime\":1796797827,\"hasPrePostMarketData\":false,\"gmtoffset\":32400,\"timezone\":\"KST\",\"exchangeTimezoneName\":\"Asia/Seoul\",\"regularMarketPrice\":182400.0,\"regularMarketChangePercent\":-2.46,\"fulldayPrice\":182400.0,\"fulldayChange"
+ ],
+ "yahoo_quote": [
+  "ERR",
+  "HTTP Error 401: Unauthorized"
+ ],
+ "krx": [
+  200,
+  "<html lang=\"ko\">\r\n<head>\r\n  <meta charset=\"utf-8\">\r\n  <meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\">\r\n  <title>정보데이터시스템</title>\r\n  <script type=\"text/javascript\" src=\"/WEB-APP/webponent/ci/agent.js\"></script>\r\n</head>\r\n<body>\r\n<script>\r\n  if (ci.agent.isMobile) {\r\n    window.location.href='/contents/MMC/MAIN/main/index.cmd';\r\n  } else {\r\n    window.location.hre"
+ ]
+}
