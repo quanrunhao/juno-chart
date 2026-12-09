@@ -173,7 +173,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=21">
+<link rel="stylesheet" href="side.css?v=22">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -183,7 +183,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-08)">V021</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V022</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -202,8 +202,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script src="vendor/lightweight-charts.standalone.production.js?v=21"></script>
-<script src="indicators.js?v=21"></script>
+<script src="vendor/lightweight-charts.standalone.production.js?v=22"></script>
+<script src="indicators.js?v=22"></script>
 <script>
 (function () {
   'use strict';
@@ -345,13 +345,41 @@
     },
     send: function (m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
     status: function (k, t) { $('status').className = k; $('stxt').textContent = t; },
+    // 실시간 연결(wss)이 막힌 기기·네트워크(구형 아이패드 등)용 대체 방식: 몇 초마다 REST로 같은 내용을 받아 같은 모양으로 전달한다
+    startPoll: function () {
+      var self = this; if (this.pollT) return;
+      this.status('live', '실시간(대체 방식)');
+      var run = function () {
+        if (self.polling) return; self.polling = true; var jobs = [];
+        Object.keys(self.subs).forEach(function (topic) {
+          var a = topic.split('.'), cbs = self.subs[topic];
+          if (!cbs || !cbs.length) return;
+          var url, conv;
+          if (a[0] === 'kline') {
+            url = REST + '/kline?category=linear&symbol=' + a[2] + '&interval=' + a[1] + '&limit=2';
+            conv = function (j) { return j.result.list.slice().reverse().map(function (r, i, arr) { return { start: +r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5], confirm: i < arr.length - 1 }; }); };
+          } else if (a[0] === 'tickers') {
+            url = REST + '/tickers?category=linear&symbol=' + a[1];
+            conv = function (j) { return j.result.list[0]; };
+          } else return;
+          jobs.push(Api.get(url, 0).then(function (j) {
+            if (j.retCode !== 0) return; var d = conv(j); if (!d) return;
+            var cur = self.subs[topic]; if (cur) cur.slice().forEach(function (cb) { cb({ topic: topic, data: d }); });
+          }).catch(function () {}));
+        });
+        Promise.all(jobs).then(function () { self.polling = false; }, function () { self.polling = false; });
+      };
+      run(); this.pollT = setInterval(run, 6000);
+    },
+    stopPoll: function () { if (this.pollT) { clearInterval(this.pollT); this.pollT = null; } },
     connect: function () {
       var self = this;
       clearTimeout(this.timer); clearInterval(this.ping);
       this.status('', '연결 중');
       var ws = this.ws = new WebSocket(WS_URL);
+      clearTimeout(this.wsTo); this.wsTo = setTimeout(function () { if (ws.readyState !== 1) self.startPoll(); }, 8000);
       ws.onopen = function () {
-        self.retry = 0;
+        self.retry = 0; clearTimeout(self.wsTo); self.stopPoll();
         Object.keys(self.subs).forEach(function (t) { ws.send(JSON.stringify({ op: 'subscribe', args: [t] })); });
         self.ping = setInterval(function () { if (ws.readyState === 1) ws.send(JSON.stringify({ op: 'ping' })); }, 20000);
         self.status('live', '실시간');
@@ -363,8 +391,8 @@
       };
       ws.onclose = function () {
         clearInterval(self.ping);
-        self.status('err', '재연결 중');
-        self.retry = Math.min(self.retry + 1, 6);
+        if (self.pollT) self.status('live', '실시간(대체 방식)'); else self.status('err', '재연결 중');
+        self.retry = Math.min(self.retry + 1, 6); if (self.retry >= 2) self.startPoll();
         self.timer = setTimeout(function () { self.connect(); }, 1000 * Math.pow(2, self.retry - 1));
       };
       ws.onerror = function () { try { ws.close(); } catch (e) {} };
@@ -2130,7 +2158,7 @@
   setInterval(function () { panels.forEach(function (p) { p.renderFund(); }); }, 1000);
 
   // redraw drawings only when something changed
-  (function loop() { panels.forEach(function (p) { p.tick(); }); requestAnimationFrame(loop); })();
+  (function loop() { if (!document.body.classList.contains('view-insight')) panels.forEach(function (p) { p.tick(); }); requestAnimationFrame(loop); })();   // 인사이트 화면에서는 차트 그리기·계산을 멈춰 구형 기기 부담을 줄임
 
   buildTools(); buildLayoutButtons(); applyLayout(); Feed.connect(); loadSymbols();
   window.Juno = {
@@ -2199,34 +2227,34 @@ document.getElementById('reload').onclick = function () {
   } catch (e) { go(); }
 };
 </script>
-<script src="side.js?v=21"></script>
-<script src="watch.js?v=21"></script>
-<script src="book.js?v=21"></script>
-<script src="screener.js?v=21"></script>
-<script src="alerts.js?v=21"></script>
-<script src="touch.js?v=21"></script>
-<script src="anomaly.js?v=21"></script>
-<script src="tree.js?v=21"></script>
-<script src="layers.js?v=21"></script>
-<script src="sync.js?v=21"></script>
-<script src="custom.js?v=21"></script>
-<script src="settings.js?v=21"></script>
-<script src="news.js?v=21"></script>
-<script src="econ.js?v=21"></script>
-<script src="insight.js?v=21"></script>
-<script src="briefing.js?v=21"></script>
-<script src="sectors.js?v=21"></script>
-<script src="fear.js?v=21"></script>
-<script src="dominance.js?v=21"></script>
-<script src="liq.js?v=21"></script>
-<script src="lev.js?v=21"></script>
-<script src="lab.js?v=21"></script>
-<script src="tf.js?v=21"></script>
-<script src="whale.js?v=21"></script>
-<script src="bookassist.js?v=21"></script>
-<script src="journal.js?v=21"></script>
-<script src="okx.js?v=21"></script>
-<script src="links.js?v=21"></script>
-<script src="bar.js?v=21"></script>
+<script src="side.js?v=22"></script>
+<script src="watch.js?v=22"></script>
+<script src="book.js?v=22"></script>
+<script src="screener.js?v=22"></script>
+<script src="alerts.js?v=22"></script>
+<script src="touch.js?v=22"></script>
+<script src="anomaly.js?v=22"></script>
+<script src="tree.js?v=22"></script>
+<script src="layers.js?v=22"></script>
+<script src="sync.js?v=22"></script>
+<script src="custom.js?v=22"></script>
+<script src="settings.js?v=22"></script>
+<script src="news.js?v=22"></script>
+<script src="econ.js?v=22"></script>
+<script src="insight.js?v=22"></script>
+<script src="briefing.js?v=22"></script>
+<script src="sectors.js?v=22"></script>
+<script src="fear.js?v=22"></script>
+<script src="dominance.js?v=22"></script>
+<script src="liq.js?v=22"></script>
+<script src="lev.js?v=22"></script>
+<script src="lab.js?v=22"></script>
+<script src="tf.js?v=22"></script>
+<script src="whale.js?v=22"></script>
+<script src="bookassist.js?v=22"></script>
+<script src="journal.js?v=22"></script>
+<script src="okx.js?v=22"></script>
+<script src="links.js?v=22"></script>
+<script src="bar.js?v=22"></script>
 </body>
 </html>
