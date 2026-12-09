@@ -91,6 +91,30 @@
       speechSynthesis.speak(u);
     } catch (e) {}
   }
+  // 울린 기록 → 해당 종목·봉·선으로 이동
+  function goTo(g) {
+    try {
+      if (window.__alarm && J.alarmChart) J.alarmChart();
+      var p = J.active(); if (!p) return;
+      if (g.sym) p.setSymbol(g.sym);
+      if (g.tf) p.setTf(g.tf);
+      if (g.did) {
+        var d = (J.Draw.map[g.sym] || []).filter(function (x) { return x.id === g.did; })[0];
+        if (d) {
+          J.selectDraw(g.sym, g.did);
+          var ts = d.pts.map(function (q) { return q.t; }), ps = d.pts.map(function (q) { return q.p; });
+          setTimeout(function () {
+            try {
+              var sc = p.chart.timeScale(), lo = Math.min.apply(null, ts), hi = Math.max.apply(null, ts), iv = p.ivl() || 60;
+              var last = p.data.length ? p.data[p.data.length - 1].time : hi;
+              if (d.type === 'hline') sc.setVisibleRange({ from: last - iv * 120, to: last + iv * 10 });
+              else sc.setVisibleRange({ from: Math.min(lo, last - iv * 40) - iv * 10, to: last + iv * 10 });
+            } catch (e) {}
+          }, 1500);
+        } else toast('안내', '그 선은 이미 지워졌어요. 종목·봉만 이동했어요.');
+      }
+    } catch (e) {}
+  }
   function pctSay(v, ref) {
     if (!isFinite(v) || !isFinite(ref) || !ref) return '';
     var p = (v - ref) / ref * 100, a = Math.abs(p).toFixed(2);
@@ -99,8 +123,9 @@
   J.pctSay = pctSay;
   function noPrice(t) { return String(t).replace(/\s*\([^)]*\)/g, '').replace(/ — .*$/, ''); }
   function fire(a, text, say) {
+    var go = { sym: a.sym, tf: a.tf, aid: a.id };
     var now = Date.now(); a.last = now;
-    LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
+    LOG.unshift({ t: now, text: text, go: go }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
     if (a.once) a.on = false;
     save(); if (!a.on) stop(a.id);
     toast('🔔 알림', text);
@@ -113,8 +138,8 @@
   }
 
   // 다른 기능(이변 감시 등)이 같은 알림(토스트·소리·브라우저 알림·텔레그램·기록)을 쓰도록 연다
-  J.alertPush = function (text, title, say) {
-    var now = Date.now(); LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
+  J.alertPush = function (text, title, say, go) {
+    var now = Date.now(); LOG.unshift({ t: now, text: text, go: go || null }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
     toast(title || '🔔 알림', text); if (CFG.sound) beep(); speak(say != null ? say : text);
     try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Juno Chart', { body: text }); } catch (e) {}
     telegram('Juno Chart\n' + text); frieren(text);
@@ -203,7 +228,14 @@
     });
     logEl.innerHTML = '';
     if (!LOG.length) logEl.appendChild(el('div', '', '울린 기록이 여기에 쌓입니다.'));
-    LOG.slice(0, 15).forEach(function (l) { var d = el('div'); d.textContent = ago(l.t) + ' · ' + l.text; logEl.appendChild(d); });
+    LOG.slice(0, 15).forEach(function (l) {
+      var d = el('div'); d.textContent = ago(l.t) + ' · ' + l.text;
+      if (l.go && l.go.sym) {
+        var gb = el('button', 'sbtn', '보기'); gb.type = 'button'; gb.style.marginLeft = '6px'; gb.title = '이 알림을 만든 선·지표가 있는 차트로 이동';
+        gb.onclick = function () { goTo(l.go); }; d.appendChild(gb);
+      }
+      logEl.appendChild(d);
+    });
   }
   function lab(t, e) { var l = el('label', '', t + ' '); l.appendChild(e); return l; }
   function sel(opts, val) { var s = el('select', 'ssel'); opts.forEach(function (o) { var op = el('option', '', o[1]); op.value = o[0]; s.appendChild(op); }); s.value = val; return s; }

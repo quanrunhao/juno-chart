@@ -32,7 +32,7 @@
           var late = nowS - (t + sec) > sec * 1.5;
           var txt = '⚡ 이변 발생: ' + J.baseOf(item.s) + ' ' + J.tfInfo(an.tf)[0] + '봉 종가가 ' + name(d) + '을(를) ' + (side > 0 ? '위로' : '아래로') + ' 이탈한 채 ' + an.cnt + '개 연속 마감 (선 ' + J.fmtPrice(item.s, line) + ', 종가 ' + J.fmtPrice(item.s, w.c[i]) + ')' + (late ? ' — 페이지를 닫아 둔 동안 발생' : '');
           an.last = { t: t + sec, dir: side }; an.base = side; an.cnt = 0;
-          if (J.alertPush) J.alertPush(txt, '⚡ 이변', J.baseOf(item.s) + ' ' + J.tfInfo(an.tf)[0] + '봉 이변 발생, ' + name(d) + (side > 0 ? ' 위로' : ' 아래로') + ' 이탈 ' + an.cnt + '개 연속 마감' + (J.pctSay ? J.pctSay(w.c[i], line) : ''));
+          if (J.alertPush) J.alertPush(txt, '⚡ 이변', J.baseOf(item.s) + ' ' + J.tfInfo(an.tf)[0] + '봉 이변 발생, ' + name(d) + (side > 0 ? ' 위로' : ' 아래로') + ' 이탈 ' + an.cnt + '개 연속 마감' + (J.pctSay ? J.pctSay(w.c[i], line) : ''), { sym: item.s, tf: an.tf, did: d.id });
         }
       } else an.cnt = 0;
     }
