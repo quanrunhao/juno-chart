@@ -235,6 +235,7 @@
     sc.appendChild(mk);
 
     var ls = el('div', 'sec'); ls.appendChild(el('h4', '', '내 알림')); listEl = el('div'); ls.appendChild(listEl); sc.appendChild(ls);
+    if (J.touchList) J.touchList(sc);
 
     var nt = el('div', 'sec'); nt.appendChild(el('h4', '', '알림 받는 방법'));
     var sd = el('label', 'chk'), sdc = el('input'); sdc.type = 'checkbox'; sdc.checked = !!CFG.sound; sdc.onchange = function () { CFG.sound = sdc.checked; saveCfg(); };

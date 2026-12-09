@@ -92,6 +92,39 @@
     sec.appendChild(J.el('div', 'muted', '토큰은 이 브라우저에만 저장되고 백업에도 들어가지 않아요. 텔레그램 토큰·채팅 ID는 저장소 Settings → Secrets에 TG_TOKEN, TG_CHAT 이름으로 따로 넣어야 해요.'));
     box.appendChild(sec);
   };
+  // ---------- "내 선 알림" 목록: 닿음신호·이변 감시를 켠 선들을 알림 창에서 한눈에 ----------
+  function tfName(v) { var t = J.TFS || []; for (var i = 0; i < t.length; i++) if (t[i][1] === String(v)) return t[i][0]; return v + ''; }
+  function hm(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
+  function lineItems() {
+    var out = [];
+    Object.keys(J.Draw.map).forEach(function (sy) {
+      J.Draw.map[sy].forEach(function (d) {
+        if (!d.pts || !d.pts.length) return;
+        var ta = d.ta && KINDS.indexOf(d.type) >= 0, an = d.an && d.an.on && ['hline', 'trend', 'ray'].indexOf(d.type) >= 0;
+        if (ta || an) out.push({ s: sy, d: d, ta: ta, an: an });
+      });
+    });
+    return out;
+  }
+  J.touchList = function (box) {
+    var sec = J.el('div', 'sec'); sec.appendChild(J.el('h4', '', '내 선 알림 (닿음신호 · 이변 감시)'));
+    var body = J.el('div'); sec.appendChild(body); box.appendChild(sec);
+    function paint() {
+      var items = lineItems(), now = Math.floor(Date.now() / 1000), h = '';
+      if (!items.length) { body.innerHTML = '<div class="muted">켜 둔 선이 없어요. 차트에서 선을 눌러 "🔔 닿음신호"를 켜거나, 선 설정에서 "이변 감시"를 켜면 여기에 나와요. 컴퓨터에서 만들었다면 백업 탭에서 "받기"를 하세요.</div>'; return; }
+      items.forEach(function (it) {
+        var d = it.d, v = valuesAt(d, now), tk = J.T && J.T.map[it.s], cur = tk && tk.last, base = J.baseOf ? J.baseOf(it.s) : it.s, line = v[Math.floor(v.length / 2)], tags = [];
+        if (it.ta) tags.push('🔔 닿음신호'); if (it.an) tags.push('⚡ 이변 감시 ' + tfName(d.an.tf || '15') + ' ' + (d.an.n || 2) + '개 연속');
+        var gap = (cur && line) ? ((cur / line - 1) * 100) : null;
+        h += '<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>' + base + '</b> ' + nm(d) + ' <span class="muted">' + tags.join(' · ') + '</span><br>' +
+          '<span class="muted">선 가격 ' + (J.fmtPrice ? J.fmtPrice(it.s, line) : line) + ' · 현재가 ' + (cur ? (J.fmtPrice ? J.fmtPrice(it.s, cur) : cur) : '--') + (gap != null ? ' · 선까지 ' + (gap >= 0 ? '+' : '') + gap.toFixed(2) + '%' : '') + '</span>' +
+          (it.an && d.an.last ? '<br><span class="muted">마지막 이변: ' + hm(d.an.last.t * 1000) + ' · ' + (d.an.last.dir > 0 ? '선 위로 이탈' : '선 아래로 이탈') + '</span>' : '') + '</div>';
+      });
+      body.innerHTML = h;
+    }
+    paint(); setInterval(function () { if (document.body.contains(sec)) { lineItems().forEach(function (it) { if (J.T && J.T.watch) J.T.watch(it.s); }); paint(); } }, 3000);
+    lineItems().forEach(function (it) { if (J.T && J.T.watch) J.T.watch(it.s); });
+  };
   var lastVer = -1;
   setInterval(function () { if (J.Draw.ver !== lastVer) { lastVer = J.Draw.ver; sync(); ghSoon(); } }, 1500);
   setTimeout(sync, 2500);
