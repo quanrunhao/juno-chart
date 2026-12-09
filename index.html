@@ -173,7 +173,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=26">
+<link rel="stylesheet" href="side.css?v=27">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -220,7 +220,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V026</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V027</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -240,8 +240,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=26"><\/script>');</script>
-<script src="indicators.js?v=26"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=27"><\/script>');</script>
+<script src="indicators.js?v=27"></script>
 <script>
 (function () {
   'use strict';
@@ -2185,7 +2185,7 @@ if (!window.ResizeObserver) {
     var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', css('--panel') || '#ffffff');
     panels.forEach(function (p) { p.applyTheme(); }); Draw.ver++;
   }
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeRefresh);
+  (function () { var mq = window.matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', themeRefresh); else if (mq.addListener) mq.addListener(themeRefresh); })();
   $('themebtn').onclick = function () {
     var next = isDark() ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next); try { localStorage.setItem('juno.theme', next); } catch (e) {}
@@ -2269,35 +2269,35 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=26"><\/script>'],
-  [1, '<script src="watch.js?v=26"><\/script>'],
-  [0, '<script src="book.js?v=26"><\/script>'],
-  [0, '<script src="screener.js?v=26"><\/script>'],
-  [1, '<script src="alerts.js?v=26"><\/script>'],
-  [1, '<script src="touch.js?v=26"><\/script>'],
-  [1, '<script src="anomaly.js?v=26"><\/script>'],
-  [0, '<script src="tree.js?v=26"><\/script>'],
-  [0, '<script src="layers.js?v=26"><\/script>'],
-  [1, '<script src="sync.js?v=26"><\/script>'],
-  [0, '<script src="custom.js?v=26"><\/script>'],
-  [0, '<script src="settings.js?v=26"><\/script>'],
-  [0, '<script src="news.js?v=26"><\/script>'],
-  [0, '<script src="econ.js?v=26"><\/script>'],
-  [0, '<script src="insight.js?v=26"><\/script>'],
-  [0, '<script src="briefing.js?v=26"><\/script>'],
-  [0, '<script src="sectors.js?v=26"><\/script>'],
-  [0, '<script src="fear.js?v=26"><\/script>'],
-  [0, '<script src="dominance.js?v=26"><\/script>'],
-  [0, '<script src="liq.js?v=26"><\/script>'],
-  [0, '<script src="lev.js?v=26"><\/script>'],
-  [0, '<script src="lab.js?v=26"><\/script>'],
-  [0, '<script src="tf.js?v=26"><\/script>'],
-  [0, '<script src="whale.js?v=26"><\/script>'],
-  [0, '<script src="bookassist.js?v=26"><\/script>'],
-  [0, '<script src="journal.js?v=26"><\/script>'],
-  [0, '<script src="okx.js?v=26"><\/script>'],
-  [0, '<script src="links.js?v=26"><\/script>'],
-  [0, '<script src="bar.js?v=26"><\/script>']
+  [1, '<script src="side.js?v=27"><\/script>'],
+  [1, '<script src="watch.js?v=27"><\/script>'],
+  [0, '<script src="book.js?v=27"><\/script>'],
+  [0, '<script src="screener.js?v=27"><\/script>'],
+  [1, '<script src="alerts.js?v=27"><\/script>'],
+  [1, '<script src="touch.js?v=27"><\/script>'],
+  [1, '<script src="anomaly.js?v=27"><\/script>'],
+  [0, '<script src="tree.js?v=27"><\/script>'],
+  [0, '<script src="layers.js?v=27"><\/script>'],
+  [1, '<script src="sync.js?v=27"><\/script>'],
+  [0, '<script src="custom.js?v=27"><\/script>'],
+  [0, '<script src="settings.js?v=27"><\/script>'],
+  [0, '<script src="news.js?v=27"><\/script>'],
+  [0, '<script src="econ.js?v=27"><\/script>'],
+  [0, '<script src="insight.js?v=27"><\/script>'],
+  [0, '<script src="briefing.js?v=27"><\/script>'],
+  [0, '<script src="sectors.js?v=27"><\/script>'],
+  [0, '<script src="fear.js?v=27"><\/script>'],
+  [0, '<script src="dominance.js?v=27"><\/script>'],
+  [0, '<script src="liq.js?v=27"><\/script>'],
+  [0, '<script src="lev.js?v=27"><\/script>'],
+  [0, '<script src="lab.js?v=27"><\/script>'],
+  [0, '<script src="tf.js?v=27"><\/script>'],
+  [0, '<script src="whale.js?v=27"><\/script>'],
+  [0, '<script src="bookassist.js?v=27"><\/script>'],
+  [0, '<script src="journal.js?v=27"><\/script>'],
+  [0, '<script src="okx.js?v=27"><\/script>'],
+  [0, '<script src="links.js?v=27"><\/script>'],
+  [0, '<script src="bar.js?v=27"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
 </script>
 <script>
