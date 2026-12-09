@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Juno 접속 테스트</title>
+<style>
+body{font:15px/1.5 -apple-system,sans-serif;margin:0;padding:14px;background:#fff;color:#111}
+h1{font-size:18px;margin:0 0 8px}
+.r{padding:6px 8px;border-bottom:1px solid #ddd;word-break:break-all}
+.ok{color:#087f5b}.no{color:#c92a2a;font-weight:700}.wait{color:#888}
+button{font:inherit;padding:8px 14px;margin:8px 0}
+pre{background:#f4f4f4;padding:8px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+</style></head><body>
+<h1>Juno 접속 테스트</h1>
+<div>이 글자가 보이면 <b>GitHub 사이트에는 접속된 거예요.</b> 아래 항목이 하나씩 채워져요 (최대 20초).</div>
+<div id="out"></div>
+<button id="again" type="button">다시 검사</button>
+<div>결과를 캡처해서 보내주세요.</div>
+<pre id="ua"></pre>
+<script>
+var out = document.getElementById('out'), lines = [];
+function row(name, ok, txt) {
+  var d = document.createElement('div'); d.className = 'r';
+  d.innerHTML = '<span class="' + (ok === null ? 'wait' : ok ? 'ok' : 'no') + '">' + (ok === null ? '… ' : ok ? '✔ ' : '✘ ') + name + '</span> ' + (txt || '');
+  out.appendChild(d); return d;
+}
+function set(d, name, ok, txt) { d.innerHTML = '<span class="' + (ok ? 'ok' : 'no') + '">' + (ok ? '✔ ' : '✘ ') + name + '</span> ' + (txt || ''); }
+function http(name, url) {
+  var d = row(name, null, '확인 중'), t0 = Date.now(), done = false;
+  var to = setTimeout(function () { if (!done) { done = true; set(d, name, false, '10초 안에 답이 없음'); } }, 10000);
+  try {
+    fetch(url, { cache: 'no-store' }).then(function (r) { return r.text().then(function (t) { return [r.status, t]; }); }).then(function (x) {
+      if (done) return; done = true; clearTimeout(to);
+      set(d, name, x[0] === 200, 'HTTP ' + x[0] + ' · ' + (Date.now() - t0) + 'ms · ' + x[1].slice(0, 60).replace(/</g, '&lt;'));
+    }).catch(function (e) { if (done) return; done = true; clearTimeout(to); set(d, name, false, '실패: ' + (e && e.message)); });
+  } catch (e) { set(d, name, false, '실패: ' + e.message); }
+}
+function ws(name, url) {
+  var d = row(name, null, '연결 중'), t0 = Date.now(), done = false, s;
+  function fin(ok, txt) { if (done) return; done = true; set(d, name, ok, txt); try { s.close(); } catch (e) {} }
+  try {
+    s = new WebSocket(url);
+    s.onopen = function () { fin(true, '연결됨 · ' + (Date.now() - t0) + 'ms'); };
+    s.onerror = function () { fin(false, '오류 · ' + (Date.now() - t0) + 'ms'); };
+    s.onclose = function () { fin(false, '닫힘 · ' + (Date.now() - t0) + 'ms'); };
+    setTimeout(function () { fin(false, '10초 안에 연결 안 됨 (막힌 것으로 보임)'); }, 10000);
+  } catch (e) { fin(false, '실패: ' + e.message); }
+}
+function run() {
+  out.innerHTML = '';
+  var ua = navigator.userAgent, m = /OS (\d+)_(\d+)/.exec(ua);
+  document.getElementById('ua').textContent = ua + '\n화면 ' + screen.width + 'x' + screen.height + ' · 시간 ' + new Date().toString();
+  row('자바스크립트 실행', true, m ? 'iOS ' + m[1] + '.' + m[2] : '');
+  var feats = [['fetch', typeof fetch], ['Promise', typeof Promise], ['WebSocket', typeof WebSocket], ['ResizeObserver', typeof ResizeObserver], ['AudioContext', typeof (window.AudioContext || window.webkitAudioContext)], ['Notification', typeof window.Notification], ['화면 켜짐 유지', typeof (navigator.wakeLock)]];
+  feats.forEach(function (f) { row('기능: ' + f[0], f[1] !== 'undefined', f[1] === 'undefined' ? '이 기기에는 없음' : ''); });
+  try { localStorage.setItem('jt', '1'); row('저장소(localStorage)', localStorage.getItem('jt') === '1'); localStorage.removeItem('jt'); } catch (e) { row('저장소(localStorage)', false, '막혀 있음 (사생활 보호 모드?)'); }
+  http('이 사이트 데이터 파일', 'data/fear.json?x=' + Date.now());
+  http('바이비트 시세(REST)', 'https://api.bybit.com/v5/market/time');
+  http('바이비트 캔들', 'https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=60&limit=2');
+  ws('바이비트 실시간(웹소켓)', 'wss://stream.bybit.com/v5/public/linear');
+  http('OKX 시세(대체용)', 'https://www.okx.com/api/v5/market/candles?instId=BTC-USDT-SWAP&bar=1H&limit=2');
+  ws('OKX 실시간(웹소켓)', 'wss://ws.okx.com:8443/ws/v5/public');
+  http('텔레그램 접속', 'https://api.telegram.org/');
+}
+document.getElementById('again').onclick = run; run();
+</script></body></html>
