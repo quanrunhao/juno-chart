@@ -69,10 +69,10 @@
   }
   function liveTick(t) { var p = parseFloat(t.last), o = parseFloat(t.open24h); if (p > 0) { live.last = p; if (o > 0) live.open = o; liveDraw(); } }
   function liveConnect() {
-    live.ws = new WebSocket('wss://ws.okx.com:8443/ws/v5/public');
-    live.ws.onopen = function () { live.ws.send(JSON.stringify({ op: 'subscribe', args: [{ channel: 'tickers', instId: live.id }] })); };
-    live.ws.onmessage = function (e) { try { var m = JSON.parse(e.data); if (m.data && m.data[0] && m.arg && m.arg.channel === 'tickers') liveTick(m.data[0]); } catch (x) {} };
-    live.ws.onclose = function () { live.ws = null; if (box && box.offsetParent) setTimeout(liveStart, 3000); };
+    var ws = live.ws = new WebSocket('wss://ws.okx.com:8443/ws/v5/public');
+    ws.onopen = function () { try { if (ws.readyState === 1) ws.send(JSON.stringify({ op: 'subscribe', args: [{ channel: 'tickers', instId: live.id }] })); } catch (x) {} };
+    ws.onmessage = function (e) { try { var m = JSON.parse(e.data); if (m.data && m.data[0] && m.arg && m.arg.channel === 'tickers') liveTick(m.data[0]); } catch (x) {} };
+    ws.onclose = function () { if (live.ws === ws) live.ws = null; if (box && box.offsetParent) setTimeout(liveStart, 3000); };
   }
   function liveStart() {
     if (live.ws || !box || !box.offsetParent) return;
