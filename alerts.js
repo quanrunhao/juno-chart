@@ -47,7 +47,23 @@
       });
     } catch (e) {}
   }
-  document.addEventListener('pointerdown', function () { try { if (actx && actx.state === 'suspended') actx.resume(); } catch (e) {} }, { once: true });
+  // iOS 12(아이패드 미니2)는 pointer 이벤트가 없고, 소리·음성은 '직접 탭한 순간'에만 열린다 → 터치/클릭으로 잠금 해제
+  var unlocked = false;
+  function unlock() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0);
+    } catch (e) {}
+    try {
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'ko-KR'; speechSynthesis.speak(u); }
+    } catch (e) {}
+    unlocked = true;
+  }
+  J.audioUnlock = function (say) { unlock(); if (say) speak(say); return unlocked; };
+  ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function f() { if (unlocked) return; unlock(); document.removeEventListener(ev, f, true); }, true);
+  });
 
   function toast(title, text) {
     if (!toastBox) { toastBox = el('div', 'toast'); document.body.appendChild(toastBox); }

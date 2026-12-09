@@ -175,7 +175,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=36">
+<link rel="stylesheet" href="side.css?v=37">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -222,7 +222,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V036</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V037</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -242,8 +242,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=36"><\/script>');</script>
-<script src="indicators.js?v=36"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=37"><\/script>');</script>
+<script src="indicators.js?v=37"></script>
 <script>
 (function () {
   'use strict';
@@ -2290,36 +2290,36 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=36"><\/script>'],
-  [1, '<script src="watch.js?v=36"><\/script>'],
-  [0, '<script src="book.js?v=36"><\/script>'],
-  [0, '<script src="screener.js?v=36"><\/script>'],
-  [1, '<script src="quotes.js?v=36"><\/script>'],
-  [1, '<script src="alerts.js?v=36"><\/script>'],
-  [1, '<script src="touch.js?v=36"><\/script>'],
-  [1, '<script src="anomaly.js?v=36"><\/script>'],
-  [0, '<script src="tree.js?v=36"><\/script>'],
-  [0, '<script src="layers.js?v=36"><\/script>'],
-  [1, '<script src="sync.js?v=36"><\/script>'],
-  [0, '<script src="custom.js?v=36"><\/script>'],
-  [0, '<script src="settings.js?v=36"><\/script>'],
-  [0, '<script src="news.js?v=36"><\/script>'],
-  [0, '<script src="econ.js?v=36"><\/script>'],
-  [1, '<script src="insight.js?v=36"><\/script>'],
-  [1, '<script src="briefing.js?v=36"><\/script>'],
-  [1, '<script src="sectors.js?v=36"><\/script>'],
-  [1, '<script src="fear.js?v=36"><\/script>'],
-  [1, '<script src="dominance.js?v=36"><\/script>'],
-  [1, '<script src="liq.js?v=36"><\/script>'],
-  [0, '<script src="lev.js?v=36"><\/script>'],
-  [0, '<script src="lab.js?v=36"><\/script>'],
-  [1, '<script src="tf.js?v=36"><\/script>'],
-  [1, '<script src="whale.js?v=36"><\/script>'],
-  [1, '<script src="bookassist.js?v=36"><\/script>'],
-  [0, '<script src="journal.js?v=36"><\/script>'],
-  [0, '<script src="okx.js?v=36"><\/script>'],
-  [0, '<script src="links.js?v=36"><\/script>'],
-  [0, '<script src="bar.js?v=36"><\/script>']
+  [1, '<script src="side.js?v=37"><\/script>'],
+  [1, '<script src="watch.js?v=37"><\/script>'],
+  [0, '<script src="book.js?v=37"><\/script>'],
+  [0, '<script src="screener.js?v=37"><\/script>'],
+  [1, '<script src="quotes.js?v=37"><\/script>'],
+  [1, '<script src="alerts.js?v=37"><\/script>'],
+  [1, '<script src="touch.js?v=37"><\/script>'],
+  [1, '<script src="anomaly.js?v=37"><\/script>'],
+  [0, '<script src="tree.js?v=37"><\/script>'],
+  [0, '<script src="layers.js?v=37"><\/script>'],
+  [1, '<script src="sync.js?v=37"><\/script>'],
+  [0, '<script src="custom.js?v=37"><\/script>'],
+  [0, '<script src="settings.js?v=37"><\/script>'],
+  [0, '<script src="news.js?v=37"><\/script>'],
+  [0, '<script src="econ.js?v=37"><\/script>'],
+  [1, '<script src="insight.js?v=37"><\/script>'],
+  [1, '<script src="briefing.js?v=37"><\/script>'],
+  [1, '<script src="sectors.js?v=37"><\/script>'],
+  [1, '<script src="fear.js?v=37"><\/script>'],
+  [1, '<script src="dominance.js?v=37"><\/script>'],
+  [1, '<script src="liq.js?v=37"><\/script>'],
+  [0, '<script src="lev.js?v=37"><\/script>'],
+  [0, '<script src="lab.js?v=37"><\/script>'],
+  [1, '<script src="tf.js?v=37"><\/script>'],
+  [1, '<script src="whale.js?v=37"><\/script>'],
+  [1, '<script src="bookassist.js?v=37"><\/script>'],
+  [0, '<script src="journal.js?v=37"><\/script>'],
+  [0, '<script src="okx.js?v=37"><\/script>'],
+  [0, '<script src="links.js?v=37"><\/script>'],
+  [0, '<script src="bar.js?v=37"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
 </script>
 <script>
@@ -2337,6 +2337,12 @@ if (window.__alarm) (function () {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = t[0]; b.style.cssText = 'font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer';
     b.onclick = function () { show(t[1]); }; bar.insertBefore(b, sp);
   });
+  (function () {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = '\uD83D\uDD0A 소리 켜기'; b.title = '아이패드는 한 번 눌러야 알림 소리·음성이 납니다';
+    b.style.cssText = 'font:inherit;padding:4px 10px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer';
+    b.onclick = function () { if (J.audioUnlock) J.audioUnlock('소리가 켜졌어요'); b.textContent = '\uD83D\uDD0A 소리 켜짐 (다시 누르면 테스트)'; };
+    bar.insertBefore(b, sp);
+  })();
   setTimeout(function () { show('alerts'); }, 60);
   function two(n) { return (n < 10 ? '0' : '') + n; }
   setInterval(function () { var d = new Date(); $('alclock').textContent = two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }, 1000);
