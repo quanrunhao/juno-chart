@@ -173,13 +173,22 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=23">
+<link rel="stylesheet" href="side.css?v=24">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f141c">
+<script>
+// 구형 Safari(iOS 12 등)에는 ResizeObserver가 없어서 차트가 시작하지 못하고 "연결 중"에서 멈춤 → 간단한 대체품
+if (!window.ResizeObserver) {
+  window.ResizeObserver = function (cb) { this.cb = cb; this.els = []; var me = this; this.t = setInterval(function () { me.els.forEach(function (o) { var r = o.el.getBoundingClientRect(); if (r.width !== o.w || r.height !== o.h) { o.w = r.width; o.h = r.height; try { me.cb([{ target: o.el, contentRect: { x: 0, y: 0, top: 0, left: 0, width: r.width, height: r.height, right: r.width, bottom: r.height } }], me); } catch (e) {} } }); }, 250); };
+  window.ResizeObserver.prototype.observe = function (el) { this.els.push({ el: el, w: -1, h: -1 }); };
+  window.ResizeObserver.prototype.unobserve = function (el) { this.els = this.els.filter(function (o) { return o.el !== el; }); };
+  window.ResizeObserver.prototype.disconnect = function () { this.els = []; clearInterval(this.t); };
+}
+</script>
 <script>window.__alarm = /[?&]alarm=1/.test(location.search); if (window.__alarm) document.documentElement.className += ' alarm';</script>
 <style>
   /* 알람 전용 화면 (?alarm=1): 차트 없이 알림 목록만 크게 보여 줌 */
@@ -196,7 +205,7 @@
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V023</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V024</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -216,8 +225,8 @@
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=23"><\/script>');</script>
-<script src="indicators.js?v=23"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=24"><\/script>');</script>
+<script src="indicators.js?v=24"></script>
 <script>
 (function () {
   'use strict';
@@ -2174,7 +2183,7 @@
   // redraw drawings only when something changed
   (function loop() { if (!document.body.classList.contains('view-insight')) panels.forEach(function (p) { p.tick(); }); requestAnimationFrame(loop); })();   // 인사이트 화면에서는 차트 그리기·계산을 멈춰 구형 기기 부담을 줄임
 
-  if (!window.__alarm) { buildTools(); buildLayoutButtons(); applyLayout(); }
+  if (!window.__alarm) { try { buildTools(); buildLayoutButtons(); applyLayout(); } catch (e) { var em = document.createElement('div'); em.style.cssText = 'position:fixed;left:8px;right:8px;top:48px;z-index:999;background:#f23645;color:#fff;padding:8px 12px;border-radius:6px;font-size:13px'; em.textContent = '차트를 시작하지 못했어요: ' + (e && e.message) + ' — 알림은 alarm.html 에서 쓸 수 있어요'; document.body.appendChild(em); } }
   Feed.connect(); loadSymbols();
   window.Juno = {
     $: $, el: el, store: store, fmt: fmt, p2: p2, css: css, TFS: TFS, tfInfo: tfInfo, Api: Api, Feed: Feed, REST: REST,
@@ -2245,35 +2254,35 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=23"><\/script>'],
-  [1, '<script src="watch.js?v=23"><\/script>'],
-  [0, '<script src="book.js?v=23"><\/script>'],
-  [0, '<script src="screener.js?v=23"><\/script>'],
-  [1, '<script src="alerts.js?v=23"><\/script>'],
-  [1, '<script src="touch.js?v=23"><\/script>'],
-  [1, '<script src="anomaly.js?v=23"><\/script>'],
-  [0, '<script src="tree.js?v=23"><\/script>'],
-  [0, '<script src="layers.js?v=23"><\/script>'],
-  [1, '<script src="sync.js?v=23"><\/script>'],
-  [0, '<script src="custom.js?v=23"><\/script>'],
-  [0, '<script src="settings.js?v=23"><\/script>'],
-  [0, '<script src="news.js?v=23"><\/script>'],
-  [0, '<script src="econ.js?v=23"><\/script>'],
-  [0, '<script src="insight.js?v=23"><\/script>'],
-  [0, '<script src="briefing.js?v=23"><\/script>'],
-  [0, '<script src="sectors.js?v=23"><\/script>'],
-  [0, '<script src="fear.js?v=23"><\/script>'],
-  [0, '<script src="dominance.js?v=23"><\/script>'],
-  [0, '<script src="liq.js?v=23"><\/script>'],
-  [0, '<script src="lev.js?v=23"><\/script>'],
-  [0, '<script src="lab.js?v=23"><\/script>'],
-  [0, '<script src="tf.js?v=23"><\/script>'],
-  [0, '<script src="whale.js?v=23"><\/script>'],
-  [0, '<script src="bookassist.js?v=23"><\/script>'],
-  [0, '<script src="journal.js?v=23"><\/script>'],
-  [0, '<script src="okx.js?v=23"><\/script>'],
-  [0, '<script src="links.js?v=23"><\/script>'],
-  [0, '<script src="bar.js?v=23"><\/script>']
+  [1, '<script src="side.js?v=24"><\/script>'],
+  [1, '<script src="watch.js?v=24"><\/script>'],
+  [0, '<script src="book.js?v=24"><\/script>'],
+  [0, '<script src="screener.js?v=24"><\/script>'],
+  [1, '<script src="alerts.js?v=24"><\/script>'],
+  [1, '<script src="touch.js?v=24"><\/script>'],
+  [1, '<script src="anomaly.js?v=24"><\/script>'],
+  [0, '<script src="tree.js?v=24"><\/script>'],
+  [0, '<script src="layers.js?v=24"><\/script>'],
+  [1, '<script src="sync.js?v=24"><\/script>'],
+  [0, '<script src="custom.js?v=24"><\/script>'],
+  [0, '<script src="settings.js?v=24"><\/script>'],
+  [0, '<script src="news.js?v=24"><\/script>'],
+  [0, '<script src="econ.js?v=24"><\/script>'],
+  [0, '<script src="insight.js?v=24"><\/script>'],
+  [0, '<script src="briefing.js?v=24"><\/script>'],
+  [0, '<script src="sectors.js?v=24"><\/script>'],
+  [0, '<script src="fear.js?v=24"><\/script>'],
+  [0, '<script src="dominance.js?v=24"><\/script>'],
+  [0, '<script src="liq.js?v=24"><\/script>'],
+  [0, '<script src="lev.js?v=24"><\/script>'],
+  [0, '<script src="lab.js?v=24"><\/script>'],
+  [0, '<script src="tf.js?v=24"><\/script>'],
+  [0, '<script src="whale.js?v=24"><\/script>'],
+  [0, '<script src="bookassist.js?v=24"><\/script>'],
+  [0, '<script src="journal.js?v=24"><\/script>'],
+  [0, '<script src="okx.js?v=24"><\/script>'],
+  [0, '<script src="links.js?v=24"><\/script>'],
+  [0, '<script src="bar.js?v=24"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
 </script>
 <script>
