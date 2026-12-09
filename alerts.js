@@ -91,14 +91,21 @@
       speechSynthesis.speak(u);
     } catch (e) {}
   }
-  function fire(a, text) {
+  function pctSay(v, ref) {
+    if (!isFinite(v) || !isFinite(ref) || !ref) return '';
+    var p = (v - ref) / ref * 100, a = Math.abs(p).toFixed(2);
+    return ', 선 대비 ' + (p >= 0 ? '플러스 ' : '마이너스 ') + a + ' 퍼센트';
+  }
+  J.pctSay = pctSay;
+  function noPrice(t) { return String(t).replace(/\s*\([^)]*\)/g, '').replace(/ — .*$/, ''); }
+  function fire(a, text, say) {
     var now = Date.now(); a.last = now;
     LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
     if (a.once) a.on = false;
     save(); if (!a.on) stop(a.id);
     toast('🔔 알림', text);
     if (CFG.sound) beep();
-    speak(text);
+    speak(say != null ? say : text);
     try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Juno Chart', { body: text }); } catch (e) {}
     telegram('Juno Chart\n' + text); frieren(text);
     if (!shown) { unread++; J.side.badge('alerts', unread); }
@@ -106,9 +113,9 @@
   }
 
   // 다른 기능(이변 감시 등)이 같은 알림(토스트·소리·브라우저 알림·텔레그램·기록)을 쓰도록 연다
-  J.alertPush = function (text, title) {
+  J.alertPush = function (text, title, say) {
     var now = Date.now(); LOG.unshift({ t: now, text: text }); LOG = LOG.slice(0, 30); J.store('juno.alertlog', LOG);
-    toast(title || '🔔 알림', text); if (CFG.sound) beep(); speak(text);
+    toast(title || '🔔 알림', text); if (CFG.sound) beep(); speak(say != null ? say : text);
     try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Juno Chart', { body: text }); } catch (e) {}
     telegram('Juno Chart\n' + text); frieren(text);
     if (!shown) { unread++; J.side.badge('alerts', unread); }
@@ -152,17 +159,17 @@
     if (a.dir === 'touch') {
       if (a.closeOnly && !closedNow) return;
       if (r.key === r.t[n]) return;
-      if (r.l[n] <= ma[n] && ma[n] <= r.h[n] && Date.now() - (a.last || 0) > gap) { r.key = r.t[n]; fire(a, J.baseOf(a.sym) + ' ' + tfLabel(a.tf) + '봉이 ' + lineName(a) + '에 닿음' + msgTail); }
+      if (r.l[n] <= ma[n] && ma[n] <= r.h[n] && Date.now() - (a.last || 0) > gap) { r.key = r.t[n]; fire(a, J.baseOf(a.sym) + ' ' + tfLabel(a.tf) + '봉이 ' + lineName(a) + '에 닿음' + msgTail, noPrice(J.baseOf(a.sym) + ' ' + tfLabel(a.tf) + '봉이 ' + lineName(a) + '에 닿음') + pctSay(price, ma[n])); }
       return;
     }
     var side = price > ma[n] ? 1 : -1;
     if (a.closeOnly) {
       if (!closedNow) return;
       var prev = r.closedSide; r.closedSide = side;
-      if (prev != null && prev !== side && ((a.dir === 'up' && side > 0) || (a.dir === 'down' && side < 0))) fire(a, base + condLabel(a.dir) + msgTail);
+      if (prev != null && prev !== side && ((a.dir === 'up' && side > 0) || (a.dir === 'down' && side < 0))) fire(a, base + condLabel(a.dir) + msgTail, noPrice(base + condLabel(a.dir)) + pctSay(price, ma[n]));
     } else {
       var p = r.side; r.side = side;
-      if (p != null && p !== side && ((a.dir === 'up' && side > 0) || (a.dir === 'down' && side < 0)) && Date.now() - (a.last || 0) > gap) fire(a, base + condLabel(a.dir) + msgTail);
+      if (p != null && p !== side && ((a.dir === 'up' && side > 0) || (a.dir === 'down' && side < 0)) && Date.now() - (a.last || 0) > gap) fire(a, base + condLabel(a.dir) + msgTail, noPrice(base + condLabel(a.dir)) + pctSay(price, ma[n]));
     }
   }
   function onTicker() {
@@ -172,7 +179,7 @@
       var cur = m.last, p = r.prev; r.prev = cur;
       if (p == null) return;
       var hit = a.dir === 'up' ? (p < a.value && cur >= a.value) : (p > a.value && cur <= a.value);
-      if (hit) fire(a, J.baseOf(a.sym) + ' 가격이 ' + J.fmtPrice(a.sym, a.value) + ' ' + condLabel(a.dir) + ' (현재 ' + J.fmtPrice(a.sym, cur) + ')');
+      if (hit) fire(a, J.baseOf(a.sym) + ' 가격이 ' + J.fmtPrice(a.sym, a.value) + ' ' + condLabel(a.dir) + ' (현재 ' + J.fmtPrice(a.sym, cur) + ')', J.baseOf(a.sym) + ' 가격 알림' + pctSay(cur, a.value));
     });
   }
   J.T.on(onTicker);

@@ -28,7 +28,7 @@
         if (now - st.last < 60000) return;
         st.last = now;
         var lbl = d.type === 'channel' ? (i === (d.n || 2) ? '기준선' : '채널선') : '';
-        J.alertPush(J.baseOf(sym) + ' 가격이 ' + nm(d) + (lbl && lbl !== '기준선' ? '의 ' + lbl : '') + '에 닿음 (선 ' + J.fmtPrice(sym, v) + ', 현재 ' + J.fmtPrice(sym, cl) + ')', '🔔 닿음신호');
+        J.alertPush(J.baseOf(sym) + ' 가격이 ' + nm(d) + (lbl && lbl !== '기준선' ? '의 ' + lbl : '') + '에 닿음 (선 ' + J.fmtPrice(sym, v) + ', 현재 ' + J.fmtPrice(sym, cl) + ')', '🔔 닿음신호', J.baseOf(sym) + ' 가격이 ' + nm(d) + (lbl && lbl !== '기준선' ? '의 ' + lbl : '') + '에 닿음' + (J.pctSay ? J.pctSay(cl, v) : ''));
       });
     });
   }
