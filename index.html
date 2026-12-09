@@ -173,7 +173,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=27">
+<link rel="stylesheet" href="side.css?v=28">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -207,7 +207,7 @@ if (!window.ResizeObserver) {
 <script>window.__alarm = /[?&]alarm=1/.test(location.search); if (window.__alarm) document.documentElement.className += ' alarm';</script>
 <style>
   /* 알람 전용 화면 (?alarm=1): 차트 없이 알림 목록만 크게 보여 줌 */
-  .alarm #grid, .alarm #tools, .alarm #viewsw, .alarm #layouts, .alarm #themebtn, .alarm #dres, .alarm #insight, .alarm .dhead button { display: none !important; }
+  .alarm #grid, .alarm #tools, .alarm #viewsw, .alarm #layouts, .alarm #themebtn, .alarm #dres, .alarm .dhead button { display: none !important; }
   .alarm #center { display: none !important; }
   .alarm #dock { position: static !important; flex: 1; width: auto !important; box-shadow: none; border-left: 0; display: flex !important; }
   .alarm #main { display: flex; }
@@ -220,7 +220,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V027</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V028</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -240,8 +240,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=27"><\/script>');</script>
-<script src="indicators.js?v=27"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=28"><\/script>');</script>
+<script src="indicators.js?v=28"></script>
 <script>
 (function () {
   'use strict';
@@ -2269,35 +2269,35 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=27"><\/script>'],
-  [1, '<script src="watch.js?v=27"><\/script>'],
-  [0, '<script src="book.js?v=27"><\/script>'],
-  [0, '<script src="screener.js?v=27"><\/script>'],
-  [1, '<script src="alerts.js?v=27"><\/script>'],
-  [1, '<script src="touch.js?v=27"><\/script>'],
-  [1, '<script src="anomaly.js?v=27"><\/script>'],
-  [0, '<script src="tree.js?v=27"><\/script>'],
-  [0, '<script src="layers.js?v=27"><\/script>'],
-  [1, '<script src="sync.js?v=27"><\/script>'],
-  [0, '<script src="custom.js?v=27"><\/script>'],
-  [0, '<script src="settings.js?v=27"><\/script>'],
-  [0, '<script src="news.js?v=27"><\/script>'],
-  [0, '<script src="econ.js?v=27"><\/script>'],
-  [0, '<script src="insight.js?v=27"><\/script>'],
-  [0, '<script src="briefing.js?v=27"><\/script>'],
-  [0, '<script src="sectors.js?v=27"><\/script>'],
-  [0, '<script src="fear.js?v=27"><\/script>'],
-  [0, '<script src="dominance.js?v=27"><\/script>'],
-  [0, '<script src="liq.js?v=27"><\/script>'],
-  [0, '<script src="lev.js?v=27"><\/script>'],
-  [0, '<script src="lab.js?v=27"><\/script>'],
-  [0, '<script src="tf.js?v=27"><\/script>'],
-  [0, '<script src="whale.js?v=27"><\/script>'],
-  [0, '<script src="bookassist.js?v=27"><\/script>'],
-  [0, '<script src="journal.js?v=27"><\/script>'],
-  [0, '<script src="okx.js?v=27"><\/script>'],
-  [0, '<script src="links.js?v=27"><\/script>'],
-  [0, '<script src="bar.js?v=27"><\/script>']
+  [1, '<script src="side.js?v=28"><\/script>'],
+  [1, '<script src="watch.js?v=28"><\/script>'],
+  [0, '<script src="book.js?v=28"><\/script>'],
+  [0, '<script src="screener.js?v=28"><\/script>'],
+  [1, '<script src="alerts.js?v=28"><\/script>'],
+  [1, '<script src="touch.js?v=28"><\/script>'],
+  [1, '<script src="anomaly.js?v=28"><\/script>'],
+  [0, '<script src="tree.js?v=28"><\/script>'],
+  [0, '<script src="layers.js?v=28"><\/script>'],
+  [1, '<script src="sync.js?v=28"><\/script>'],
+  [0, '<script src="custom.js?v=28"><\/script>'],
+  [0, '<script src="settings.js?v=28"><\/script>'],
+  [0, '<script src="news.js?v=28"><\/script>'],
+  [0, '<script src="econ.js?v=28"><\/script>'],
+  [1, '<script src="insight.js?v=28"><\/script>'],
+  [1, '<script src="briefing.js?v=28"><\/script>'],
+  [1, '<script src="sectors.js?v=28"><\/script>'],
+  [1, '<script src="fear.js?v=28"><\/script>'],
+  [1, '<script src="dominance.js?v=28"><\/script>'],
+  [1, '<script src="liq.js?v=28"><\/script>'],
+  [0, '<script src="lev.js?v=28"><\/script>'],
+  [0, '<script src="lab.js?v=28"><\/script>'],
+  [1, '<script src="tf.js?v=28"><\/script>'],
+  [1, '<script src="whale.js?v=28"><\/script>'],
+  [1, '<script src="bookassist.js?v=28"><\/script>'],
+  [0, '<script src="journal.js?v=28"><\/script>'],
+  [0, '<script src="okx.js?v=28"><\/script>'],
+  [0, '<script src="links.js?v=28"><\/script>'],
+  [0, '<script src="bar.js?v=28"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
 </script>
 <script>
@@ -2306,11 +2306,12 @@ if (window.__alarm) (function () {
   var J = window.Juno, $ = function (i) { return document.getElementById(i); };
   document.getElementById('rail').style.display = 'none';
   var bar = $('alarmbar'), sp = bar.querySelector('.sp');
-  [['알림', 'alerts'], ['백업·가져오기', 'sync']].forEach(function (t) {
+  function view(v) { var b = document.querySelector('#viewsw button[data-v="' + v + '"]'); if (b) b.click(); }
+  [['알림', 'alerts'], ['백업·가져오기', 'sync'], ['인사이트', 'insight']].forEach(function (t) {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = t[0]; b.style.cssText = 'font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer';
-    b.onclick = function () { J.side.open(t[1]); }; bar.insertBefore(b, sp);
+    b.onclick = function () { if (t[1] === 'insight') view('insight'); else { view('chart'); J.side.open(t[1]); } }; bar.insertBefore(b, sp);
   });
-  setTimeout(function () { J.side.open('alerts'); }, 60);
+  setTimeout(function () { view('chart'); J.side.open('alerts'); }, 60);
   function two(n) { return (n < 10 ? '0' : '') + n; }
   setInterval(function () { var d = new Date(); $('alclock').textContent = two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }, 1000);
   var lock = null;
