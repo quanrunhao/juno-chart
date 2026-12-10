@@ -175,7 +175,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=42">
+<link rel="stylesheet" href="side.css?v=43">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -222,7 +222,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-10)">V042</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-10)">V043</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -242,8 +242,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=42"><\/script>');</script>
-<script src="indicators.js?v=42"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=43"><\/script>');</script>
+<script src="indicators.js?v=43"></script>
 <script>
 (function () {
   'use strict';
@@ -1514,7 +1514,8 @@ if (!window.ResizeObserver) {
     return ids;
   };
   Panel.prototype.hit = function (x, y) {
-    var self = this, list = Draw.list(this.cfg.s).filter(function (d) { return !HideAll.draw && !d.hid && !d.ghost && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); }), T = this.tol || 7;   // 유령은 터치/클릭 안 됨
+    var self = this, list = Draw.list(this.cfg.s).filter(function (d) { return !HideAll.draw && !d.hid && !d.ghost && !(d.hideTf && d.hideTf.indexOf(self.cfg.tf) >= 0); }), T = this.tol || 7;
+    if (sel && !msel && sel.s === this.cfg.s) list = list.filter(function (d) { return d.id === sel.id; });   // 하나를 고른 동안은 다른 그림이 잡히지 않게   // 유령은 터치/클릭 안 됨
     for (var i = list.length - 1; i >= 0; i--) {
       var d = list[i], a = this.toPx(d.pts[0]), b = d.pts[1] ? this.toPx(d.pts[1]) : null;
       if (d.type === 'brush') {
@@ -1877,9 +1878,11 @@ if (!window.ResizeObserver) {
     } else tfShow('');
   }
   function flash(t) { hint(t); setTimeout(function () { hint(HINTS[tool] || ''); }, 1500); }
+  document.addEventListener('keyup', function (e) { if ((e.key === ' ' || e.code === 'Space') && !(e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))) e.preventDefault(); });
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+    if ((e.key === ' ' || e.code === 'Space') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) toggleSolo(); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       var ck = e.key.toLowerCase();
       if (ck === 'z') { e.preventDefault(); if (e.shiftKey) Hist.doRedo(); else Hist.doUndo(); return; }
@@ -2041,7 +2044,7 @@ if (!window.ResizeObserver) {
   function applyTpl(t) {
     if (!LAYOUTS[t.layout]) return;
     var keep = state.panels.map(function (p) { return p.s; });
-    state.layout = t.layout; pick = null;
+    state.layout = t.layout; pick = null; soloPrev = null;
     t.panels.forEach(function (tp, i) {
       var c = clone(tp); c.tf = tfInfo(c.tf)[1]; if (!Array.isArray(c.ind)) c.ind = [];
       if (keepSyms) c.s = keep[i];
@@ -2187,11 +2190,23 @@ if (!window.ResizeObserver) {
       b.appendChild(ico);
       b.onclick = function () {
         var ai = activePanel ? panels.indexOf(activePanel) : -1, si = ai >= 0 ? (pick ? pick[ai] : ai) : -1;
-        pick = null;      // 줄일 때 내가 고른 차트가 안 들어가면, 순서는 그대로 두고 이번 화면에만 그 차트를 첫 칸에 보여준다
+        soloPrev = null; pick = null;      // 줄일 때 내가 고른 차트가 안 들어가면, 순서는 그대로 두고 이번 화면에만 그 차트를 첫 칸에 보여준다
         if (si >= L.n) { pick = [si]; for (var q = 0; q < state.panels.length && pick.length < L.n; q++) if (q !== si) pick.push(q); }
         state.layout = k; saveState(); buildLayoutButtons(); applyLayout(); };
       box.appendChild(b);
     });
+  }
+  // 스페이스바: 누른 차트 하나만 크게 ↔ 원래 여러 개 화면
+  var soloPrev = null;
+  function toggleSolo() {
+    if (soloPrev) {
+      var si0 = pick ? pick[0] : 0, back = soloPrev; soloPrev = null; pick = null; state.layout = back;
+      buildLayoutButtons(); applyLayout(); if (panels[si0]) setActive(panels[si0]); return;
+    }
+    var L = LAYOUTS[state.layout]; if (!L || L.n < 2 || !activePanel) return;
+    var ai = panels.indexOf(activePanel); if (ai < 0) return;
+    soloPrev = state.layout; pick = [pick ? pick[ai] : ai]; state.layout = '1';
+    buildLayoutButtons(); applyLayout();
   }
   var pick = null;   // 화면 칸 i 에 보여줄 state.panels 번호 (null 이면 0,1,2…)
   function applyLayout() {
@@ -2297,36 +2312,36 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=42"><\/script>'],
-  [1, '<script src="watch.js?v=42"><\/script>'],
-  [0, '<script src="book.js?v=42"><\/script>'],
-  [0, '<script src="screener.js?v=42"><\/script>'],
-  [1, '<script src="quotes.js?v=42"><\/script>'],
-  [1, '<script src="alerts.js?v=42"><\/script>'],
-  [1, '<script src="touch.js?v=42"><\/script>'],
-  [1, '<script src="anomaly.js?v=42"><\/script>'],
-  [0, '<script src="tree.js?v=42"><\/script>'],
-  [0, '<script src="layers.js?v=42"><\/script>'],
-  [1, '<script src="sync.js?v=42"><\/script>'],
-  [0, '<script src="custom.js?v=42"><\/script>'],
-  [0, '<script src="settings.js?v=42"><\/script>'],
-  [0, '<script src="news.js?v=42"><\/script>'],
-  [0, '<script src="econ.js?v=42"><\/script>'],
-  [1, '<script src="insight.js?v=42"><\/script>'],
-  [1, '<script src="briefing.js?v=42"><\/script>'],
-  [1, '<script src="sectors.js?v=42"><\/script>'],
-  [1, '<script src="fear.js?v=42"><\/script>'],
-  [1, '<script src="dominance.js?v=42"><\/script>'],
-  [1, '<script src="liq.js?v=42"><\/script>'],
-  [0, '<script src="lev.js?v=42"><\/script>'],
-  [0, '<script src="lab.js?v=42"><\/script>'],
-  [1, '<script src="tf.js?v=42"><\/script>'],
-  [1, '<script src="whale.js?v=42"><\/script>'],
-  [1, '<script src="bookassist.js?v=42"><\/script>'],
-  [0, '<script src="journal.js?v=42"><\/script>'],
-  [0, '<script src="okx.js?v=42"><\/script>'],
-  [0, '<script src="links.js?v=42"><\/script>'],
-  [0, '<script src="bar.js?v=42"><\/script>']
+  [1, '<script src="side.js?v=43"><\/script>'],
+  [1, '<script src="watch.js?v=43"><\/script>'],
+  [0, '<script src="book.js?v=43"><\/script>'],
+  [0, '<script src="screener.js?v=43"><\/script>'],
+  [1, '<script src="quotes.js?v=43"><\/script>'],
+  [1, '<script src="alerts.js?v=43"><\/script>'],
+  [1, '<script src="touch.js?v=43"><\/script>'],
+  [1, '<script src="anomaly.js?v=43"><\/script>'],
+  [0, '<script src="tree.js?v=43"><\/script>'],
+  [0, '<script src="layers.js?v=43"><\/script>'],
+  [1, '<script src="sync.js?v=43"><\/script>'],
+  [0, '<script src="custom.js?v=43"><\/script>'],
+  [0, '<script src="settings.js?v=43"><\/script>'],
+  [0, '<script src="news.js?v=43"><\/script>'],
+  [0, '<script src="econ.js?v=43"><\/script>'],
+  [1, '<script src="insight.js?v=43"><\/script>'],
+  [1, '<script src="briefing.js?v=43"><\/script>'],
+  [1, '<script src="sectors.js?v=43"><\/script>'],
+  [1, '<script src="fear.js?v=43"><\/script>'],
+  [1, '<script src="dominance.js?v=43"><\/script>'],
+  [1, '<script src="liq.js?v=43"><\/script>'],
+  [0, '<script src="lev.js?v=43"><\/script>'],
+  [0, '<script src="lab.js?v=43"><\/script>'],
+  [1, '<script src="tf.js?v=43"><\/script>'],
+  [1, '<script src="whale.js?v=43"><\/script>'],
+  [1, '<script src="bookassist.js?v=43"><\/script>'],
+  [0, '<script src="journal.js?v=43"><\/script>'],
+  [0, '<script src="okx.js?v=43"><\/script>'],
+  [0, '<script src="links.js?v=43"><\/script>'],
+  [0, '<script src="bar.js?v=43"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
 </script>
 <script>
