@@ -51,6 +51,7 @@
   #insight { flex: 1; min-height: 0; } #insight:not([hidden]) { display: flex; }
   #viewsw { display: flex; gap: 2px; padding: 2px; background: var(--hover); border-radius: 8px; }
   #viewsw button { background: none; border: 0; border-radius: 6px; padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  #orderbtn.on { background: var(--accent) !important; color: #fff !important; }
   #viewsw button.on { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px #0002; }
   #tools { flex: none; width: 42px; display: flex; flex-direction: column; gap: 2px; padding: 6px 4px;
            border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
@@ -175,7 +176,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=44">
+<link rel="stylesheet" href="side.css?v=45">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -222,7 +223,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-10)">V044</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-10)">V045</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -242,8 +243,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=44"><\/script>');</script>
-<script src="indicators.js?v=44"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=45"><\/script>');</script>
+<script src="indicators.js?v=45"></script>
 <script>
 (function () {
   'use strict';
@@ -2318,37 +2319,38 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=44"><\/script>'],
-  [1, '<script src="watch.js?v=44"><\/script>'],
-  [0, '<script src="book.js?v=44"><\/script>'],
-  [0, '<script src="screener.js?v=44"><\/script>'],
-  [1, '<script src="quotes.js?v=44"><\/script>'],
-  [1, '<script src="alerts.js?v=44"><\/script>'],
-  [1, '<script src="touch.js?v=44"><\/script>'],
-  [1, '<script src="anomaly.js?v=44"><\/script>'],
-  [0, '<script src="tree.js?v=44"><\/script>'],
-  [0, '<script src="layers.js?v=44"><\/script>'],
-  [1, '<script src="sync.js?v=44"><\/script>'],
-  [0, '<script src="custom.js?v=44"><\/script>'],
-  [0, '<script src="settings.js?v=44"><\/script>'],
-  [0, '<script src="news.js?v=44"><\/script>'],
-  [0, '<script src="econ.js?v=44"><\/script>'],
-  [1, '<script src="insight.js?v=44"><\/script>'],
-  [1, '<script src="briefing.js?v=44"><\/script>'],
-  [1, '<script src="sectors.js?v=44"><\/script>'],
-  [1, '<script src="fear.js?v=44"><\/script>'],
-  [1, '<script src="dominance.js?v=44"><\/script>'],
-  [1, '<script src="liq.js?v=44"><\/script>'],
-  [0, '<script src="lev.js?v=44"><\/script>'],
-  [0, '<script src="lab.js?v=44"><\/script>'],
-  [1, '<script src="tf.js?v=44"><\/script>'],
-  [1, '<script src="whale.js?v=44"><\/script>'],
-  [1, '<script src="bookassist.js?v=44"><\/script>'],
-  [0, '<script src="journal.js?v=44"><\/script>'],
-  [0, '<script src="okx.js?v=44"><\/script>'],
-  [0, '<script src="links.js?v=44"><\/script>'],
-  [0, '<script src="bar.js?v=44"><\/script>']
+  [1, '<script src="side.js?v=45"><\/script>'],
+  [1, '<script src="watch.js?v=45"><\/script>'],
+  [0, '<script src="book.js?v=45"><\/script>'],
+  [0, '<script src="screener.js?v=45"><\/script>'],
+  [1, '<script src="quotes.js?v=45"><\/script>'],
+  [1, '<script src="alerts.js?v=45"><\/script>'],
+  [1, '<script src="touch.js?v=45"><\/script>'],
+  [1, '<script src="anomaly.js?v=45"><\/script>'],
+  [0, '<script src="tree.js?v=45"><\/script>'],
+  [0, '<script src="layers.js?v=45"><\/script>'],
+  [1, '<script src="sync.js?v=45"><\/script>'],
+  [0, '<script src="custom.js?v=45"><\/script>'],
+  [0, '<script src="settings.js?v=45"><\/script>'],
+  [0, '<script src="news.js?v=45"><\/script>'],
+  [0, '<script src="econ.js?v=45"><\/script>'],
+  [1, '<script src="insight.js?v=45"><\/script>'],
+  [1, '<script src="briefing.js?v=45"><\/script>'],
+  [1, '<script src="sectors.js?v=45"><\/script>'],
+  [1, '<script src="fear.js?v=45"><\/script>'],
+  [1, '<script src="dominance.js?v=45"><\/script>'],
+  [1, '<script src="liq.js?v=45"><\/script>'],
+  [0, '<script src="lev.js?v=45"><\/script>'],
+  [0, '<script src="lab.js?v=45"><\/script>'],
+  [1, '<script src="tf.js?v=45"><\/script>'],
+  [1, '<script src="whale.js?v=45"><\/script>'],
+  [1, '<script src="bookassist.js?v=45"><\/script>'],
+  [0, '<script src="journal.js?v=45"><\/script>'],
+  [0, '<script src="okx.js?v=45"><\/script>'],
+  [0, '<script src="links.js?v=45"><\/script>'],
+  [0, '<script src="bar.js?v=45"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
+if (window.__alarm) document.write('<script src="order.js?v=45"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
@@ -2357,8 +2359,14 @@ if (window.__alarm) (function () {
   document.getElementById('rail').style.display = 'none';
   var bar = $('alarmbar'), sp = bar.querySelector('.sp');
   function view(v) { var b = document.querySelector('#viewsw button[data-v="' + v + '"]'); if (b) b.click(); }
+  var ob = document.createElement('button'); ob.type = 'button'; ob.id = 'orderbtn'; ob.textContent = '주문';
+  ob.style.cssText = 'font:inherit;font-weight:700;padding:4px 14px;margin-left:10px;border:1px solid var(--accent);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer';
+  ob.onclick = function () { show(document.body.classList.contains('view-order') ? 'alerts' : 'order'); };
+  var vr = document.querySelector('#top .ver'); if (vr) vr.parentNode.insertBefore(ob, vr.nextSibling);
   function show(v) {
     document.body.classList.toggle('view-quotes', v === 'quotes'); if (J.quotes) J.quotes.visible(v === 'quotes');
+    document.body.classList.toggle('view-order', v === 'order'); if (J.order) J.order.visible(v === 'order'); if (ob) ob.classList.toggle('on', v === 'order');
+    if (v === 'order') { view('chart'); return; }
     if (v === 'insight') view('insight'); else { view('chart'); if (v !== 'quotes') J.side.open(v); }
   }
   [['알림', 'alerts'], ['주가', 'quotes'], ['인사이트', 'insight'], ['백업·가져오기', 'sync']].forEach(function (t) {
@@ -2371,7 +2379,7 @@ if (window.__alarm) (function () {
     b.onclick = function () { if (J.audioUnlock) J.audioUnlock('소리가 켜졌어요'); b.textContent = '\uD83D\uDD0A 소리 켜짐 (다시 누르면 테스트)'; };
     bar.insertBefore(b, sp);
   })();
-  J.alarmChart = function () { document.body.classList.remove('view-quotes'); if (J.quotes) J.quotes.visible(false); view('chart'); };
+  J.alarmChart = function () { document.body.classList.remove('view-quotes'); document.body.classList.remove('view-order'); if (J.order) J.order.visible(false); if (ob) ob.classList.remove('on'); if (J.quotes) J.quotes.visible(false); view('chart'); };
   setTimeout(function () { show('alerts'); }, 60);
   function two(n) { return (n < 10 ? '0' : '') + n; }
   setInterval(function () { var d = new Date(); $('alclock').textContent = two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()); }, 1000);
