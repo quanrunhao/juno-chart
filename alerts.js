@@ -230,7 +230,7 @@
     if (!LOG.length) logEl.appendChild(el('div', '', '울린 기록이 여기에 쌓입니다.'));
     LOG.slice(0, 15).forEach(function (l) {
       var d = el('div'); d.textContent = ago(l.t) + ' · ' + l.text;
-      if (l.go && l.go.sym) {
+      if (l.go && l.go.sym && !window.__alarm) {      // 알람 화면에는 차트가 없어서 '보기'를 숨긴다
         var gb = el('button', 'sbtn', '보기'); gb.type = 'button'; gb.style.marginLeft = '6px'; gb.title = '이 알림을 만든 선·지표가 있는 차트로 이동';
         gb.onclick = function () { goTo(l.go); }; d.appendChild(gb);
       }
