@@ -233,7 +233,7 @@
     var ab = document.getElementById('alarmbar'); ab.parentNode.insertBefore(root, ab.nextSibling);
     var st = document.createElement('style');
     st.textContent = '#orders{display:none;flex:1;min-height:0;overflow:hidden}body.view-order #orders{display:-webkit-box;display:flex}body.view-order #main,body.view-order #insight,body.view-order #quotes{display:none!important}' +
-      '.od-left{width:44%;min-width:300px;display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}.od-bar{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}' +
+      '.od-left{width:44%;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}.od-bar{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}' +
       '.od-list{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}.od-right{flex:1;overflow:auto;padding:10px 14px;-webkit-overflow-scrolling:touch}' +
       '.od-in{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);box-sizing:border-box}.od-bar .od-in:first-child{flex:1;min-width:0}.od-in.sm{width:84px}.od-bar .od-in.sm{width:120px}.od-right .od-in:not(.sm){width:100%;margin:3px 0}' +
       '.od-row{display:flex;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}.od-row.on{background:var(--hover)}.od-row.hd{cursor:default;color:var(--muted);font-size:12px;background:var(--panel)}' +
@@ -249,7 +249,8 @@
       '.od-h{margin:18px 0 6px;font-size:14px}.od-pos{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.od-pos>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0}.od-pos .od-b{margin-left:auto}.od-tag{font-weight:700;margin-left:6px}' +
       '.od-set{margin-bottom:6px;border:1px solid var(--line);border-radius:6px;padding:6px 10px}.od-set summary{cursor:pointer;font-weight:700;font-size:13px}' +
       '.od-bar>*{margin-right:6px}.od-bar>*:last-child{margin-right:0}.od-r>*{margin:3px 6px 3px 0}.od-go>*+*{margin-left:10px}.od-hd>*{margin-right:10px}.od-pos>div>*{margin-right:6px}.od-pos>div>.od-b{margin-right:0}' +
-      '@media(max-width:820px){#orders{flex-direction:column}.od-left{width:100%;max-height:42%;border-right:0;border-bottom:1px solid var(--line)}}';
+      '@media(max-width:900px){.od-left{width:40%;min-width:0}.od-right{padding:8px 10px}.od-bar{padding:6px}.od-bar .od-in.sm{width:92px;padding:6px 4px;font-size:12px}.od-row{padding:7px 6px;font-size:12px}.od-row>*{min-width:0}' +
+      '.od-seg{flex-wrap:wrap}.od-seg button{font-size:12px;padding:6px 8px}.od-b{padding:6px 8px;font-size:12px}.od-px{font-size:22px}.od-in.sm{width:70px}.od-long,.od-short{font-size:15px;padding:13px 0}}';
     document.head.appendChild(st);
   }
   J.order = {
