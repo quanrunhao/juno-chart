@@ -175,7 +175,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=43">
+<link rel="stylesheet" href="side.css?v=44">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -222,7 +222,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-10)">V043</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-10)">V044</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -242,8 +242,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=43"><\/script>');</script>
-<script src="indicators.js?v=43"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=44"><\/script>');</script>
+<script src="indicators.js?v=44"></script>
 <script>
 (function () {
   'use strict';
@@ -1803,6 +1803,11 @@ if (!window.ResizeObserver) {
   var HINTS = { trend: '추세선: 두 점을 클릭하거나, 누른 채 끌었다 놓으세요. Esc로 취소.', ray: '연장선: 두 점을 클릭하세요. Esc로 취소.',
     hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', channel: '평행 채널: 추세선처럼 두 점을 찍으면 평행선이 생깁니다. 위·아래 선을 끌어 간격을 조절하세요.', brush: '브러시: 누른 채 끌어서 그리세요. 여러 번 그릴 수 있고 Esc로 끝냅니다.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
   function setTool(t) {
+    if (t !== 'cursor' && HideAll.draw) {       // 그림 전체 숨기기 중에는 그림 도구를 못 쓴다
+      t = 'cursor'; tool = t; creating = null; panels.forEach(function (p) { p.applyToolMode(); });
+      Array.prototype.forEach.call($('tools').querySelectorAll('[data-tool]'), function (b) { b.classList.toggle('on', b.dataset.tool === 'cursor'); });
+      hint('그림 전체 숨기기 상태입니다 (레이어에서 풀어 주세요)'); setTimeout(function () { hint(HINTS[tool] || ''); }, 2500); Draw.ver++; return;
+    }
     tool = t; creating = null;
     Array.prototype.forEach.call($('tools').querySelectorAll('[data-tool]'), function (b) { b.classList.toggle('on', b.dataset.tool === t); });
     panels.forEach(function (p) { p.applyToolMode(); });
@@ -1893,6 +1898,7 @@ if (!window.ResizeObserver) {
         if (cl.length) { drawClip = JSON.parse(JSON.stringify(cl)); indClip = null; flash('그림 ' + cl.length + '개를 복사했습니다 (Ctrl+V로 붙여넣기)'); e.preventDefault(); }
         return;
       }
+      if (ck === 'v' && drawClip && !indClip && activePanel && HideAll.draw) { e.preventDefault(); hint('그림 전체 숨기기 상태입니다 (레이어에서 풀어 주세요)'); setTimeout(function () { hint(HINTS[tool] || ''); }, 2500); return; }
       if (ck === 'v' && drawClip && !indClip && activePanel) {
         var ps = activePanel.cfg.s, iv = activePanel.ivl() || 0, ids = [];
         drawClip.forEach(function (o) {
@@ -2312,36 +2318,36 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=43"><\/script>'],
-  [1, '<script src="watch.js?v=43"><\/script>'],
-  [0, '<script src="book.js?v=43"><\/script>'],
-  [0, '<script src="screener.js?v=43"><\/script>'],
-  [1, '<script src="quotes.js?v=43"><\/script>'],
-  [1, '<script src="alerts.js?v=43"><\/script>'],
-  [1, '<script src="touch.js?v=43"><\/script>'],
-  [1, '<script src="anomaly.js?v=43"><\/script>'],
-  [0, '<script src="tree.js?v=43"><\/script>'],
-  [0, '<script src="layers.js?v=43"><\/script>'],
-  [1, '<script src="sync.js?v=43"><\/script>'],
-  [0, '<script src="custom.js?v=43"><\/script>'],
-  [0, '<script src="settings.js?v=43"><\/script>'],
-  [0, '<script src="news.js?v=43"><\/script>'],
-  [0, '<script src="econ.js?v=43"><\/script>'],
-  [1, '<script src="insight.js?v=43"><\/script>'],
-  [1, '<script src="briefing.js?v=43"><\/script>'],
-  [1, '<script src="sectors.js?v=43"><\/script>'],
-  [1, '<script src="fear.js?v=43"><\/script>'],
-  [1, '<script src="dominance.js?v=43"><\/script>'],
-  [1, '<script src="liq.js?v=43"><\/script>'],
-  [0, '<script src="lev.js?v=43"><\/script>'],
-  [0, '<script src="lab.js?v=43"><\/script>'],
-  [1, '<script src="tf.js?v=43"><\/script>'],
-  [1, '<script src="whale.js?v=43"><\/script>'],
-  [1, '<script src="bookassist.js?v=43"><\/script>'],
-  [0, '<script src="journal.js?v=43"><\/script>'],
-  [0, '<script src="okx.js?v=43"><\/script>'],
-  [0, '<script src="links.js?v=43"><\/script>'],
-  [0, '<script src="bar.js?v=43"><\/script>']
+  [1, '<script src="side.js?v=44"><\/script>'],
+  [1, '<script src="watch.js?v=44"><\/script>'],
+  [0, '<script src="book.js?v=44"><\/script>'],
+  [0, '<script src="screener.js?v=44"><\/script>'],
+  [1, '<script src="quotes.js?v=44"><\/script>'],
+  [1, '<script src="alerts.js?v=44"><\/script>'],
+  [1, '<script src="touch.js?v=44"><\/script>'],
+  [1, '<script src="anomaly.js?v=44"><\/script>'],
+  [0, '<script src="tree.js?v=44"><\/script>'],
+  [0, '<script src="layers.js?v=44"><\/script>'],
+  [1, '<script src="sync.js?v=44"><\/script>'],
+  [0, '<script src="custom.js?v=44"><\/script>'],
+  [0, '<script src="settings.js?v=44"><\/script>'],
+  [0, '<script src="news.js?v=44"><\/script>'],
+  [0, '<script src="econ.js?v=44"><\/script>'],
+  [1, '<script src="insight.js?v=44"><\/script>'],
+  [1, '<script src="briefing.js?v=44"><\/script>'],
+  [1, '<script src="sectors.js?v=44"><\/script>'],
+  [1, '<script src="fear.js?v=44"><\/script>'],
+  [1, '<script src="dominance.js?v=44"><\/script>'],
+  [1, '<script src="liq.js?v=44"><\/script>'],
+  [0, '<script src="lev.js?v=44"><\/script>'],
+  [0, '<script src="lab.js?v=44"><\/script>'],
+  [1, '<script src="tf.js?v=44"><\/script>'],
+  [1, '<script src="whale.js?v=44"><\/script>'],
+  [1, '<script src="bookassist.js?v=44"><\/script>'],
+  [0, '<script src="journal.js?v=44"><\/script>'],
+  [0, '<script src="okx.js?v=44"><\/script>'],
+  [0, '<script src="links.js?v=44"><\/script>'],
+  [0, '<script src="bar.js?v=44"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
 </script>
 <script>
