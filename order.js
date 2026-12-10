@@ -5,7 +5,7 @@
   'use strict';
   var J = window.Juno, el = J.el;
   var CFG = J.store('juno.otrade') || {};
-  var DEF = { key: '', secret: '', pass: '', lever: 10, mgn: 'cross', typ: 'taker', amt: 100, confirm: true, sort: 'turn', sel: 'BTC-USDT-SWAP' };
+  var DEF = { key: '', secret: '', pass: '', lever: 10, mgn: 'cross', typ: 'taker', gap: 5, amt: 100, confirm: true, sort: 'turn', sel: 'BTC-USDT-SWAP' };
   Object.keys(DEF).forEach(function (k) { if (CFG[k] == null) CFG[k] = DEF[k]; });
   var BASE = 'https://www.okx.com', DEMO = true;      // 실전 전환은 모의투자로 확인한 뒤에 따로 만든다
   var S = { tick: {}, ins: {}, pos: [], ord: [], eq: null, avail: null, posMode: 'net_mode', err: '', msg: '', msgOk: true, busy: false, tAcct: 0, tTick: 0, q: '' };
@@ -79,6 +79,11 @@
 
   // ---------- 주문 ----------
   function dec(s) { var i = String(s).indexOf('.'); return i < 0 ? 0 : String(s).length - i - 1; }
+  function netPx(id, long, last) {      // 그물망: 롱은 현재가보다 gap% 낮게, 숏은 gap% 높게 (호가 단위에 맞춤)
+    var ins = S.ins[id], g = (+CFG.gap > 0 ? +CFG.gap : 5) / 100, px = last * (long ? 1 - g : 1 + g);
+    if (ins && +ins.tickSz) { var tk = +ins.tickSz; px = Math.round(px / tk) * tk; return +px.toFixed(dec(ins.tickSz)); }
+    return px;
+  }
   function calc(id, px) {      // 증거금 × 레버리지 → 계약 수
     var ins = S.ins[id]; if (!ins || !px) return null;
     var notional = CFG.amt * CFG.lever, raw = notional / (ins.ctVal * px), lot = +ins.lotSz || 1;
@@ -89,13 +94,14 @@
   function place(dir) {
     var id = CFG.sel, t = S.tick[id]; if (!connected()) return say('먼저 API 키를 연결하세요', false);
     if (!t) return say('종목 시세를 아직 못 불러왔어요', false);
-    var maker = CFG.typ === 'maker', px = maker ? +CFG.px : t.last;
-    if (maker && !(px > 0)) return say('메이커(지정가)는 가격을 넣어야 해요', false);
+    var net = CFG.typ === 'net', maker = CFG.typ === 'maker' || net, px = net ? 0 : maker ? +CFG.px : t.last;
+    if (maker && !net && !(px > 0)) return say('메이커(지정가)는 가격을 넣어야 해요', false);
     if (!(CFG.amt > 0) || !(CFG.lever >= 1)) return say('금액과 레버리지를 확인하세요', false);
     loadIns(id).then(function (ins) {
+      if (net) px = netPx(id, dir === 'long', t.last);
       var c = calc(id, px); if (!c || !c.ok) throw new Error('금액이 너무 작아요 (최소 ' + ins.minSz + '계약, 지금 ' + (c ? c.sz : 0) + ')');
       var lev = Math.min(CFG.lever, ins.lever), long = dir === 'long';
-      var txt = '[모의투자] ' + id.replace('-SWAP', '') + ' ' + (long ? '롱' : '숏') + ' ' + lev + 'x · ' + (maker ? '메이커 ' + px : '테이커(시장가)') + '\n증거금 ' + CFG.amt + ' USDT → 약 ' + c.notional.toFixed(0) + ' USDT어치 (' + c.sz + '계약)';
+      var txt = '[모의투자] ' + id.replace('-SWAP', '') + ' ' + (long ? '롱' : '숏') + ' ' + lev + 'x · ' + (net ? '그물망 ' + CFG.gap + '% ' + (long ? '아래' : '위') + ' ' + px + ' (현재가 ' + t.last + ')' : maker ? '메이커 ' + px : '테이커(시장가)') + '\n증거금 ' + CFG.amt + ' USDT → 약 ' + c.notional.toFixed(0) + ' USDT어치 (' + c.sz + '계약)';
       if (CFG.confirm && !confirm(txt + '\n\n주문할까요?')) return;
       var ls = S.posMode === 'long_short_mode', lv = { instId: id, lever: String(lev), mgnMode: CFG.mgn };
       if (ls && CFG.mgn === 'isolated') lv.posSide = long ? 'long' : 'short';
@@ -162,13 +168,19 @@
 
     function seg(opts, val, fn) { var d = el('div', 'od-seg'); opts.forEach(function (o) { var b = el('button', val === o[0] ? 'on' : '', o[1]); b.type = 'button'; b.onclick = function () { fn(o[0]); }; d.appendChild(b); }); return d; }
     tkEl.appendChild(el('div', 'od-l', '주문 방식'));
-    tkEl.appendChild(seg([['taker', '테이커 (시장가 · 바로 체결)'], ['maker', '메이커 (지정가 · 호가에 걸기)']], CFG.typ, function (v) { CFG.typ = v; save(); paint(); }));
+    tkEl.appendChild(seg([['taker', '테이커 (시장가 · 바로 체결)'], ['maker', '메이커 (지정가 · 호가에 걸기)'], ['net', '그물망 체결']], CFG.typ, function (v) { CFG.typ = v; save(); paint(); }));
     if (CFG.typ === 'maker') {
       var pr = el('div', 'od-r'), pi = el('input', 'od-in'); pi.type = 'number'; pi.step = 'any'; pi.placeholder = '지정가'; pi.value = CFG.px || ''; pi.dataset.k = 'px'; pi.oninput = function () { CFG.px = pi.value; save(); preview(); };
       var f1 = el('button', 'od-b gray', '매수1호가'), f2 = el('button', 'od-b gray', '매도1호가'); f1.type = f2.type = 'button';
       f1.onclick = function () { var x = selTicker(); if (x) { CFG.px = String(x.bid); save(); paint(); } }; f2.onclick = function () { var x = selTicker(); if (x) { CFG.px = String(x.ask); save(); paint(); } };
       pr.appendChild(pi); pr.appendChild(f1); pr.appendChild(f2); tkEl.appendChild(pr);
       tkEl.appendChild(el('div', 'od-m', '호가에 걸어 두는 주문이에요(Post-only). 바로 체결될 가격이면 거절돼요 — 수수료가 더 싸요.'));
+    }
+    if (CFG.typ === 'net') {
+      var gr = el('div', 'od-r'), gi = el('input', 'od-in sm'); gi.type = 'number'; gi.min = 0.1; gi.step = 'any'; gi.value = CFG.gap; gi.dataset.k = 'gap';
+      gi.oninput = function () { if (+gi.value > 0) { CFG.gap = +gi.value; save(); preview(); } };
+      gr.appendChild(el('span', 'od-sub', '현재가에서 얼마나 멀리')); gr.appendChild(gi); gr.appendChild(el('span', 'od-sub', '%')); tkEl.appendChild(gr);
+      tkEl.appendChild(el('div', 'od-m', '아래 롱을 누르면 현재가보다 ' + CFG.gap + '% 낮은 가격에, 숏을 누르면 ' + CFG.gap + '% 높은 가격에 메이커 주문이 걸려요. 일부러 호가를 잡지 않아도 돼요. 나중에 OKX 차트에서 가격을 옮겨 조정하세요.'));
     }
     tkEl.appendChild(el('div', 'od-l', '레버리지 ' + CFG.lever + 'x' + (ins ? ' (최대 ' + ins.lever + 'x)' : '')));
     var lr = el('div', 'od-r'), li = el('input', 'od-in sm'); li.type = 'number'; li.min = 1; li.max = ins ? ins.lever : 125; li.value = CFG.lever; li.dataset.k = 'lev';
@@ -208,8 +220,15 @@
   }
   function preview() {
     var pv = document.getElementById('od-pv'); if (!pv) return;
-    var t = selTicker(), maker = CFG.typ === 'maker', px = maker ? +CFG.px : (t && t.last), c = calc(CFG.sel, px);
+    var t = selTicker(), maker = CFG.typ === 'maker', px = maker ? +CFG.px : (t && t.last), c;
     if (!S.ins[CFG.sel]) { pv.textContent = '종목 정보를 불러오는 중…'; return; }
+    if (CFG.typ === 'net') {
+      if (!t) { pv.textContent = '시세를 기다리는 중…'; return; }
+      var pl = netPx(CFG.sel, true, t.last), ps = netPx(CFG.sel, false, t.last), cl = calc(CFG.sel, pl), cs = calc(CFG.sel, ps);
+      pv.textContent = '롱 → ' + fp(pl) + '에 걸기 (' + cl.sz + '계약) · 숏 → ' + fp(ps) + '에 걸기 (' + cs.sz + '계약) · 약 ' + cl.notional.toFixed(0) + ' USDT어치' + (cl.ok && cs.ok ? '' : ' ⚠ 최소 ' + cl.min + '계약보다 작아요');
+      return;
+    }
+    c = calc(CFG.sel, px);
     if (!c) { pv.textContent = maker ? '지정가를 넣으면 수량이 계산돼요' : '시세를 기다리는 중…'; return; }
     pv.textContent = '→ 약 ' + c.notional.toFixed(0) + ' USDT어치 · ' + c.sz + '계약 (' + (+c.coin.toFixed(6)) + ' ' + nm(CFG.sel) + ')' + (c.ok ? '' : ' ⚠ 최소 ' + c.min + '계약보다 작아요');
   }
