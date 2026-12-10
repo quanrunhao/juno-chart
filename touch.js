@@ -14,6 +14,20 @@
     for (var k = -n; k <= n; k++) o.push(base + k * off);
     return o;
   }
+  // 선 종류: 0 일반선 · 1 알림선(뚫림·닿음) · 2 민감 알림선(+ S/R flip·지지/저항)
+  J.LV_NAMES = ['일반선', '알림선', '민감 알림선'];
+  J.lvGet = function (d) { if (d.lv != null) return d.lv; return (d.ta || (d.an && d.an.on)) ? 1 : 0; };
+  J.lvSet = function (d, v) {
+    var now = Math.floor(Date.now() / 1000); d.lv = v; d.ta = v >= 1;
+    if (['hline', 'trend', 'ray'].indexOf(d.type) >= 0) {
+      var an = d.an = d.an || { on: false, tf: '15', n: 2 };
+      if (v >= 1 && !an.on) { an.base = null; an.proc = null; an.cnt = 0; an.since = now; }
+      an.on = v >= 1;
+      var sr = d.sr = d.sr || {};
+      if (v >= 2 && !sr.on) { sr.base = null; sr.proc = null; sr.cnt = 0; sr.fl = null; sr.pt = false; sr.since = now; }
+      sr.on = v >= 2;
+    }
+  };
   function nm(d) { return (d.txt ? '"' + d.txt + '" ' : '') + ({ hline: '수평선', trend: '추세선', ray: '연장선', channel: '채널' }[d.type] || '선'); }
   function onBar(sym, k) {
     var t = Math.floor(k.start / 1000), hi = +k.high, lo = +k.low, cl = +k.close, now = Date.now();
@@ -28,7 +42,10 @@
         if (now - st.last < 60000) return;
         st.last = now;
         var lbl = d.type === 'channel' ? (i === (d.n || 2) ? '기준선' : '채널선') : '';
-        J.alertPush(J.baseOf(sym) + ' 가격이 ' + nm(d) + (lbl && lbl !== '기준선' ? '의 ' + lbl : '') + '에 닿음 (선 ' + J.fmtPrice(sym, v) + ', 현재 ' + J.fmtPrice(sym, cl) + ')', '🔔 닿음신호', J.baseOf(sym) + ' 가격이 ' + nm(d) + (lbl && lbl !== '기준선' ? '의 ' + lbl : '') + '에 닿음' + (J.pctSay ? J.pctSay(cl, v) : ''), { sym: sym, did: d.id });
+        var how = side === 0 ? (prev === 1 ? '에 위에서 닿음 (지지 시험)' : '에 아래에서 닿음 (저항 시험)') : (prev === 1 ? '을(를) 아래로 뚫음' : '을(를) 위로 뚫음');
+        var sayHow = side === 0 ? (prev === 1 ? '위에서 닿음, 지지 시험' : '아래에서 닿음, 저항 시험') : (prev === 1 ? '아래로 뚫음' : '위로 뚫음');
+        var nmT = nm(d) + (lbl && lbl !== '기준선' ? '의 ' + lbl : '');
+        J.alertPush(J.baseOf(sym) + ' 가격이 ' + nmT + how + ' (선 ' + J.fmtPrice(sym, v) + ', 현재 ' + J.fmtPrice(sym, cl) + ')', side === 0 ? (prev === 1 ? '\uD83D\uDD14 닿음 · 지지 시험' : '\uD83D\uDD14 닿음 · 저항 시험') : '\uD83D\uDD14 닿음신호', J.baseOf(sym) + ' ' + sayHow + (J.pctSay ? J.pctSay(cl, v) : ''), { sym: sym, did: d.id });
       });
     });
   }
@@ -107,14 +124,14 @@
     return out;
   }
   J.touchList = function (box) {
-    var sec = J.el('div', 'sec'); sec.appendChild(J.el('h4', '', '내 선 알림 (닿음신호 · 이변 감시)'));
+    var sec = J.el('div', 'sec'); sec.appendChild(J.el('h4', '', '내 선 알림 (알림선 · 민감 알림선)'));
     var body = J.el('div'); sec.appendChild(body); box.appendChild(sec);
     function paint() {
       var items = lineItems(), now = Math.floor(Date.now() / 1000), h = '';
-      if (!items.length) { body.innerHTML = '<div class="muted">켜 둔 선이 없어요. 차트에서 선을 눌러 "🔔 닿음신호"를 켜거나, 선 설정에서 "이변 감시"를 켜면 여기에 나와요. 컴퓨터에서 만들었다면 백업 탭에서 "받기"를 하세요.</div>'; return; }
+      if (!items.length) { body.innerHTML = '<div class="muted">켜 둔 선이 없어요. 차트에서 선을 눌러 "선 종류"를 알림선이나 민감 알림선으로 바꾸면 여기에 나와요. 컴퓨터에서 만들었다면 백업 탭에서 "받기"를 하세요.</div>'; return; }
       items.forEach(function (it) {
         var d = it.d, v = valuesAt(d, now), tk = J.T && J.T.map[it.s], cur = tk && tk.last, base = J.baseOf ? J.baseOf(it.s) : it.s, line = v[Math.floor(v.length / 2)], tags = [];
-        if (it.ta) tags.push('🔔 닿음신호'); if (it.an) tags.push('⚡ 이변 감시 ' + tfName(d.an.tf || '15') + ' ' + (d.an.n || 2) + '개 연속');
+        tags.push('[' + J.LV_NAMES[J.lvGet(d)] + ']'); if (it.ta) tags.push('🔔 닿음신호'); if (d.sr && d.sr.on) tags.push('🛡 S/R flip·지지/저항'); if (it.an) tags.push('⚡ 이변 감시 ' + tfName(d.an.tf || '15') + ' ' + (d.an.n || 2) + '개 연속');
         var gap = (cur && line) ? ((cur / line - 1) * 100) : null;
         h += '<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>' + base + '</b> ' + nm(d) + ' <span class="muted">' + tags.join(' · ') + '</span><br>' +
           '<span class="muted">선 가격 ' + (J.fmtPrice ? J.fmtPrice(it.s, line) : line) + ' · 현재가 ' + (cur ? (J.fmtPrice ? J.fmtPrice(it.s, cur) : cur) : '--') + (gap != null ? ' · 선까지 ' + (gap >= 0 ? '+' : '') + gap.toFixed(2) + '%' : '') + '</span>' +

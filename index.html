@@ -175,7 +175,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=41">
+<link rel="stylesheet" href="side.css?v=42">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -222,7 +222,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-09)">V041</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-10)">V042</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -242,8 +242,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=41"><\/script>');</script>
-<script src="indicators.js?v=41"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=42"><\/script>');</script>
+<script src="indicators.js?v=42"></script>
 <script>
 (function () {
   'use strict';
@@ -1836,8 +1836,10 @@ if (!window.ResizeObserver) {
       mc.onchange = function () { d.mid = mc.checked; Draw.remember(d); Draw.save(); }; ml.appendChild(mc); box.appendChild(ml);
     }
     if (['hline', 'trend', 'ray', 'channel'].indexOf(d.type) >= 0) {
-      var tal = el('label', '', '🔔 닿음신호 '), tac = el('input'); tac.type = 'checkbox'; tac.checked = !!d.ta; tac.title = '가격이 이 선에 닿으면 알림 (소리·화면·텔레그램)';
-      tac.onchange = function () { d.ta = tac.checked; Draw.save(); }; tal.appendChild(tac); box.appendChild(tal);
+      var tal = el('label', '', '선 종류 '), tas = el('select'); tas.title = '일반선 · 알림선(뚫림·닿음) · 민감 알림선(+S/R flip·지지/저항)';
+      (window.Juno.LV_NAMES || ['일반선', '알림선', '민감 알림선']).forEach(function (n, i) { var o = el('option', '', n); o.value = i; tas.appendChild(o); });
+      tas.value = String(window.Juno.lvGet ? window.Juno.lvGet(d) : (d.ta ? 1 : 0));
+      tas.onchange = function () { if (window.Juno.lvSet) window.Juno.lvSet(d, +tas.value); Draw.save(); Draw.ver++; }; tal.appendChild(tas); box.appendChild(tal);
     }
     var kl = el('label', '', '🔒 고정 '), kc = el('input'); kc.type = 'checkbox'; kc.checked = !!d.lock; kc.title = '고정하면 실수로 움직이거나 크기가 바뀌지 않습니다';
     kc.onchange = function () { d.lock = kc.checked; Draw.save(); }; kl.appendChild(kc); box.appendChild(kl);
@@ -2295,36 +2297,36 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=41"><\/script>'],
-  [1, '<script src="watch.js?v=41"><\/script>'],
-  [0, '<script src="book.js?v=41"><\/script>'],
-  [0, '<script src="screener.js?v=41"><\/script>'],
-  [1, '<script src="quotes.js?v=41"><\/script>'],
-  [1, '<script src="alerts.js?v=41"><\/script>'],
-  [1, '<script src="touch.js?v=41"><\/script>'],
-  [1, '<script src="anomaly.js?v=41"><\/script>'],
-  [0, '<script src="tree.js?v=41"><\/script>'],
-  [0, '<script src="layers.js?v=41"><\/script>'],
-  [1, '<script src="sync.js?v=41"><\/script>'],
-  [0, '<script src="custom.js?v=41"><\/script>'],
-  [0, '<script src="settings.js?v=41"><\/script>'],
-  [0, '<script src="news.js?v=41"><\/script>'],
-  [0, '<script src="econ.js?v=41"><\/script>'],
-  [1, '<script src="insight.js?v=41"><\/script>'],
-  [1, '<script src="briefing.js?v=41"><\/script>'],
-  [1, '<script src="sectors.js?v=41"><\/script>'],
-  [1, '<script src="fear.js?v=41"><\/script>'],
-  [1, '<script src="dominance.js?v=41"><\/script>'],
-  [1, '<script src="liq.js?v=41"><\/script>'],
-  [0, '<script src="lev.js?v=41"><\/script>'],
-  [0, '<script src="lab.js?v=41"><\/script>'],
-  [1, '<script src="tf.js?v=41"><\/script>'],
-  [1, '<script src="whale.js?v=41"><\/script>'],
-  [1, '<script src="bookassist.js?v=41"><\/script>'],
-  [0, '<script src="journal.js?v=41"><\/script>'],
-  [0, '<script src="okx.js?v=41"><\/script>'],
-  [0, '<script src="links.js?v=41"><\/script>'],
-  [0, '<script src="bar.js?v=41"><\/script>']
+  [1, '<script src="side.js?v=42"><\/script>'],
+  [1, '<script src="watch.js?v=42"><\/script>'],
+  [0, '<script src="book.js?v=42"><\/script>'],
+  [0, '<script src="screener.js?v=42"><\/script>'],
+  [1, '<script src="quotes.js?v=42"><\/script>'],
+  [1, '<script src="alerts.js?v=42"><\/script>'],
+  [1, '<script src="touch.js?v=42"><\/script>'],
+  [1, '<script src="anomaly.js?v=42"><\/script>'],
+  [0, '<script src="tree.js?v=42"><\/script>'],
+  [0, '<script src="layers.js?v=42"><\/script>'],
+  [1, '<script src="sync.js?v=42"><\/script>'],
+  [0, '<script src="custom.js?v=42"><\/script>'],
+  [0, '<script src="settings.js?v=42"><\/script>'],
+  [0, '<script src="news.js?v=42"><\/script>'],
+  [0, '<script src="econ.js?v=42"><\/script>'],
+  [1, '<script src="insight.js?v=42"><\/script>'],
+  [1, '<script src="briefing.js?v=42"><\/script>'],
+  [1, '<script src="sectors.js?v=42"><\/script>'],
+  [1, '<script src="fear.js?v=42"><\/script>'],
+  [1, '<script src="dominance.js?v=42"><\/script>'],
+  [1, '<script src="liq.js?v=42"><\/script>'],
+  [0, '<script src="lev.js?v=42"><\/script>'],
+  [0, '<script src="lab.js?v=42"><\/script>'],
+  [1, '<script src="tf.js?v=42"><\/script>'],
+  [1, '<script src="whale.js?v=42"><\/script>'],
+  [1, '<script src="bookassist.js?v=42"><\/script>'],
+  [0, '<script src="journal.js?v=42"><\/script>'],
+  [0, '<script src="okx.js?v=42"><\/script>'],
+  [0, '<script src="links.js?v=42"><\/script>'],
+  [0, '<script src="bar.js?v=42"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
 </script>
 <script>
