@@ -176,7 +176,7 @@
   };
 
   // ---------- 그림 설정 ----------
-  var TYPE_NAMES = { trend: '추세선', ray: '연장선', hline: '수평선', vline: '수직선', rect: '사각형', fib: '피보나치 되돌림', text: '텍스트', measure: '자', rr: '손익비 박스', brush: '브러시', channel: '평행 채널' };
+  var TYPE_NAMES = { trend: '추세선', ray: '연장선', hline: '수평선', vline: '수직선', rect: '사각형', fib: '피보나치 되돌림', text: '텍스트', measure: '자', callout: '말풍선', rr: '손익비 박스', brush: '브러시', channel: '평행 채널' };
   SD.openDraw = function (s, id) {
     var d = J.Draw.find(s, id); if (!d) return;
     function apply() { J.Draw.remember(d); J.Draw.save(); }
@@ -188,7 +188,12 @@
       reset: function () { ['col', 'w', 'ls', 'tc', 'nb', 'nf', 'fc', 'fa', 'hb', 'hs', 'lv', 'mid', 'hideTf'].forEach(function (k) { delete d[k]; }); J.Draw.forget(d.type); J.Draw.save(); },
       tabs: [
         { name: '모양', render: function (b) {
-          if (d.type === 'text') {
+          if (d.type === 'callout') {
+            b.appendChild(row(['글자', (function () { var i = el('input', 'sdtxt'); i.type = 'text'; i.maxLength = 60; i.value = d.txt || ''; i.oninput = function () { d.txt = i.value; apply(); }; return i; })()], 'sdspace'));
+            b.appendChild(row(['글자 색', col(d.tc || '#ffffff', function (v) { d.tc = v; apply(); })], 'sdspace'));
+            b.appendChild(row(['말풍선 색', col(d.col || accent, function (v) { d.col = v; apply(); })], 'sdspace'));
+            b.appendChild(row(['글자 크기', sel([1, 2, 3, 4, 5].map(function (n) { return [n, String(n)]; }), Math.round(d.w || 1.5), function (v) { d.w = +v; apply(); })], 'sdspace'));
+          } else if (d.type === 'text') {
             b.appendChild(row(['글자', (function () { var i = el('input', 'sdtxt'); i.type = 'text'; i.maxLength = 60; i.value = d.txt || ''; i.oninput = function () { d.txt = i.value; apply(); }; return i; })()], 'sdspace'));
             b.appendChild(row(['글자 색', col(d.tc || d.col || accent, function (v) { d.tc = v; d.col = v; apply(); })], 'sdspace'));
             b.appendChild(row(['글자 크기', sel([1, 2, 3, 4, 5].map(function (n) { return [n, String(n)]; }), Math.round(d.w || 1.5), function (v) { d.w = +v; apply(); })], 'sdspace'));
