@@ -470,7 +470,7 @@ if (!window.ResizeObserver) {
   var drawClip = null;   // 복사해 둔 그림들
   var selInd = null, indClip = null;   // 선택한 지표 / 복사해 둔 지표
   var FIB = [[0, '#787b86'], [0.236, '#f23645'], [0.382, '#ff9800'], [0.5, '#4caf50'], [0.618, '#089981'], [0.786, '#00bcd4'], [1, '#787b86']];
-  var TWO = { trend: 1, ray: 1, rect: 1, fib: 1, measure: 1, channel: 1 };
+  var TWO = { trend: 1, ray: 1, rect: 1, fib: 1, measure: 1, channel: 1, rr: 1 };
 
   // ---------- indicator math (all linear time) ----------
   function nullArr(n) { var a = new Array(n); for (var i = 0; i < n; i++) a[i] = null; return a; }
@@ -1447,6 +1447,24 @@ if (!window.ResizeObserver) {
         if (!d.nb) ctx.strokeRect(x, y, w, h);
         handles = [a, b]; lbl = { x: x + w / 2, y: y + h / 2 + 4, al: 'center' };
         if (d.mid) { ctx.save(); ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke(); ctx.restore(); }
+      } else if (d.type === 'rr') {
+        var rE = d.pts[0].p, rT = d.pts[1].p, rS = d.sl != null ? d.sl : rE - (rT - rE) / 2, sY = this.pToY(rS), rx1 = Math.min(a.x, b.x), rx2 = Math.max(a.x, b.x), rw = rx2 - rx1;
+        var gC = css('--up'), rC = css('--down');
+        if (sY != null) {
+          ctx.globalAlpha = 0.18; ctx.fillStyle = gC; ctx.fillRect(rx1, Math.min(a.y, b.y), rw, Math.abs(b.y - a.y)); ctx.fillStyle = rC; ctx.fillRect(rx1, Math.min(a.y, sY), rw, Math.abs(sY - a.y)); ctx.globalAlpha = 1;
+          var rrr = Math.abs(rE - rS) > 0 ? Math.abs(rT - rE) / Math.abs(rE - rS) : 0, tpP = (rT - rE) / rE * 100, slP = (rS - rE) / rE * 100;
+          ctx.lineWidth = 1; ctx.setLineDash([]);
+          ctx.strokeStyle = gC; ctx.beginPath(); ctx.moveTo(rx1, b.y); ctx.lineTo(rx2, b.y); ctx.stroke();
+          ctx.strokeStyle = rC; ctx.beginPath(); ctx.moveTo(rx1, sY); ctx.lineTo(rx2, sY); ctx.stroke();
+          ctx.strokeStyle = d.col || css('--muted'); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(rx1, a.y); ctx.lineTo(rx2, a.y); ctx.stroke();
+          ctx.font = '600 11px sans-serif'; ctx.textAlign = 'left';
+          function rrTxt(t, col, y, off) { ctx.fillStyle = col; ctx.fillText(t, rx1 + 6, y + off); }
+          rrTxt('익절 ' + fmt(rT, this.prec) + ' (' + (tpP >= 0 ? '+' : '') + tpP.toFixed(2) + '%)', gC, b.y, rT >= rE ? 13 : -5);
+          rrTxt('손절 ' + fmt(rS, this.prec) + ' (' + (slP >= 0 ? '+' : '') + slP.toFixed(2) + '%)', rC, sY, rS >= rE ? 13 : -5);
+          rrTxt('진입 ' + fmt(rE, this.prec) + ' · ' + (rT >= rE ? '롱' : '숏') + ' · 손익비 ' + rrr.toFixed(2), css('--fg'), a.y, rT >= rE ? 13 : -5);
+          handles = [a, b, { x: b.x, y: sY }];
+        } else handles = [a, b];
+        lbl = { x: rx1 + rw / 2, y: Math.min(a.y, b.y) - 6, al: 'center' };
       } else if (d.type === 'fib') {
         var x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), p1 = d.pts[0].p, p2 = d.pts[1].p;
         ctx.font = '11px sans-serif'; ctx.lineWidth = 1;
@@ -1535,6 +1553,7 @@ if (!window.ResizeObserver) {
       if (d.type === 'hline') { if (a.y != null && Math.abs(y - a.y) < T) return { d: d, mode: 'move' }; continue; }
       if (d.type === 'vline') { if (a.x != null && Math.abs(x - a.x) < T) return { d: d, mode: 'move' }; continue; }
       if (!b || a.x == null || b.x == null || a.y == null || b.y == null) continue;
+      if (d.type === 'rr') { var hsy = this.pToY(d.sl != null ? d.sl : d.pts[0].p - (d.pts[1].p - d.pts[0].p) / 2); if (hsy != null && Math.hypot(x - b.x, y - hsy) < T + 2) return { d: d, mode: 'sl' }; }
       if (Math.hypot(x - a.x, y - a.y) < T + 2) return { d: d, mode: 'pt0' };
       if (Math.hypot(x - b.x, y - b.y) < T + 2) return { d: d, mode: 'pt1' };
       if (d.type === 'channel') {
@@ -1553,6 +1572,9 @@ if (!window.ResizeObserver) {
       else if (d.type === 'ray') {
         var k = b.x !== a.x ? (b.y - a.y) / (b.x - a.x) : 0, dir = b.x >= a.x ? 1 : -1, far = dir > 0 ? 5000 : -5000;
         ok = distSeg(x, y, a.x, a.y, far, a.y + k * (far - a.x)) < T;
+      } else if (d.type === 'rr') {
+        var qsy = this.pToY(d.sl != null ? d.sl : d.pts[0].p - (d.pts[1].p - d.pts[0].p) / 2); if (qsy == null) qsy = a.y;
+        ok = x >= Math.min(a.x, b.x) - T && x <= Math.max(a.x, b.x) + T && y >= Math.min(a.y, b.y, qsy) - T && y <= Math.max(a.y, b.y, qsy) + T;
       } else ok = x >= Math.min(a.x, b.x) - T && x <= Math.max(a.x, b.x) + T && y >= Math.min(a.y, b.y) - T && y <= Math.max(a.y, b.y) + T;
       if (ok) return { d: d, mode: 'move' };
     }
@@ -1611,7 +1633,7 @@ if (!window.ResizeObserver) {
         var h = self.hit(p.x, p.y);
         if (!h) { sel = null; if (msel) { msel = null; hint(''); } Draw.ver++; ov.style.pointerEvents = 'none'; return; }
         if (msel && msel.s === self.cfg.s && msel.ids.length > 1 && msel.ids.indexOf(h.d.id) >= 0) {      // 선택한 여러 그림을 한꺼번에 이동
-          var grp = Draw.list(self.cfg.s).filter(function (d) { return msel.ids.indexOf(d.id) >= 0 && !d.lock; }).map(function (d) { return { d: d, orig: JSON.parse(JSON.stringify(d.pts)) }; });
+          var grp = Draw.list(self.cfg.s).filter(function (d) { return msel.ids.indexOf(d.id) >= 0 && !d.lock; }).map(function (d) { return { d: d, orig: JSON.parse(JSON.stringify(d.pts)), sl0: d.sl }; });
           self.drag = { d: h.d, mode: 'move', start: p, group: grp, moved: false }; Draw.ver++; return;
         }
         if (msel) { msel = null; hint(''); }
@@ -1623,7 +1645,7 @@ if (!window.ResizeObserver) {
         }
         self.lastTap = { id: h.d.id, t: nt };
         if (h.d.lock) { ov.style.pointerEvents = tool === 'cursor' ? 'none' : 'auto'; return; }   // 고정된 그림은 선택만 되고 움직이지 않음
-        self.drag = { d: h.d, mode: h.mode, k: h.k, start: p, orig: JSON.parse(JSON.stringify(h.d.pts)), moved: false };
+        self.drag = { d: h.d, mode: h.mode, k: h.k, start: p, orig: JSON.parse(JSON.stringify(h.d.pts)), sl0: h.d.sl, moved: false };
         return;
       }
       var q = self.fromPx(p.x, p.y);
@@ -1728,9 +1750,11 @@ if (!window.ResizeObserver) {
           var q = self.fromPx(ox + dx, oy + dy); if (q.t == null || q.p == null) continue;
           g.d.pts[i] = g.d.type === 'hline' ? { t: o.t, p: q.p } : g.d.type === 'vline' ? { t: q.t, p: o.p } : q;
         }
+        if (g.d.type === 'rr' && g.sl0 != null && g.orig[0]) { var gy = self.pToY(g.sl0), gx = self.timeToX(g.orig[0].t); if (gy != null && gx != null) { var gq = self.fromPx(gx, gy + dy); if (gq.p != null) g.d.sl = gq.p; } }
       });
       Draw.ver++; return;
     }
+    if (dr.mode === 'sl') { var sq = this.fromPx(p.x, p.y); if (sq.p != null) dr.d.sl = sq.p; Draw.ver++; return; }
     if (dr.mode === 'off') {
       var cq = this.fromPx(p.x, p.y), d0 = dr.d.pts[0], d1 = dr.d.pts[1];
       if (cq.t != null && cq.p != null && d1.t !== d0.t) {
@@ -1749,6 +1773,7 @@ if (!window.ResizeObserver) {
       if (q.t == null || q.p == null) continue;
       dr.d.pts[i] = (dr.d.type === 'hline') ? { t: o.t, p: q.p } : (dr.d.type === 'vline') ? { t: q.t, p: o.p } : q;
     }
+    if (dr.mode === 'move' && dr.d.type === 'rr' && dr.sl0 != null && dr.orig[0]) { var my = this.pToY(dr.sl0), mx = this.timeToX(dr.orig[0].t); if (my != null && mx != null) { var mq = this.fromPx(mx, my + dy); if (mq.p != null) dr.d.sl = mq.p; } }
     Draw.ver++;
   };
 
@@ -1757,6 +1782,7 @@ if (!window.ResizeObserver) {
     var d = c.d; delete d.start;
     if (d.type === 'channel') { var pr = Math.abs(d.pts[1].p - d.pts[0].p); d.off = Math.max(pr * 0.5, d.pts[0].p * 0.003); d.n = 2; }
     if (d.pts[0].t === d.pts[1].t && d.pts[0].p === d.pts[1].p) { Draw.ver++; setTool('cursor'); return; }
+    if (d.type === 'rr') { var e0 = d.pts[0].p; if (d.pts[1].p === e0) d.pts[1].p = e0 * 1.01; d.sl = e0 - (d.pts[1].p - e0) / 2; }      // 손절은 익절 거리의 절반(손익비 2)에서 시작
     Draw.applyDef(d);
     Draw.list(c.panel.cfg.s).push(d); sel = { s: c.panel.cfg.s, id: d.id };
     Draw.save(); setTool('cursor');
@@ -1776,10 +1802,11 @@ if (!window.ResizeObserver) {
     measure: '<svg viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v4M10 8v3M14 8v4M18 8v3"/></svg>',
     brush: '<svg viewBox="0 0 24 24"><path d="M4 20c3 0 4-2 4-4l9-9a2.1 2.1 0 013 3l-9 9c-1 1-3 1-4 1z"/></svg>',
     channel: '<svg viewBox="0 0 24 24"><path d="M3 17L21 9M3 12L21 4M3 22L21 14"/></svg>',
+    rr: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="8" rx="1"/><rect x="4" y="12" width="16" height="8" rx="1"/><path d="M4 12h16"/></svg>',
     clear: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 4l16 16"/></svg>'
   };
   var TOOLS = [['cursor', '선택 / 이동 (Esc)'], ['trend', '추세선'], ['ray', '연장선 (한쪽으로 계속 이어짐)'], ['hline', '수평선'],
-               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기'], ['brush', '브러시: 자유롭게 그리기'], ['channel', '평행 채널 (일정 간격의 평행선)']];
+               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기'], ['brush', '브러시: 자유롭게 그리기'], ['channel', '평행 채널 (일정 간격의 평행선)'], ['rr', '손익비 박스 (진입·익절·손절)']];
   var histBtns = null;
   function buildTools() {
     var box = $('tools');
@@ -1804,7 +1831,7 @@ if (!window.ResizeObserver) {
   }
   function hint(t) { var h = $('hint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; }
   var HINTS = { trend: '추세선: 두 점을 클릭하거나, 누른 채 끌었다 놓으세요. Esc로 취소.', ray: '연장선: 두 점을 클릭하세요. Esc로 취소.',
-    hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', channel: '평행 채널: 추세선처럼 두 점을 찍으면 평행선이 생깁니다. 위·아래 선을 끌어 간격을 조절하세요.', brush: '브러시: 누른 채 끌어서 그리세요. 여러 번 그릴 수 있고 Esc로 끝냅니다.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
+    rr: '손익비 박스: 진입 자리를 클릭하고, 익절 자리를 클릭하세요 (손절은 나중에 끌어서 조절).', hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', channel: '평행 채널: 추세선처럼 두 점을 찍으면 평행선이 생깁니다. 위·아래 선을 끌어 간격을 조절하세요.', brush: '브러시: 누른 채 끌어서 그리세요. 여러 번 그릴 수 있고 Esc로 끝냅니다.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
   function setTool(t) {
     if (t !== 'cursor' && HideAll.draw) {       // 그림 전체 숨기기 중에는 그림 도구를 못 쓴다
       t = 'cursor'; tool = t; creating = null; panels.forEach(function (p) { p.applyToolMode(); });

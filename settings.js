@@ -176,7 +176,7 @@
   };
 
   // ---------- 그림 설정 ----------
-  var TYPE_NAMES = { trend: '추세선', ray: '연장선', hline: '수평선', vline: '수직선', rect: '사각형', fib: '피보나치 되돌림', text: '텍스트', measure: '자', brush: '브러시', channel: '평행 채널' };
+  var TYPE_NAMES = { trend: '추세선', ray: '연장선', hline: '수평선', vline: '수직선', rect: '사각형', fib: '피보나치 되돌림', text: '텍스트', measure: '자', rr: '손익비 박스', brush: '브러시', channel: '평행 채널' };
   SD.openDraw = function (s, id) {
     var d = J.Draw.find(s, id); if (!d) return;
     function apply() { J.Draw.remember(d); J.Draw.save(); }
