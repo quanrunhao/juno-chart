@@ -176,7 +176,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=53">
+<link rel="stylesheet" href="side.css?v=54">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -224,7 +224,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-13)">V053</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-13)">V054</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -244,8 +244,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=53"><\/script>');</script>
-<script src="indicators.js?v=53"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=54"><\/script>');</script>
+<script src="indicators.js?v=54"></script>
 <script>
 (function () {
   'use strict';
@@ -1379,6 +1379,20 @@ if (!window.ResizeObserver) {
       }
       ctx.stroke(); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
       return;
+    } else if (d.type === 'pin') {
+      if (a.x == null || a.y == null) return;
+      var pb = this.pinBox(ctx, d, a), pc = d.col || accent, pr = 5;
+      ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = pc;
+      ctx.beginPath(); ctx.moveTo(pb.x + pr, pb.y); ctx.lineTo(pb.x + pb.w - pr, pb.y); ctx.quadraticCurveTo(pb.x + pb.w, pb.y, pb.x + pb.w, pb.y + pr); ctx.lineTo(pb.x + pb.w, pb.y + pb.h - pr);
+      ctx.quadraticCurveTo(pb.x + pb.w, pb.y + pb.h, pb.x + pb.w - pr, pb.y + pb.h); ctx.lineTo(pb.x + pr, pb.y + pb.h); ctx.quadraticCurveTo(pb.x, pb.y + pb.h, pb.x, pb.y + pb.h - pr);
+      ctx.lineTo(pb.x, pb.y + pr); ctx.quadraticCurveTo(pb.x, pb.y, pb.x + pr, pb.y); ctx.closePath(); ctx.fill();
+      var py = pb.up ? pb.y + pb.h : pb.y; ctx.beginPath(); ctx.moveTo(a.x - 6, py); ctx.lineTo(a.x, a.y); ctx.lineTo(a.x + 6, py); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = d.tc || '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 ' + pb.size + 'px sans-serif';
+      pb.lines.forEach(function (x, i) { ctx.fillText(x, a.x, pb.y + 5 + (pb.size + 3) * i + (pb.size + 3) / 2); });
+      ctx.fillStyle = pc; ctx.beginPath(); ctx.arc(a.x, a.y, 3.5, 0, 6.2832); ctx.fill();
+      if (isSel) { ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.strokeRect(pb.x - 2, pb.y - 2, pb.w + 4, pb.h + 4); }
+      ctx.restore();
+      return;
     } else if (d.type === 'text') {
       if (a.x == null || a.y == null) return;
       var bx = this.textBox(ctx, d, a);
@@ -1531,6 +1545,16 @@ if (!window.ResizeObserver) {
     return { x: a.x, y: a.y - h / 2, w: w, h: h };
   };
 
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  Panel.prototype.pinBox = function (ctx, d, a) {
+    var t = d.pts[0].t, dt = new Date(t * 1000), day = this.cfg.tf === 'D' || this.cfg.tf === 'W';
+    var l1 = dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()) + (day ? '' : ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes()));
+    var lines = [l1, '가격 ' + fmt(d.pts[0].p, this.prec)]; if (d.txt) lines.push(d.txt);
+    var size = 9 + Math.round((d.w || 1.5) * 2); ctx.font = '600 ' + size + 'px sans-serif';
+    var w = 0; lines.forEach(function (x) { w = Math.max(w, ctx.measureText(x).width); });
+    w += 16; var h = lines.length * (size + 3) + 10, gap = 14, up = a.y - gap - h > 4;
+    return { x: a.x - w / 2, y: up ? a.y - gap - h : a.y + gap, w: w, h: h, size: size, lines: lines, up: up };
+  };
   Panel.prototype.calloutBox = function (ctx, d, b) {
     var size = 10 + Math.round((d.w || 1.5) * 2);
     ctx.font = '600 ' + size + 'px sans-serif';
@@ -1581,6 +1605,7 @@ if (!window.ResizeObserver) {
         continue;
       }
       if (d.type === 'text') { if (a.x != null && a.y != null) { var tb = this.textBox(this.ctx, d, a); if (x >= tb.x && x <= tb.x + tb.w && y >= tb.y && y <= tb.y + tb.h) return { d: d, mode: 'move' }; } continue; }
+      if (d.type === 'pin') { if (a.x != null && a.y != null) { var qb = this.pinBox(this.ctx, d, a); if (Math.hypot(x - a.x, y - a.y) < T + 2 || (x >= qb.x && x <= qb.x + qb.w && y >= qb.y && y <= qb.y + qb.h)) return { d: d, mode: 'move' }; } continue; }
       if (d.type === 'hline') { if (a.y != null && Math.abs(y - a.y) < T) return { d: d, mode: 'move' }; continue; }
       if (d.type === 'vline') { if (a.x != null && Math.abs(x - a.x) < T) return { d: d, mode: 'move' }; continue; }
       if (!b || a.x == null || b.x == null || a.y == null || b.y == null) continue;
@@ -1692,7 +1717,7 @@ if (!window.ResizeObserver) {
       if (creating && creating.panel === self) {                // second click of a two-point shape
         creating.d.pts[1] = q; finishCreate(); return;
       }
-      if (tool === 'hline' || tool === 'vline' || tool === 'text') {
+      if (tool === 'hline' || tool === 'vline' || tool === 'text' || tool === 'pin') {
         var d1 = { id: newId(), type: tool, pts: [q] }, isTxt = tool === 'text';
         if (isTxt) d1.txt = '텍스트';
         Draw.applyDef(d1);
@@ -1842,11 +1867,12 @@ if (!window.ResizeObserver) {
     brush: '<svg viewBox="0 0 24 24"><path d="M4 20c3 0 4-2 4-4l9-9a2.1 2.1 0 013 3l-9 9c-1 1-3 1-4 1z"/></svg>',
     channel: '<svg viewBox="0 0 24 24"><path d="M3 17L21 9M3 12L21 4M3 22L21 14"/></svg>',
     callout: '<svg viewBox="0 0 24 24"><path d="M4 4h16v11h-9l-5 5v-5H4z"/></svg>',
+    pin: '<svg viewBox="0 0 24 24"><path d="M4 3h16v8H14l-2 3-2-3H4z"/><circle cx="12" cy="19" r="2"/></svg>',
     rr: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="8" rx="1"/><rect x="4" y="12" width="16" height="8" rx="1"/><path d="M4 12h16"/></svg>',
     clear: '<svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 4l16 16"/></svg>'
   };
   var TOOLS = [['cursor', '선택 / 이동 (Esc)'], ['trend', '추세선'], ['ray', '연장선 (한쪽으로 계속 이어짐)'], ['hline', '수평선'],
-               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기'], ['brush', '브러시: 자유롭게 그리기'], ['channel', '평행 채널 (일정 간격의 평행선)'], ['rr', '손익비 박스 (진입·익절·손절)'], ['callout', '말풍선 (꼭짓점을 가리킬 자리 → 말풍선 자리 순서로 클릭)']];
+               ['vline', '수직선'], ['rect', '사각형'], ['fib', '피보나치 되돌림'], ['text', '텍스트 (T) 글자 넣기'], ['measure', '자: 가격 변화(%)와 기간 재기'], ['brush', '브러시: 자유롭게 그리기'], ['channel', '평행 채널 (일정 간격의 평행선)'], ['rr', '손익비 박스 (진입·익절·손절)'], ['callout', '말풍선 (꼭짓점을 가리킬 자리 → 말풍선 자리 순서로 클릭)'], ['pin', '시간·가격 표시 (클릭한 자리의 날짜와 가격 적기)']];
   var histBtns = null;
   function buildTools() {
     var box = $('tools');
@@ -1871,7 +1897,7 @@ if (!window.ResizeObserver) {
   }
   function hint(t) { var h = $('hint'); h.textContent = t; h.style.display = t ? 'block' : 'none'; }
   var HINTS = { trend: '추세선: 두 점을 클릭하거나, 누른 채 끌었다 놓으세요. Esc로 취소.', ray: '연장선: 두 점을 클릭하세요. Esc로 취소.',
-    callout: '말풍선: 먼저 가리킬 자리를 클릭하고, 말풍선을 놓을 자리를 클릭하세요. 그다음 글을 쓰세요.', rr: '손익비 박스: 진입 자리를 클릭하고, 익절 자리를 클릭하세요 (손절은 나중에 끌어서 조절).', hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', channel: '평행 채널: 추세선처럼 두 점을 찍으면 평행선이 생깁니다. 위·아래 선을 끌어 간격을 조절하세요.', brush: '브러시: 누른 채 끌어서 그리세요. 여러 번 그릴 수 있고 Esc로 끝냅니다.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
+    pin: '시간·가격 표시: 차트의 원하는 자리를 클릭하세요. 그 자리의 날짜와 가격이 적혀요.', callout: '말풍선: 먼저 가리킬 자리를 클릭하고, 말풍선을 놓을 자리를 클릭하세요. 그다음 글을 쓰세요.', rr: '손익비 박스: 진입 자리를 클릭하고, 익절 자리를 클릭하세요 (손절은 나중에 끌어서 조절).', hline: '수평선: 가격 위치를 클릭하세요.', vline: '수직선: 시간 위치를 클릭하세요.', rect: '사각형: 두 모서리를 클릭하세요.', fib: '피보나치: 시작점과 끝점을 클릭하세요.', text: '텍스트: 글자를 넣을 위치를 클릭하세요.', channel: '평행 채널: 추세선처럼 두 점을 찍으면 평행선이 생깁니다. 위·아래 선을 끌어 간격을 조절하세요.', brush: '브러시: 누른 채 끌어서 그리세요. 여러 번 그릴 수 있고 Esc로 끝냅니다.', measure: '자: 시작점과 끝점을 클릭하세요. 가격 변화, 퍼센트, 봉 수, 기간이 표시됩니다.' };
   function setTool(t) {
     if (t !== 'cursor' && HideAll.draw) {       // 그림 전체 숨기기 중에는 그림 도구를 못 쓴다
       t = 'cursor'; tool = t; creating = null; panels.forEach(function (p) { p.applyToolMode(); });
@@ -2388,39 +2414,39 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=53"><\/script>'],
-  [1, '<script src="watch.js?v=53"><\/script>'],
-  [0, '<script src="book.js?v=53"><\/script>'],
-  [0, '<script src="screener.js?v=53"><\/script>'],
-  [1, '<script src="quotes.js?v=53"><\/script>'],
-  [1, '<script src="alerts.js?v=53"><\/script>'],
-  [1, '<script src="touch.js?v=53"><\/script>'],
-  [1, '<script src="anomaly.js?v=53"><\/script>'],
-  [0, '<script src="tree.js?v=53"><\/script>'],
-  [0, '<script src="layers.js?v=53"><\/script>'],
-  [1, '<script src="sync.js?v=53"><\/script>'],
-  [0, '<script src="custom.js?v=53"><\/script>'],
-  [0, '<script src="settings.js?v=53"><\/script>'],
-  [0, '<script src="news.js?v=53"><\/script>'],
-  [0, '<script src="econ.js?v=53"><\/script>'],
-  [0, '<script src="bottrades.js?v=53"><\/script>'],
-  [1, '<script src="insight.js?v=53"><\/script>'],
-  [1, '<script src="briefing.js?v=53"><\/script>'],
-  [1, '<script src="sectors.js?v=53"><\/script>'],
-  [1, '<script src="fear.js?v=53"><\/script>'],
-  [1, '<script src="dominance.js?v=53"><\/script>'],
-  [1, '<script src="liq.js?v=53"><\/script>'],
-  [0, '<script src="lev.js?v=53"><\/script>'],
-  [0, '<script src="lab.js?v=53"><\/script>'],
-  [1, '<script src="tf.js?v=53"><\/script>'],
-  [1, '<script src="whale.js?v=53"><\/script>'],
-  [1, '<script src="bookassist.js?v=53"><\/script>'],
-  [0, '<script src="journal.js?v=53"><\/script>'],
-  [0, '<script src="okx.js?v=53"><\/script>'],
-  [0, '<script src="links.js?v=53"><\/script>'],
-  [0, '<script src="bar.js?v=53"><\/script>']
+  [1, '<script src="side.js?v=54"><\/script>'],
+  [1, '<script src="watch.js?v=54"><\/script>'],
+  [0, '<script src="book.js?v=54"><\/script>'],
+  [0, '<script src="screener.js?v=54"><\/script>'],
+  [1, '<script src="quotes.js?v=54"><\/script>'],
+  [1, '<script src="alerts.js?v=54"><\/script>'],
+  [1, '<script src="touch.js?v=54"><\/script>'],
+  [1, '<script src="anomaly.js?v=54"><\/script>'],
+  [0, '<script src="tree.js?v=54"><\/script>'],
+  [0, '<script src="layers.js?v=54"><\/script>'],
+  [1, '<script src="sync.js?v=54"><\/script>'],
+  [0, '<script src="custom.js?v=54"><\/script>'],
+  [0, '<script src="settings.js?v=54"><\/script>'],
+  [0, '<script src="news.js?v=54"><\/script>'],
+  [0, '<script src="econ.js?v=54"><\/script>'],
+  [0, '<script src="bottrades.js?v=54"><\/script>'],
+  [1, '<script src="insight.js?v=54"><\/script>'],
+  [1, '<script src="briefing.js?v=54"><\/script>'],
+  [1, '<script src="sectors.js?v=54"><\/script>'],
+  [1, '<script src="fear.js?v=54"><\/script>'],
+  [1, '<script src="dominance.js?v=54"><\/script>'],
+  [1, '<script src="liq.js?v=54"><\/script>'],
+  [0, '<script src="lev.js?v=54"><\/script>'],
+  [0, '<script src="lab.js?v=54"><\/script>'],
+  [1, '<script src="tf.js?v=54"><\/script>'],
+  [1, '<script src="whale.js?v=54"><\/script>'],
+  [1, '<script src="bookassist.js?v=54"><\/script>'],
+  [0, '<script src="journal.js?v=54"><\/script>'],
+  [0, '<script src="okx.js?v=54"><\/script>'],
+  [0, '<script src="links.js?v=54"><\/script>'],
+  [0, '<script src="bar.js?v=54"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=53"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=54"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
