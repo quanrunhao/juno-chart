@@ -176,7 +176,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=54">
+<link rel="stylesheet" href="side.css?v=55">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -224,7 +224,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-13)">V054</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-13)">V055</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -244,8 +244,8 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=54"><\/script>');</script>
-<script src="indicators.js?v=54"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=55"><\/script>');</script>
+<script src="indicators.js?v=55"></script>
 <script>
 (function () {
   'use strict';
@@ -886,7 +886,7 @@ if (!window.ResizeObserver) {
     var self = this; if (!this.data.length) return;
     this.rpPicking = true; this.wrap.classList.add('rppick'); this.rpBtn.classList.add('on');
     this.rpBar.innerHTML = '<span class="rpmsg">시작할 봉을 클릭하세요 (Esc 취소)</span>'; this.rpBar.style.display = 'flex';
-    var rb = el('button', '', '\uD83C\uDFB2 랜덤'); rb.type = 'button'; rb.onclick = function () { self.rpRandom(); }; this.rpBar.appendChild(rb);
+    var rb = el('button', '', '\uD83C\uDFB2 랜덤'); rb.type = 'button'; rb.onclick = function () { self.rpRandom(); }; this.rpBar.appendChild(this.rpYearSel()); this.rpBar.appendChild(rb);
     this.rpPickFn = function (e) {
       if (e.target.closest && e.target.closest('.rpbar, .vz, .legend2')) return;
       e.preventDefault(); e.stopPropagation();
@@ -917,12 +917,45 @@ if (!window.ResizeObserver) {
     var tb = el('button', '', '\uD83D\uDCB0 신속매매'); tb.type = 'button'; tb.title = '가상 100달러로 롱/숏 연습'; tb.onclick = function () { self.rp.trOn = !self.rp.trOn; self.rpTradeUI(); };
     var rd = el('button', '', '\uD83C\uDFB2 랜덤'); rd.type = 'button'; rd.title = '차트 안의 무작위 시점에서 다시 시작'; rd.onclick = function () { self.rpRandom(); };
     var ex = el('button', '', '\u2715 끝내기'); ex.type = 'button'; ex.onclick = function () { self.rpEnd(); };
-    [this.rpPlayBtn, nx, sp, tb, rd, this.rpInfo, ex].forEach(function (n) { bar.appendChild(n); });
+    [this.rpPlayBtn, nx, sp, tb, this.rpYearSel(), rd, this.rpInfo, ex].forEach(function (n) { bar.appendChild(n); });
     bar.style.display = 'flex'; this.rpUpdate();
   };
 
   // ----- 랜덤 시작 / 가상 신속매매 -----
+  // 랜덤 때 뽑을 해 고르기 (비우면 지금 차트 안에서)
+  Panel.prototype.rpYearSel = function () {
+    var sel = el('select'), yn = new Date().getFullYear(), cur = String(store('juno.rpyear') || '');
+    sel.title = '랜덤으로 뽑을 해를 고르세요. "전체"면 지금 차트에 불러온 구간 안에서 뽑아요.';
+    var o0 = el('option', '', '전체 (지금 차트 안)'); o0.value = ''; sel.appendChild(o0);
+    for (var y = yn; y >= 2020; y--) { var o = el('option', '', y + '년'); o.value = String(y); sel.appendChild(o); }
+    sel.value = cur; sel.onchange = function () { store('juno.rpyear', sel.value); };
+    return sel;
+  };
+  // 고른 해의 무작위 시점에서 시작: 그 시점까지의 봉을 새로 받아와서 리플레이를 시작한다
+  Panel.prototype.rpRandomYear = function (year, tries) {
+    var self = this, my = this.gen, sec = this.ivl(), nowS = Math.floor(Date.now() / 1000), AHEAD = 300;
+    tries = tries || 0;
+    var a = Date.UTC(year, 0, 1) / 1000, z = Math.min(Date.UTC(year + 1, 0, 1) / 1000, nowS - AHEAD * sec);
+    function say(t) { self.showMsg(t); if (t) setTimeout(function () { if (my === self.gen) self.showMsg(''); }, 3500); }
+    if (z - a < 100 * sec) return say(year + '년은 아직 이 봉으로 볼 만큼 지나지 않았어요');
+    if (this.rpBusy) return; this.rpBusy = true;
+    var T = a + Math.floor(Math.random() * (z - a - AHEAD * sec));
+    this.showMsg(year + '년 무작위 시점을 불러오는 중…');
+    this.fetchKlines((T + AHEAD * sec) * 1000).then(function (bars) {
+      self.rpBusy = false; if (my !== self.gen) return;
+      var i = -1; for (var k = 0; k < bars.length; k++) { if (bars[k].time <= T) i = k; else break; }
+      if (i < 60 || bars.length - 1 - i < 30) {
+        if (tries < 4) return self.rpRandomYear(year, tries + 1);
+        return say(year + '년에는 이 종목 데이터가 충분하지 않아요 (다른 해를 골라 보세요)');
+      }
+      self.showMsg('');
+      if (self.rp) { self.rpPause(); self.rp = null; }
+      self.data = bars; self.noMore = true; self.candles.setData(bars); self.setVolume(); self.indDirty = true;
+      self.rpStart(i);
+    }).catch(function (e) { self.rpBusy = false; say('불러오지 못했어요: ' + (e && e.message ? e.message : '')); });
+  };
   Panel.prototype.rpRandom = function () {
+    var yr = +(store('juno.rpyear') || 0); if (yr >= 2020) return this.rpRandomYear(yr);
     var all = this.rp ? this.rp.all : this.data, n = all.length;
     if (n < 60) { this.rpBar.insertAdjacentHTML('beforeend', '<span class="rpmsg">봉이 너무 적어요</span>'); return; }
     var lo = Math.min(100, Math.floor(n * 0.3)), hi = n - 1 - Math.min(40, Math.floor(n * 0.1));
@@ -2414,39 +2447,39 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=54"><\/script>'],
-  [1, '<script src="watch.js?v=54"><\/script>'],
-  [0, '<script src="book.js?v=54"><\/script>'],
-  [0, '<script src="screener.js?v=54"><\/script>'],
-  [1, '<script src="quotes.js?v=54"><\/script>'],
-  [1, '<script src="alerts.js?v=54"><\/script>'],
-  [1, '<script src="touch.js?v=54"><\/script>'],
-  [1, '<script src="anomaly.js?v=54"><\/script>'],
-  [0, '<script src="tree.js?v=54"><\/script>'],
-  [0, '<script src="layers.js?v=54"><\/script>'],
-  [1, '<script src="sync.js?v=54"><\/script>'],
-  [0, '<script src="custom.js?v=54"><\/script>'],
-  [0, '<script src="settings.js?v=54"><\/script>'],
-  [0, '<script src="news.js?v=54"><\/script>'],
-  [0, '<script src="econ.js?v=54"><\/script>'],
-  [0, '<script src="bottrades.js?v=54"><\/script>'],
-  [1, '<script src="insight.js?v=54"><\/script>'],
-  [1, '<script src="briefing.js?v=54"><\/script>'],
-  [1, '<script src="sectors.js?v=54"><\/script>'],
-  [1, '<script src="fear.js?v=54"><\/script>'],
-  [1, '<script src="dominance.js?v=54"><\/script>'],
-  [1, '<script src="liq.js?v=54"><\/script>'],
-  [0, '<script src="lev.js?v=54"><\/script>'],
-  [0, '<script src="lab.js?v=54"><\/script>'],
-  [1, '<script src="tf.js?v=54"><\/script>'],
-  [1, '<script src="whale.js?v=54"><\/script>'],
-  [1, '<script src="bookassist.js?v=54"><\/script>'],
-  [0, '<script src="journal.js?v=54"><\/script>'],
-  [0, '<script src="okx.js?v=54"><\/script>'],
-  [0, '<script src="links.js?v=54"><\/script>'],
-  [0, '<script src="bar.js?v=54"><\/script>']
+  [1, '<script src="side.js?v=55"><\/script>'],
+  [1, '<script src="watch.js?v=55"><\/script>'],
+  [0, '<script src="book.js?v=55"><\/script>'],
+  [0, '<script src="screener.js?v=55"><\/script>'],
+  [1, '<script src="quotes.js?v=55"><\/script>'],
+  [1, '<script src="alerts.js?v=55"><\/script>'],
+  [1, '<script src="touch.js?v=55"><\/script>'],
+  [1, '<script src="anomaly.js?v=55"><\/script>'],
+  [0, '<script src="tree.js?v=55"><\/script>'],
+  [0, '<script src="layers.js?v=55"><\/script>'],
+  [1, '<script src="sync.js?v=55"><\/script>'],
+  [0, '<script src="custom.js?v=55"><\/script>'],
+  [0, '<script src="settings.js?v=55"><\/script>'],
+  [0, '<script src="news.js?v=55"><\/script>'],
+  [0, '<script src="econ.js?v=55"><\/script>'],
+  [0, '<script src="bottrades.js?v=55"><\/script>'],
+  [1, '<script src="insight.js?v=55"><\/script>'],
+  [1, '<script src="briefing.js?v=55"><\/script>'],
+  [1, '<script src="sectors.js?v=55"><\/script>'],
+  [1, '<script src="fear.js?v=55"><\/script>'],
+  [1, '<script src="dominance.js?v=55"><\/script>'],
+  [1, '<script src="liq.js?v=55"><\/script>'],
+  [0, '<script src="lev.js?v=55"><\/script>'],
+  [0, '<script src="lab.js?v=55"><\/script>'],
+  [1, '<script src="tf.js?v=55"><\/script>'],
+  [1, '<script src="whale.js?v=55"><\/script>'],
+  [1, '<script src="bookassist.js?v=55"><\/script>'],
+  [0, '<script src="journal.js?v=55"><\/script>'],
+  [0, '<script src="okx.js?v=55"><\/script>'],
+  [0, '<script src="links.js?v=55"><\/script>'],
+  [0, '<script src="bar.js?v=55"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=54"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=55"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
