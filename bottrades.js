@@ -6,7 +6,8 @@
   var D = J.store('juno.bottrades') || {}; if (D.on == null) D.on = true;
   var URL = 'https://quanrunhao.github.io/juno-bot/trades_data.json', data = null, msg = '불러오는 중…', statEl, listEl;
   function save() { J.store('juno.bottrades', D); J.Draw.ver++; }
-  function symKey(s) { return s === 'BTCUSDT' ? 'BTC-USDT-SWAP' : s === 'ETHUSDT' ? 'ETH-USDT-SWAP' : null; }
+  function symKey(s) { return s === 'BTCUSDT' ? 'BTC-USDT-SWAP' : s === 'ETHUSDT' ? 'ETH-USDT-SWAP' : (s === 'QQQUSDT' || s === 'SOXXUSDT') ? s : null; }
+  function shortName(k) { return k.indexOf('-') > 0 ? k.slice(0, 3) : k.replace('USDT', ''); }
   function load() {
     try {
       fetch(URL + '?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
@@ -46,18 +47,18 @@
     if (!data) { var m = el('div', 'muted'); m.textContent = msg; listEl.appendChild(m); return; }
     var info = el('div', 'muted'); info.textContent = '규칙: ' + data.rule + ' (백테스트, 실제 주문 아님)'; listEl.appendChild(info);
     var all = [], k;
-    for (k in data.syms) data.syms[k].trades.forEach(function (t) { all.push({ k: k.slice(0, 3), t: t }); });
+    for (k in data.syms) data.syms[k].trades.forEach(function (t) { all.push({ k: k, t: t }); });
     all.sort(function (a, b) { return b.t.t0 - a.t.t0; });
     var tot = 0; all.forEach(function (o) { tot += o.t.g; });
     var s = el('div', 'muted'); s.textContent = all.length + '번 · 합계 ' + sg(tot); listEl.appendChild(s);
     all.forEach(function (o) {
       var r = el('div', 'nwi'), t = o.t; r.style.cursor = 'pointer';
-      r.textContent = o.k + ' 숏 ' + ts(t.t0) + ' → ' + t.why + ' ' + sg(t.g); r.style.color = t.g > 0 ? '#089981' : '#f23645';
-      r.onclick = function () { var p = J.active(), sym = o.k + 'USDT'; if (p && p.cfg.s !== sym) J.openSymbol(sym); };
+      r.textContent = shortName(o.k) + ' 숏 ' + ts(t.t0) + ' → ' + t.why + ' ' + sg(t.g); r.style.color = t.g > 0 ? '#089981' : '#f23645';
+      r.onclick = function () { var p = J.active(), sym = o.k.indexOf('-') > 0 ? o.k.slice(0, 3) + 'USDT' : o.k; if (p && p.cfg.s !== sym) J.openSymbol(sym); };
       listEl.appendChild(r);
     });
   }
-  J.side.register('bot', { label: '봇 거래', title: '봇 거래 기록 (최근 1개월)', icon: 'list', order: 64,
+  J.side.register('bot', { label: '봇 거래', title: '봇 거래 기록 (최근 3개월)', icon: 'list', order: 64,
     mount: function (c) {
       statEl = el('div', 'sec');
       var row = el('div', 'frm'), lb = el('label'), cb = el('input'), rb = el('button', 'sbtn', '새로고침'); cb.type = 'checkbox'; cb.checked = D.on;
