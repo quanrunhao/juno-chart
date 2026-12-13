@@ -176,7 +176,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=51">
+<link rel="stylesheet" href="side.css?v=52">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -224,7 +224,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-13)">V051</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-13)">V052</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -244,14 +244,14 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=51"><\/script>');</script>
-<script src="indicators.js?v=51"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=52"><\/script>');</script>
+<script src="indicators.js?v=52"></script>
 <script>
 (function () {
   'use strict';
   var REST = 'https://api.bybit.com/v5/market';
   var WS_URL = 'wss://stream.bybit.com/v5/public/linear';
-  var TFS = [['1분','1',60],['5분','5',300],['15분','15',900],['1시간','60',3600],['4시간','240',14400],['일','D',86400],['주','W',604800]];
+  var TFS = [['1분','1',60],['5분','5',300],['15분','15',900],['30분','30',1800],['1시간','60',3600],['4시간','240',14400],['일','D',86400],['주','W',604800]];
   var LAYOUTS = {
     '1':  { n: 1, cols: '1fr', rows: '1fr', areas: '"a"' },
     '2v': { n: 2, cols: '1fr 1fr', rows: '1fr', areas: '"a b"' },
@@ -1897,7 +1897,7 @@ if (!window.ResizeObserver) {
     if (u === 'w') { if (n !== 1) return null; return 'W'; }
     min = u === 'h' ? n * 60 : n;
     if (min === 1440) return 'D';
-    return ['1', '5', '15', '60', '240'].indexOf(String(min)) >= 0 ? String(min) : null;
+    return ['1', '5', '15', '30', '60', '240'].indexOf(String(min)) >= 0 ? String(min) : null;
   }
   function tfShow(txt, bad) {
     if (!tfBox) { tfBox = el('div'); tfBox.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:300;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:8px 16px;font-size:20px;font-weight:700;box-shadow:0 6px 20px #0006;pointer-events:none'; document.body.appendChild(tfBox); }
@@ -2348,39 +2348,39 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=51"><\/script>'],
-  [1, '<script src="watch.js?v=51"><\/script>'],
-  [0, '<script src="book.js?v=51"><\/script>'],
-  [0, '<script src="screener.js?v=51"><\/script>'],
-  [1, '<script src="quotes.js?v=51"><\/script>'],
-  [1, '<script src="alerts.js?v=51"><\/script>'],
-  [1, '<script src="touch.js?v=51"><\/script>'],
-  [1, '<script src="anomaly.js?v=51"><\/script>'],
-  [0, '<script src="tree.js?v=51"><\/script>'],
-  [0, '<script src="layers.js?v=51"><\/script>'],
-  [1, '<script src="sync.js?v=51"><\/script>'],
-  [0, '<script src="custom.js?v=51"><\/script>'],
-  [0, '<script src="settings.js?v=51"><\/script>'],
-  [0, '<script src="news.js?v=51"><\/script>'],
-  [0, '<script src="econ.js?v=51"><\/script>'],
-  [0, '<script src="bottrades.js?v=51"><\/script>'],
-  [1, '<script src="insight.js?v=51"><\/script>'],
-  [1, '<script src="briefing.js?v=51"><\/script>'],
-  [1, '<script src="sectors.js?v=51"><\/script>'],
-  [1, '<script src="fear.js?v=51"><\/script>'],
-  [1, '<script src="dominance.js?v=51"><\/script>'],
-  [1, '<script src="liq.js?v=51"><\/script>'],
-  [0, '<script src="lev.js?v=51"><\/script>'],
-  [0, '<script src="lab.js?v=51"><\/script>'],
-  [1, '<script src="tf.js?v=51"><\/script>'],
-  [1, '<script src="whale.js?v=51"><\/script>'],
-  [1, '<script src="bookassist.js?v=51"><\/script>'],
-  [0, '<script src="journal.js?v=51"><\/script>'],
-  [0, '<script src="okx.js?v=51"><\/script>'],
-  [0, '<script src="links.js?v=51"><\/script>'],
-  [0, '<script src="bar.js?v=51"><\/script>']
+  [1, '<script src="side.js?v=52"><\/script>'],
+  [1, '<script src="watch.js?v=52"><\/script>'],
+  [0, '<script src="book.js?v=52"><\/script>'],
+  [0, '<script src="screener.js?v=52"><\/script>'],
+  [1, '<script src="quotes.js?v=52"><\/script>'],
+  [1, '<script src="alerts.js?v=52"><\/script>'],
+  [1, '<script src="touch.js?v=52"><\/script>'],
+  [1, '<script src="anomaly.js?v=52"><\/script>'],
+  [0, '<script src="tree.js?v=52"><\/script>'],
+  [0, '<script src="layers.js?v=52"><\/script>'],
+  [1, '<script src="sync.js?v=52"><\/script>'],
+  [0, '<script src="custom.js?v=52"><\/script>'],
+  [0, '<script src="settings.js?v=52"><\/script>'],
+  [0, '<script src="news.js?v=52"><\/script>'],
+  [0, '<script src="econ.js?v=52"><\/script>'],
+  [0, '<script src="bottrades.js?v=52"><\/script>'],
+  [1, '<script src="insight.js?v=52"><\/script>'],
+  [1, '<script src="briefing.js?v=52"><\/script>'],
+  [1, '<script src="sectors.js?v=52"><\/script>'],
+  [1, '<script src="fear.js?v=52"><\/script>'],
+  [1, '<script src="dominance.js?v=52"><\/script>'],
+  [1, '<script src="liq.js?v=52"><\/script>'],
+  [0, '<script src="lev.js?v=52"><\/script>'],
+  [0, '<script src="lab.js?v=52"><\/script>'],
+  [1, '<script src="tf.js?v=52"><\/script>'],
+  [1, '<script src="whale.js?v=52"><\/script>'],
+  [1, '<script src="bookassist.js?v=52"><\/script>'],
+  [0, '<script src="journal.js?v=52"><\/script>'],
+  [0, '<script src="okx.js?v=52"><\/script>'],
+  [0, '<script src="links.js?v=52"><\/script>'],
+  [0, '<script src="bar.js?v=52"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=51"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=52"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
