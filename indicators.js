@@ -489,22 +489,58 @@
     }
     flush(); st.ep = ep; st.epKey = key; return ep;
   }
+  // 실시간 방식(리페인트 없음): 각 캔들이 닫힌 그 순간의 "그 시간 RSI"를 계산해, 기준선 안으로 처음 들어온 캔들에 말풍선을 붙인다.
+  // 이후에 더 깊어져도 말풍선은 움직이지 않고, 값은 처음 들어온 순간의 RSI다.
+  function r1Live(st, p, data, ivl, liveClose) {
+    var bars = st.bars, m = bars.length, cl = bars.map(function (b) { return b.close; }), len = p.len, n = data.length, i, k, idx = {}, out = [];
+    if (liveClose != null) cl[m - 1] = liveClose;
+    bars.forEach(function (b, j) { idx[b.time] = j; });
+    var g = nul(m), l = nul(m), sg = 0, sl = 0, x;               // 시간마다 마감 후 평균 상승·하락(와일더)
+    if (m <= len) return out;
+    for (i = 1; i <= len; i++) { x = cl[i] - cl[i - 1]; if (x > 0) sg += x; else sl -= x; }
+    g[len] = sg / len; l[len] = sl / len;
+    for (i = len + 1; i < m; i++) { x = cl[i] - cl[i - 1]; g[i] = (g[i - 1] * (len - 1) + (x > 0 ? x : 0)) / len; l[i] = (l[i - 1] * (len - 1) + (x < 0 ? -x : 0)) / len; }
+    function r(gg, ll) { return ll === 0 ? 100 : 100 - 100 / (1 + gg / ll); }
+    var S = [];                                                    // {k, r}: 캔들 위치와 그 순간의 1시간 RSI
+    if (ivl <= 3600) {
+      for (k = 0; k < n; k++) {
+        var h = idx[Math.floor(data[k].time / 3600) * 3600]; if (h == null || h < len + 1) continue;
+        var ch = data[k].close - cl[h - 1];
+        S.push({ k: k, r: r((g[h - 1] * (len - 1) + (ch > 0 ? ch : 0)) / len, (l[h - 1] * (len - 1) + (ch < 0 ? -ch : 0)) / len) });
+      }
+    } else {
+      var lo = 0;
+      for (i = len; i < m; i++) {
+        var t = bars[i].time; while (lo < n && data[lo].time + ivl <= t) lo++; if (lo >= n) break; if (data[lo].time > t) continue;
+        S.push({ k: lo, r: r(g[i], l[i]) });
+      }
+    }
+    var inOs = false, inOb = false, last = {};
+    S.forEach(function (q) {
+      if (q.r <= p.lo) { if (!inOs) { inOs = true; if (!last['os' + q.k]) { last['os' + q.k] = 1; out.push({ idx: q.k, ty: 'os', v: Math.round(q.r) }); } } } else inOs = false;
+      if (q.r >= p.hi) { if (!inOb) { inOb = true; if (!last['ob' + q.k]) { last['ob' + q.k] = 1; out.push({ idx: q.k, ty: 'ob', v: Math.round(q.r) }); } } } else inOb = false;
+    });
+    return out;
+  }
   function r1Draw(ctx, pl, ind, P) {
     var p = { len: ind.p.len || 14, lo: ind.p.lo == null ? 20 : ind.p.lo, hi: ind.p.hi == null ? 80 : ind.p.hi }, sym = P.cfg.s, data = P.data, n = data ? data.length : 0; if (!n) return;
     var st = R1[sym] || (R1[sym] = { bars: [], at: 0, busy: false });
     if (!st.bars.length || (!st.full && !st.busy)) { r1Load(sym, true); if (!st.bars.length) return; }
     else if (Date.now() - st.at > 30000) r1Load(sym, false);
-    var lastBar = st.bars[st.bars.length - 1], hourOfLast = Math.floor(data[n - 1].time / 3600) * 3600;
-    var eps = r1Episodes(st, p, hourOfLast === lastBar.time ? lastBar.time : null, data[n - 1].close), ivl = P.ivl(), placed = {}, out = [];
-    eps.forEach(function (e) {
-      var idx = -1, lo = 0, hi = n - 1, k;
-      while (lo < hi) { var mid = (lo + hi) >> 1; if (data[mid].time < e.t) lo = mid + 1; else hi = mid; }
-      if (ivl < 3600) { var best = -1; for (k = lo; k < n && data[k].time < e.t + 3600; k++) { if (best < 0 || (e.ty === 'os' ? data[k].low < data[best].low : data[k].high > data[best].high)) best = k; } idx = best; }
-      else { idx = data[lo] && data[lo].time === e.t ? lo : (lo > 0 && data[lo - 1].time <= e.t && e.t < data[lo - 1].time + ivl ? lo - 1 : -1); }
-      if (idx < 0) return;
-      var key = idx + e.ty, q = placed[key]; if (q) { if (e.ty === 'os' ? e.v < q.v : e.v > q.v) q.v = e.v; return; }
-      placed[key] = { idx: idx, ty: e.ty, v: e.v }; out.push(placed[key]);
-    });
+    var lastBar = st.bars[st.bars.length - 1], hourOfLast = Math.floor(data[n - 1].time / 3600) * 3600, ivl = P.ivl(), out = [];
+    if ((ind.p.mode || 0) === 0) out = r1Live(st, p, data, ivl, hourOfLast === lastBar.time ? data[n - 1].close : null);
+    else {
+      var eps = r1Episodes(st, p, hourOfLast === lastBar.time ? lastBar.time : null, data[n - 1].close), placed = {};
+      eps.forEach(function (e) {
+        var idx = -1, lo = 0, hi = n - 1, k;
+        while (lo < hi) { var mid = (lo + hi) >> 1; if (data[mid].time < e.t) lo = mid + 1; else hi = mid; }
+        if (ivl < 3600) { var best = -1; for (k = lo; k < n && data[k].time < e.t + 3600; k++) { if (best < 0 || (e.ty === 'os' ? data[k].low < data[best].low : data[k].high > data[best].high)) best = k; } idx = best; }
+        else { idx = data[lo] && data[lo].time === e.t ? lo : (lo > 0 && data[lo - 1].time <= e.t && e.t < data[lo - 1].time + ivl ? lo - 1 : -1); }
+        if (idx < 0) return;
+        var key = idx + e.ty, q = placed[key]; if (q) { if (e.ty === 'os' ? e.v < q.v : e.v > q.v) q.v = e.v; return; }
+        placed[key] = { idx: idx, ty: e.ty, v: e.v }; out.push(placed[key]);
+      });
+    }
     ctx.save(); ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     out.forEach(function (o) {
       var b = data[o.idx], x = P.timeToX(b.time); if (x == null || x < -70 || x > pl.w + 70) return;
@@ -621,7 +657,7 @@
       params: [P('size', '원 크기(px)', 50, 220, 2, 96), P('pos', '위치(0 오른쪽 위,1 왼쪽 위,2 오른쪽 아래,3 왼쪽 아래)', 0, 3, 1, 0), P('hover', '마우스 올린 봉의 장세 보기(1 켬,0 끔)', 0, 1, 1, 1)],
       name: function () { return '장세 원 그래프'; }, lines: function () { return []; } },
     rsimark: { label: '1시간 RSI 과매도·과매수 말풍선 (모든 분봉 공통)', group: 'overlay', color: '#089981', draw: r1Draw,
-      params: [P('len', 'RSI 기간', 2, 100, 1, 14), P('lo', '과매도 기준(이하)', 1, 49, 1, 20), P('hi', '과매수 기준(이상)', 51, 99, 1, 80)],
+      params: [P('len', 'RSI 기간', 2, 100, 1, 14), P('lo', '과매도 기준(이하)', 1, 49, 1, 20), P('hi', '과매수 기준(이상)', 51, 99, 1, 80), P('mode', '방식(0 실시간·리페인트 없음, 1 극점으로 정리·사후)', 0, 1, 1, 0)],
       name: function (i) { return '1시간 RSI 말풍선 ' + i.p.len + ' ' + i.p.lo + '/' + i.p.hi; }, lines: function () { return []; } },
     rsi: { label: 'RSI', group: 'sub', color: '#9c27b0', params: [P('len', '기간', 2, 200, 1, 14)], levels: [30, 70], range: [0, 100],
       name: function (i) { return 'RSI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return rsi(d.c, p.len); } }]; } },
@@ -672,5 +708,6 @@
       if (q.k === 'bb') q.l = '재진입 신호 (↑ ↓)';
     });
   })();
-  window.JunoInd = { defs: defs, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap, hullBand: hullBand, wma: wma, hma: hma, vwb: vwb, athBase: athBase } };
+  defs.rsimark.params.forEach(function (q) { if (q.k === 'mode') { q.l = '방식'; q.opts = ['실시간 (리페인트 없음 · 처음 기준선 안에 들어온 캔들)', '극점으로 정리 (사후에 가장 깊은 곳으로 이동)']; } });
+  window.JunoInd = { defs: defs, r1Live: r1Live, R1: R1, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap, hullBand: hullBand, wma: wma, hma: hma, vwb: vwb, athBase: athBase } };
 })();
