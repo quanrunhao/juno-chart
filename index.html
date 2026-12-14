@@ -94,10 +94,11 @@
   .cwrap { flex: 1; min-height: 0; position: relative; overflow: hidden; }
   .chart { position: absolute; inset: 0; }
   .subc { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; }
+  .sax { position: absolute; right: 0; top: 0; z-index: 4; pointer-events: none; }
   .sdiv { position: absolute; left: 0; right: 0; height: 7px; z-index: 5; cursor: row-resize; touch-action: none; background: transparent; }
   .sdiv::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; height: 1px; background: var(--line); }
   .sdiv:hover::after { background: var(--accent); height: 2px; top: 2px; }
-  .ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; touch-action: none; }
+  .ov { position: absolute; inset: 0; width: 100%; height: auto; pointer-events: none; z-index: 3; touch-action: none; }
   .ctag { position: absolute; z-index: 6; pointer-events: none; font-size: 11px; line-height: 1.3; padding: 2px 6px; border-radius: 4px; white-space: nowrap; background: var(--panel, #222); color: var(--fg); border: 1px solid var(--line); transform: translateY(-50%); }
   .ctag .u { color: var(--up); } .ctag .d { color: var(--down); }
   .legend { position: absolute; left: 8px; top: 6px; z-index: 5; font-size: 12px; color: var(--muted);
@@ -180,7 +181,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=58">
+<link rel="stylesheet" href="side.css?v=59">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -228,7 +229,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-14)">V058</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-14)">V059</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -248,9 +249,9 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=58"><\/script>');</script>
-<script src="vendor/junobot.js?v=58"></script>
-<script src="indicators.js?v=58"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=59"><\/script>');</script>
+<script src="vendor/junobot.js?v=59"></script>
+<script src="indicators.js?v=59"></script>
 <script>
 (function () {
   'use strict';
@@ -304,7 +305,8 @@ if (!window.ResizeObserver) {
   }
   // 차트 모양 설정 (캔들 색, 격자, 배경 등). 비어 있는 색은 테마 기본색을 쓴다.
   var CC_DEF = { body: { on: true, up: '', dn: '' }, border: { on: false, up: '', dn: '' }, wick: { on: true, up: '', dn: '' }, hollow: false,
-    gridV: true, gridH: true, gridCol: '', bg: '', cross: true, vol: true, pline: true };
+    gridV: true, gridH: true, gridCol: '', bg: '', cross: true, vol: true, pline: true,
+    sGridV: true, sGridH: true, sGridCol: '', sBg: '' };
   function chartCfg() {
     var c = state.chart || {}, o = {};
     Object.keys(CC_DEF).forEach(function (k) {
@@ -1164,10 +1166,10 @@ if (!window.ResizeObserver) {
   };
   Panel.prototype.applySub = function () {
     if (!this.subChart) return;
-    var c = chartCfg(), line = c.gridCol || css('--line');
+    var c = chartCfg(), line = c.sGridCol || css('--line');
     this.subChart.applyOptions({
-      layout: { background: { color: c.bg || css('--bg') }, textColor: css('--muted') },
-      grid: { vertLines: { visible: !!c.gridV, color: line }, horzLines: { visible: false, color: line } },
+      layout: { background: { color: c.sBg || css('--bg') }, textColor: css('--muted') },
+      grid: { vertLines: { visible: !!c.sGridV, color: line }, horzLines: { visible: !!c.sGridH, color: line } },
       rightPriceScale: { borderColor: css('--line') }, timeScale: { borderColor: css('--line') },
       crosshair: { mode: c.cross ? LightweightCharts.CrosshairMode.Normal : LightweightCharts.CrosshairMode.Hidden }
     });
@@ -1184,7 +1186,8 @@ if (!window.ResizeObserver) {
       return;
     }
     if (this.subChart) return;
-    this.subDiv = el('div', 'subc'); this.sdiv = el('div', 'sdiv'); this.sdiv.title = '끌어서 지표 칸 크기 조절';
+    this.subDiv = el('div', 'subc'); this.sax = el('canvas', 'sax'); this.subDiv.appendChild(this.sax);
+    this.sdiv = el('div', 'sdiv'); this.sdiv.title = '끌어서 지표 칸 크기 조절';
     this.wrap.insertBefore(this.subDiv, this.ov); this.wrap.insertBefore(this.sdiv, this.ov);
     var sc = this.subChart = LightweightCharts.createChart(this.subDiv, {
       autoSize: true,
@@ -1370,7 +1373,32 @@ if (!window.ResizeObserver) {
       if (spans[gi]) spans[gi].innerHTML = vals.join(' ');
     });
   };
+  // 하단 칸 가격 눈금 (지표마다 자기 칸의 위 · 가운데 · 아래 값)
+  Panel.prototype.drawSubAxis = function () {
+    var sc = this.subChart, cv = this.sax; if (!sc || !cv) return;
+    var ps = sc.paneSize(), W = 72, H = ps.height, dpr = window.devicePixelRatio || 1;
+    var subs = this.indS.filter(function (g) { return g.lines.length && g.lines[0].isD && g.lines[0].ch; });
+    var sig = [H, dpr, this.indVer, this.data.length].concat(subs.map(function (g) {
+      var s = g.lines[0].series; return Math.round((s.coordinateToPrice(0) || 0) * 100) + ':' + Math.round((s.coordinateToPrice(H) || 0) * 100);
+    })).join('|');
+    if (sig === this.saxSig) return; this.saxSig = sig;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.font = '11px sans-serif'; ctx.fillStyle = css('--muted'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    var n = subs.length, k;
+    subs.forEach(function (g, i) {
+      var s = g.lines[0].series, y0 = (i / n + 0.06) * H, y1 = ((i + 1) / n - 0.06) * H;
+      if (y1 - y0 < 30) y1 = y0 + 30;
+      for (k = 0; k < 3; k++) {
+        var y = y0 + (y1 - y0) * k / 2, v = s.coordinateToPrice(y);
+        if (v == null || !isFinite(v)) continue;
+        var t = Math.abs(v) >= 1000 ? Math.round(v) + '' : Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2);
+        ctx.fillText(t, W - 6, Math.min(H - 6, Math.max(7, y)));
+      }
+    });
+  };
   Panel.prototype.tick = function () {
+    if (this.subChart) this.drawSubAxis();
     if (this.indDirty && Date.now() - this.indAt > 250) this.recompute();
     this.maybeDraw();
   };
@@ -2559,39 +2587,39 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=58"><\/script>'],
-  [1, '<script src="watch.js?v=58"><\/script>'],
-  [0, '<script src="book.js?v=58"><\/script>'],
-  [0, '<script src="screener.js?v=58"><\/script>'],
-  [1, '<script src="quotes.js?v=58"><\/script>'],
-  [1, '<script src="alerts.js?v=58"><\/script>'],
-  [1, '<script src="touch.js?v=58"><\/script>'],
-  [1, '<script src="anomaly.js?v=58"><\/script>'],
-  [0, '<script src="tree.js?v=58"><\/script>'],
-  [0, '<script src="layers.js?v=58"><\/script>'],
-  [1, '<script src="sync.js?v=58"><\/script>'],
-  [0, '<script src="custom.js?v=58"><\/script>'],
-  [0, '<script src="settings.js?v=58"><\/script>'],
-  [0, '<script src="news.js?v=58"><\/script>'],
-  [0, '<script src="econ.js?v=58"><\/script>'],
-  [0, '<script src="bottrades.js?v=58"><\/script>'],
-  [1, '<script src="insight.js?v=58"><\/script>'],
-  [1, '<script src="briefing.js?v=58"><\/script>'],
-  [1, '<script src="sectors.js?v=58"><\/script>'],
-  [1, '<script src="fear.js?v=58"><\/script>'],
-  [1, '<script src="dominance.js?v=58"><\/script>'],
-  [1, '<script src="liq.js?v=58"><\/script>'],
-  [0, '<script src="lev.js?v=58"><\/script>'],
-  [0, '<script src="lab.js?v=58"><\/script>'],
-  [1, '<script src="tf.js?v=58"><\/script>'],
-  [1, '<script src="whale.js?v=58"><\/script>'],
-  [1, '<script src="bookassist.js?v=58"><\/script>'],
-  [0, '<script src="journal.js?v=58"><\/script>'],
-  [0, '<script src="okx.js?v=58"><\/script>'],
-  [0, '<script src="links.js?v=58"><\/script>'],
-  [0, '<script src="bar.js?v=58"><\/script>']
+  [1, '<script src="side.js?v=59"><\/script>'],
+  [1, '<script src="watch.js?v=59"><\/script>'],
+  [0, '<script src="book.js?v=59"><\/script>'],
+  [0, '<script src="screener.js?v=59"><\/script>'],
+  [1, '<script src="quotes.js?v=59"><\/script>'],
+  [1, '<script src="alerts.js?v=59"><\/script>'],
+  [1, '<script src="touch.js?v=59"><\/script>'],
+  [1, '<script src="anomaly.js?v=59"><\/script>'],
+  [0, '<script src="tree.js?v=59"><\/script>'],
+  [0, '<script src="layers.js?v=59"><\/script>'],
+  [1, '<script src="sync.js?v=59"><\/script>'],
+  [0, '<script src="custom.js?v=59"><\/script>'],
+  [0, '<script src="settings.js?v=59"><\/script>'],
+  [0, '<script src="news.js?v=59"><\/script>'],
+  [0, '<script src="econ.js?v=59"><\/script>'],
+  [0, '<script src="bottrades.js?v=59"><\/script>'],
+  [1, '<script src="insight.js?v=59"><\/script>'],
+  [1, '<script src="briefing.js?v=59"><\/script>'],
+  [1, '<script src="sectors.js?v=59"><\/script>'],
+  [1, '<script src="fear.js?v=59"><\/script>'],
+  [1, '<script src="dominance.js?v=59"><\/script>'],
+  [1, '<script src="liq.js?v=59"><\/script>'],
+  [0, '<script src="lev.js?v=59"><\/script>'],
+  [0, '<script src="lab.js?v=59"><\/script>'],
+  [1, '<script src="tf.js?v=59"><\/script>'],
+  [1, '<script src="whale.js?v=59"><\/script>'],
+  [1, '<script src="bookassist.js?v=59"><\/script>'],
+  [0, '<script src="journal.js?v=59"><\/script>'],
+  [0, '<script src="okx.js?v=59"><\/script>'],
+  [0, '<script src="links.js?v=59"><\/script>'],
+  [0, '<script src="bar.js?v=59"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=58"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=59"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동

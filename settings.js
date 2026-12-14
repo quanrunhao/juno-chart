@@ -295,6 +295,12 @@
           b.appendChild(sect('배경'));
           var bgOn = chk('배경색 직접 고르기', !!c.bg, function (v) { set(function (x) { x.bg = v ? (bgIn.value) : ''; }); }); var bgIn = col(c.bg || bg, function (v) { set(function (x) { x.bg = v; }); bgOn.input.checked = true; });
           var br = el('div', 'sdr sdline'); bgOn.row.classList.add('grow'); br.appendChild(bgOn.row); br.appendChild(bgIn); b.appendChild(br);
+          b.appendChild(sect('하단 지표 칸 (RSI, MACD 등)'));
+          b.appendChild(chk('세로 격자선', c.sGridV !== false, function (v) { set(function (x) { x.sGridV = v; }); }).row);
+          b.appendChild(chk('가로 격자선', c.sGridH !== false, function (v) { set(function (x) { x.sGridH = v; }); }).row);
+          b.appendChild(row(['격자 색', col(c.sGridCol || line, function (v) { set(function (x) { x.sGridCol = v; }); })], 'sdspace'));
+          var sbOn = chk('배경색 직접 고르기', !!c.sBg, function (v) { set(function (x) { x.sBg = v ? (sbIn.value) : ''; }); }); var sbIn = col(c.sBg || bg, function (v) { set(function (x) { x.sBg = v; }); sbOn.input.checked = true; });
+          var sr = el('div', 'sdr sdline'); sbOn.row.classList.add('grow'); sr.appendChild(sbOn.row); sr.appendChild(sbIn); b.appendChild(sr);
           b.appendChild(sect('표시'));
           b.appendChild(chk('십자선', c.cross, function (v) { set(function (x) { x.cross = v; }); }).row);
           b.appendChild(chk('거래량', c.vol, function (v) { set(function (x) { x.vol = v; }); }).row);
