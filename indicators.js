@@ -725,7 +725,7 @@
 
   // ---------- ICT: FVG(공정가치 갭) · OB(오더블록) 박스 ----------
   function ictBoxes(ind, d) {
-    var p = ind.p, n = d.c.length, out = [], i, j, k;
+    var p = ind.p, n = d.c.length, out = [], fv = [], i, j;
     var fvgMin = (p.fvgPct || 0) / 100, gapMin = (p.gapPct || 0) / 100, obMin = (p.obPct || 0) / 100;
     var BULL = '#26a69a', BEAR = '#ef5350';
     // 메워진 봉 찾기: kind 'f'는 갭을 완전히 지나갈 때, 'o'는 종가가 박스를 반대로 뚫을 때
@@ -736,17 +736,18 @@
       }
       return null;
     }
+    // 끝난 박스는 끝난 봉까지, 살아있는 박스는 가장 최근 봉까지
     function push(i0, lo, hi, bull, kind, label) {
-      var e = endOf(i0 + (kind === 'f' ? 2 : 2), lo, hi, bull, kind);
+      var e = endOf(i0 + 2, lo, hi, bull, kind);
       if (e != null && p.hide) return;
-      out.push({ i0: i0, i1: e, lo: lo, hi: hi, color: bull ? BULL : BEAR, label: (bull ? '상승 ' : '하락 ') + label });
+      out.push({ i0: i0, i1: e == null ? n - 1 : e, lo: lo, hi: hi, color: bull ? BULL : BEAR, label: (bull ? '상승 ' : '하락 ') + label });
     }
     for (i = 1; i < n; i++) {
       if (p.fvg && i >= 2) {
         var mid = i - 1, len = (d.h[mid] - d.l[mid]) / d.l[mid];
         if (len >= fvgMin) {
-          if (d.l[i] > d.h[i - 2] && (d.l[i] - d.h[i - 2]) / d.h[i - 2] >= gapMin) push(mid, d.h[i - 2], d.l[i], true, 'f', 'FVG');
-          else if (d.h[i] < d.l[i - 2] && (d.l[i - 2] - d.h[i]) / d.h[i] >= gapMin) push(mid, d.h[i], d.l[i - 2], false, 'f', 'FVG');
+          if (d.l[i] > d.h[i - 2] && (d.l[i] - d.h[i - 2]) / d.h[i - 2] >= gapMin) fv.push({ i0: mid, lo: d.h[i - 2], hi: d.l[i], bull: true });
+          else if (d.h[i] < d.l[i - 2] && (d.l[i - 2] - d.h[i]) / d.h[i] >= gapMin) fv.push({ i0: mid, lo: d.h[i], hi: d.l[i - 2], bull: false });
         }
       }
       if (p.ob) {
@@ -758,11 +759,26 @@
         }
       }
     }
+    // 짧은 시간 안에 같은 구간에 FVG가 여러 개면 하나(LV)로 묶는다: 첫 FVG부터 마지막 FVG 끝까지
+    var lvB = p.lvBars || 0, tol = (p.lvGap || 0) / 100, groups = [], g;
+    fv.forEach(function (f) {
+      g = null; for (var gi = groups.length - 1; gi >= 0; gi--) if (groups[gi].bull === f.bull) { g = groups[gi]; break; }
+      var ok = false, ge;
+      if (lvB > 0 && g && g.bull === f.bull && f.i0 - g.last <= lvB && f.lo <= g.hi * (1 + tol) && f.hi >= g.lo * (1 - tol)) {
+        ge = endOf(g.last + 2, g.lo, g.hi, g.bull, 'f'); ok = ge == null || ge >= f.i0;   // 앞 FVG가 이미 메워졌으면 묶지 않음
+      }
+      if (ok) {
+        g.lo = Math.min(g.lo, f.lo); g.hi = Math.max(g.hi, f.hi); g.last = f.i0; g.cnt++;
+      } else groups.push({ i0: f.i0, lo: f.lo, hi: f.hi, bull: f.bull, last: f.i0, cnt: 1 });
+    });
+    groups.forEach(function (g) { push(g.i0, g.lo, g.hi, g.bull, 'f', g.cnt > 1 ? 'LV' : 'FVG'); });
+    out.sort(function (a, b) { return a.i0 - b.i0; });
     return out.slice(-(p.max || 20));
   }
   defs.ictfo = { label: 'ICT 박스 (FVG · 오더블록)', group: 'overlay', color: '#26a69a',
     params: [P('fvg', 'FVG 표시', 0, 1, 1, 1), P('fvgPct', 'FVG: 가운데 봉 길이 최소 (%)', 0, 50, 0.1, 1), P('gapPct', 'FVG: 갭 크기 최소 (%)', 0, 50, 0.05, 0),
       P('ob', '오더블록(OB) 표시', 0, 1, 1, 1), P('obPct', 'OB: 급등락 봉 몸통 최소 (%)', 0, 50, 0.1, 1),
+      P('lvBars', 'LV 묶기: FVG 사이 최대 간격 (봉, 0이면 끔)', 0, 200, 1, 10), P('lvGap', 'LV 묶기: 구간이 떨어져도 묶을 허용폭 (%)', 0, 10, 0.05, 1),
       P('hide', '메워진(무효된) 박스 숨기기', 0, 1, 1, 1), P('max', '최대 표시 개수', 1, 200, 1, 20)],
     name: function (i) { return 'ICT ' + (i.p.fvg ? 'FVG ' + i.p.fvgPct + '%' : '') + (i.p.ob ? ' OB ' + i.p.obPct + '%' : ''); },
     lines: function () { return []; },
