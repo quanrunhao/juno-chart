@@ -407,6 +407,33 @@
     });
   }
 
+  // ---------- 장세 비율 (Juno Bot 원 그래프를 시간순으로) ----------
+  var RG_KEYS = ['panicSell', 'downOne', 'down', 'range', 'up', 'upOne', 'panicBuy'], RG_NAME = { panicSell: '패닉셀', downOne: '하락 원웨이', down: '하락장', range: '횡보장', up: '상승장', upOne: '상승 원웨이', panicBuy: '패닉바이' }, rgCache = {};
+  function regime(d) {                       // 엔진 계산은 무거워서(1700봉 ≈ 60ms) 같은 데이터면 4초 동안 재사용
+    var B = window.JunoBot, n = d.c.length; if (!B || !B.analyse || n < 60) return null;
+    var key = d.sym + '|' + d.tf + '|' + n + '|' + d.t[0], c = rgCache[key], now = Date.now();
+    if (c && now - c.at < 4000) return c.r;
+    var r = null; try { r = B.analyse({ t: d.t, o: d.o, h: d.h, l: d.l, c: d.c, v: d.v }, B.defaults()); } catch (e) { r = null; }
+    rgCache = {}; rgCache[key] = { at: now, r: r }; return r;
+  }
+  function rgStack(d, k) {                   // k번째까지 누적한 비율(%) — 아래부터 쌓아 올리면 원 그래프를 펼친 모양
+    return memo(d, 'rgs', function () {
+      var r = regime(d), n = d.c.length, out = [], i, j, s; for (j = 0; j <= RG_KEYS.length; j++) out.push(nul(n));
+      if (!r) return out;
+      for (i = 0; i < n; i++) { s = 0; out[0][i] = 0; for (j = 0; j < RG_KEYS.length; j++) { var w = r.W[RG_KEYS[j]][i]; s += (w > 0 ? w : 0) * 100; out[j + 1][i] = s; } }
+      return out;
+    })[k];
+  }
+  function rgShare(d, key) { var r = regime(d), n = d.c.length, o = nul(n); if (!r) return o; for (var i = 0; i < n; i++) { var w = r.W[key][i]; o[i] = w > 0 ? w * 100 : 0; } return o; }
+  function rgTop(d) {                         // 가장 큰 조각(지금 장세)의 비율과 그 색
+    return memo(d, 'rgt', function () {
+      var r = regime(d), n = d.c.length, v = nul(n), c = nul(n), B = window.JunoBot; if (!r) return { v: v, c: c };
+      for (var i = 0; i < n; i++) { var best = null, bw = 0; for (var j = 0; j < RG_KEYS.length; j++) { var w = r.W[RG_KEYS[j]][i]; if (w > bw) { bw = w; best = RG_KEYS[j]; } } if (best) { v[i] = bw * 100; c[i] = B.LABELS[best].color; } }
+      return { v: v, c: c };
+    });
+  }
+  function rgColor(k) { var B = window.JunoBot; return B && B.LABELS && B.LABELS[k] ? B.LABELS[k].color : '#888'; }
+
   // ---------- 정의 ----------
   var UP = '#26a69a', DN = '#ef5350';
   function P(k, l, min, max, step, def) { return { k: k, l: l, min: min, max: max, step: step, def: def }; }
@@ -492,6 +519,15 @@
         });
         return out;
       } },
+    regime: { label: '장세 비율 (주노봇 원 그래프)', group: 'sub', range: [0, 100], levels: [50], color: '#ff7a59', params: [P('mode', '보기(0 쌓기,1 주도 장세 막대,2 7개 선)', 0, 2, 1, 0)],
+      name: function (i) { return '장세 비율 ' + ['(쌓기)', '(주도 장세)', '(선)'][i.p.mode || 0]; },
+      lines: function (i) {
+        var m = i.p.mode || 0, out = [], k;
+        if (m === 1) return [{ color: '#ff7a59', kind: 'hist', calc: function (d) { return rgTop(d); } }];
+        if (m === 2) { RG_KEYS.forEach(function (key) { out.push({ color: rgColor(key), calc: function (d) { return rgShare(d, key); } }); }); return out; }
+        for (k = 0; k <= RG_KEYS.length; k++) (function (kk) { out.push({ color: kk ? rgColor(RG_KEYS[kk - 1]) : '#555b6b', calc: function (d) { return rgStack(d, kk); } }); })(k);
+        return out;
+      } },
     rsi: { label: 'RSI', group: 'sub', color: '#9c27b0', params: [P('len', '기간', 2, 200, 1, 14)], levels: [30, 70], range: [0, 100],
       name: function (i) { return 'RSI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return rsi(d.c, p.len); } }]; } },
     macd: { label: 'MACD', group: 'sub', params: [P('f', '단기', 1, 200, 1, 12), P('s', '장기', 2, 400, 1, 26), P('g', '시그널', 1, 100, 1, 9)], levels: [0],
@@ -512,7 +548,7 @@
     obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
     zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
@@ -523,6 +559,8 @@
   defs.athbase.fills = function (i) { return i.p.one ? [] : AB_COL.slice(0, 4).map(function (c, k) { return { a: k * 2, b: k * 2 + 1, name: ['초록(5분)', '주황(15분)', '파랑(1시간)', '보라(4시간)'][k] + ' 채우기', color: c, alpha: 0.12 }; }); };
   defs.athbase.params.forEach(function (q) { if (q.k === 'smo') q.l = '부드럽게 보기 (계단을 이어 줌, 선이 한 봉 늦게 따라옴)'; if (q.k === 'sig') q.l = '정배열/역배열 전환 표시'; if (q.k === 'wh') q.l = '고래(거래량 폭증) 표시'; });
   defs.vwb.names = function (i) { return i.p.mode === 1 ? ['단일 밴드'] : i.p.mode === 2 ? ['추세선'] : ['상단', '하단', '추세선']; };
+  defs.regime.names = function (i) { var m = i.p.mode || 0; return m === 1 ? ['주도 장세 비율'] : m === 2 ? RG_KEYS.map(function (k) { return RG_NAME[k]; }) : ['바닥'].concat(RG_KEYS.map(function (k) { return RG_NAME[k] + ' (누적)'; })); };
+  defs.regime.fills = function (i) { if ((i.p.mode || 0) !== 0) return []; return RG_KEYS.map(function (k, j) { return { a: j, b: j + 1, name: RG_NAME[k], color: rgColor(k), alpha: 0.6 }; }); };
   defs.bb.fills = [{ a: 0, b: 2, name: '밴드 채우기', color: '#2196f3', alpha: 0.1 }];
   defs.donchian.fills = [{ a: 0, b: 2, name: '채널 채우기', color: '#03a9f4', alpha: 0.08 }];
   defs.ichimoku.fills = [{ a: 2, b: 3, name: '구름', color: UP, color2: DN, alpha: 0.15, two: true }];
