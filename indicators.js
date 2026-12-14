@@ -801,6 +801,56 @@
       }
       return out;
     } };
+  // ---------- FBRSI (피보나치 밴드 + RSI 필터 신호): 트레이딩뷰 'FIB Band Signals with RSI Filter' 스크립트를 옮긴 것 ----------
+  var FB_R = [0.236, 0.382, 0.5, 0.618, 0.764, 1];
+  var FB_UC = ['#ffe6f2', '#ff80bd', '#ff1a88', '#b30056', '#4d0025', '#ff0000'], FB_LC = ['#e6fffa', '#80ffe5', '#1affd1', '#00b38f', '#004d3d', '#00c853'];
+  function fbCalc(d, p) {
+    return memo(d, 'fb' + p.len + '_' + p.mult, function () {
+      var n = d.c.length, src = new Array(n), i;
+      for (i = 0; i < n; i++) src[i] = (d.h[i] + d.l[i] + d.c[i]) / 3;
+      var basis = null, vw = new Array(n), sv = 0, scv = 0, sd = stdevA(src, p.len), out = { b: nul(n), u: [], l: [] }, k;
+      for (i = 0; i < n; i++) { sv += d.v[i]; scv += src[i] * d.v[i]; if (i >= p.len) { sv -= d.v[i - p.len]; scv -= src[i - p.len] * d.v[i - p.len]; } vw[i] = i >= p.len - 1 && sv > 0 ? scv / sv : null; }
+      out.b = vw;
+      for (k = 0; k < 6; k++) { out.u.push(nul(n)); out.l.push(nul(n)); }
+      for (i = 0; i < n; i++) if (vw[i] != null && sd[i] != null) for (k = 0; k < 6; k++) { out.u[k][i] = vw[i] + FB_R[k] * p.mult * sd[i]; out.l[k][i] = vw[i] - FB_R[k] * p.mult * sd[i]; }
+      return out;
+    });
+  }
+  defs.fbrsi = { label: 'FBRSI (피보나치 밴드 + RSI 신호)', group: 'overlay', color: '#ff1a88',
+    params: [P('len', '밴드 기간', 1, 1000, 1, 200), P('mult', '밴드 배수', 0.001, 50, 0.1, 3), P('rsiLen', 'RSI 기간', 2, 100, 1, 14), P('rsiHigh', 'RSI 높음 (이 값보다 크면 매도 신호 후보)', 1, 99, 1, 60), P('rsiLow', 'RSI 낮음 (이 값보다 작으면 매수 신호 후보)', 1, 99, 1, 32), P('sig', '신호 화살표 표시', 0, 1, 1, 1)],
+    name: function (i) { return 'FBRSI ' + i.p.len + ' ' + i.p.mult; },
+    lines: function (i) {
+      var p = i.p, o = [{ color: '#9aa4b2', w: 2, calc: function (d) { return fbCalc(d, p).b; } }], k;
+      for (k = 0; k < 6; k++) (function (k) { o.push({ color: FB_UC[k], w: k === 5 ? 2 : 1, calc: function (d) { return fbCalc(d, p).u[k]; } }); })(k);
+      for (k = 0; k < 6; k++) (function (k) { o.push({ color: FB_LC[k], w: k === 5 ? 2 : 1, calc: function (d) { return fbCalc(d, p).l[k]; } }); })(k);
+      return o;
+    },
+    markers: function (ind, d) {
+      var p = ind.p, out = [], n = d.c.length; if (!p.sig || n < 2) return out;
+      var f = fbCalc(d, p), r = rsi(d.c, p.rsiLen), c = d.c, i, k;
+      var UP = ['#ccffcc', '#ccffcc', '#66ff66'], LOW = ['#ccffcc', '#ccffcc', '#66ff66', '#00ff00', '#009900', '#00ff00'];
+      function over(x, i) { return x[i] != null && x[i - 1] != null && c[i] > x[i] && c[i - 1] <= x[i - 1]; }
+      function under(x, i) { return x[i] != null && x[i - 1] != null && c[i] < x[i] && c[i - 1] >= x[i - 1]; }
+      function dn(i, col) { out.push({ i: i, pos: 'above', shape: 'arrowDown', color: col, text: '' }); }
+      function up(i, col) { out.push({ i: i, pos: 'below', shape: 'arrowUp', color: col, text: '' }); }
+      for (i = 1; i < n; i++) {
+        if (r[i] == null) continue;
+        var buy = r[i] < p.rsiLow, sell = r[i] > p.rsiHigh;
+        if (sell) { if (over(f.u[5], i)) dn(i, '#ff0000'); if (over(f.u[4], i)) dn(i, '#99003d'); if (over(f.u[3], i)) dn(i, '#ff0066'); }
+        if (buy) {
+          if (under(f.u[2], i)) up(i, '#66ff66'); if (under(f.u[1], i)) up(i, '#ccffcc'); if (under(f.u[0], i)) up(i, '#ccffcc');
+          if (under(f.b, i)) up(i, '#ffffff');
+          for (k = 0; k < 6; k++) if (under(f.l[k], i)) up(i, LOW[k]);
+        }
+      }
+      return out;
+    } };
+  defs.fbrsi.fills = (function () {
+    var o = [], k, al = [0.05, 0.15, 0.05, 0.15, 0.1], c1 = '#ff3399', c2 = '#ffcc00', l1 = '#00ffff', l2 = '#00cc66';
+    for (k = 0; k < 5; k++) o.push({ a: 1 + k, b: 2 + k, name: '위 ' + (k + 1) + ' 채우기', color: k % 2 ? c2 : c1, alpha: al[k] });
+    for (k = 0; k < 5; k++) o.push({ a: 7 + k, b: 8 + k, name: '아래 ' + (k + 1) + ' 채우기', color: k % 2 ? l2 : l1, alpha: [0.1, 0.15, 0.1, 0.15, 0.1][k] });
+    return o;
+  })();
   defs.ictfo = { label: 'ICT 박스 (FVG · 오더블록)', group: 'overlay', color: '#26a69a',
     params: [P('fvg', 'FVG 표시', 0, 1, 1, 1), P('fvgPct', 'FVG: 가운데 봉 길이 최소 (%)', 0, 50, 0.1, 1), P('gapPct', 'FVG: 갭 크기 최소 (%)', 0, 50, 0.05, 0),
       P('ob', '오더블록(OB) 표시', 0, 1, 1, 1), P('obPct', 'OB: 급등락 봉 몸통 최소 (%)', 0, 50, 0.1, 1),
@@ -809,13 +859,14 @@
     name: function (i) { return 'ICT ' + (i.p.fvg ? 'FVG ' + i.p.fvgPct + '%' : '') + (i.p.ob ? ' OB ' + i.p.obPct + '%' : ''); },
     lines: function () { return []; },
     boxes: ictBoxes };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'ictfo', 'liqmark', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'fbrsi', 'ictfo', 'liqmark', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
     zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'] };
   Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
   defs.obv.names = function (i) { var n = ['OBV']; if (i.p.m20) n.push('이평 20'); if (i.p.m200) n.push('이평 200'); return n; };
   defs.hullband.names = ['빠른선', '비교선(몇 봉 전)'];
+  defs.fbrsi.names = ['중심(VWMA)', '위 0.236', '위 0.382', '위 0.5', '위 0.618', '위 0.764', '위 1', '아래 0.236', '아래 0.382', '아래 0.5', '아래 0.618', '아래 0.764', '아래 1'];
   defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
   defs.athbase.names = function (i) { return i.p.one ? ['초록 중심', '주황 중심', '파랑 중심', '보라 중심'].concat(i.p.wc == null || i.p.wc ? ['흰 중심'] : []) : ['초록 위', '초록 아래', '주황 위', '주황 아래', '파랑 위', '파랑 아래', '보라 위', '보라 아래'].concat(i.p.wc == null || i.p.wc ? ['흰 위', '흰 아래'] : []); };
   defs.athbase.fills = function (i) { return i.p.one ? [] : AB_COL.slice(0, 4).map(function (c, k) { return { a: k * 2, b: k * 2 + 1, name: ['초록(5분)', '주황(15분)', '파랑(1시간)', '보라(4시간)'][k] + ' 채우기', color: c, alpha: 0.12 }; }); };
