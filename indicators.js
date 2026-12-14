@@ -454,6 +454,73 @@
     ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = col; var tx = nm + (pc != null ? ' ' + pc + '%' : ''); ctx.strokeText(tx, cx, cy + R + 32); ctx.fillText(tx, cx, cy + R + 32);
     ctx.restore();
   }
+  // ---------- 1시간 RSI 과매도·과매수 말풍선 (어떤 분봉에서도 같은 1시간 RSI 기준) ----------
+  var R1 = {};   // 종목별 1시간봉 저장소 { bars:[{time,high,low,close}], at, busy, ep, epKey }
+  function r1Load(sym, full) {
+    var J = window.Juno, st = R1[sym] || (R1[sym] = { bars: [], at: 0, busy: false }); if (!J || !J.Api || st.busy) return;
+    st.busy = true;
+    var pages = full ? 4 : 1, got = [], end = null;
+    (function next(k) {
+      var url = J.REST + '/kline?category=linear&symbol=' + sym + '&interval=60&limit=' + (full ? 1000 : 200) + (end ? '&end=' + end : '');
+      J.Api.get(url, 0).then(function (j) {
+        if (j.retCode !== 0 || !j.result || !j.result.list || !j.result.list.length) throw new Error('x');
+        j.result.list.forEach(function (r) { got.push({ time: Math.floor(+r[0] / 1000), high: +r[2], low: +r[3], close: +r[4] }); });
+        end = +j.result.list[j.result.list.length - 1][0] - 1;
+        if (k + 1 < pages) next(k + 1); else done();
+      }).catch(function () { done(); });
+    })(0);
+    function done() {
+      var m = {}, i; st.bars.forEach(function (b) { m[b.time] = b; }); got.forEach(function (b) { m[b.time] = b; });
+      st.bars = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.time - b.time; });
+      st.at = Date.now(); st.busy = false; st.epKey = ''; st.full = st.full || full; if (J.Draw) J.Draw.ver++;
+    }
+  }
+  function r1Episodes(st, p, lastT, lastC) {   // 연속으로 기준을 넘은 시간들을 한 덩어리(에피소드)로 묶고, 가장 깊은 값을 대표로 쓴다
+    var key = [st.bars.length, st.at, lastT, lastC, p.len, p.lo, p.hi].join('|'); if (st.epKey === key) return st.ep;
+    var cl = st.bars.map(function (b) { return b.close; }), i, ep = [];
+    if (lastT != null && st.bars.length && lastT >= st.bars[st.bars.length - 1].time) cl[cl.length - 1] = lastC;   // 진행 중인 시간봉은 차트의 최신 종가로
+    var rs = rsi(cl, p.len), run = null;
+    function flush() { if (run) { ep.push({ ty: run.ty, t: st.bars[run.i].time, v: Math.round(run.v) }); run = null; } }
+    for (i = 0; i < rs.length; i++) {
+      var r = rs[i], ty = r == null ? null : r <= p.lo ? 'os' : r >= p.hi ? 'ob' : null;
+      if (!ty) { flush(); continue; }
+      if (run && run.ty !== ty) flush();
+      if (!run) run = { ty: ty, i: i, v: r }; else if (ty === 'os' ? r < run.v : r > run.v) { run.i = i; run.v = r; }
+    }
+    flush(); st.ep = ep; st.epKey = key; return ep;
+  }
+  function r1Draw(ctx, pl, ind, P) {
+    var p = { len: ind.p.len || 14, lo: ind.p.lo == null ? 20 : ind.p.lo, hi: ind.p.hi == null ? 80 : ind.p.hi }, sym = P.cfg.s, data = P.data, n = data ? data.length : 0; if (!n) return;
+    var st = R1[sym] || (R1[sym] = { bars: [], at: 0, busy: false });
+    if (!st.bars.length || (!st.full && !st.busy)) { r1Load(sym, true); if (!st.bars.length) return; }
+    else if (Date.now() - st.at > 30000) r1Load(sym, false);
+    var lastBar = st.bars[st.bars.length - 1], hourOfLast = Math.floor(data[n - 1].time / 3600) * 3600;
+    var eps = r1Episodes(st, p, hourOfLast === lastBar.time ? lastBar.time : null, data[n - 1].close), ivl = P.ivl(), placed = {}, out = [];
+    eps.forEach(function (e) {
+      var idx = -1, lo = 0, hi = n - 1, k;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (data[mid].time < e.t) lo = mid + 1; else hi = mid; }
+      if (ivl < 3600) { var best = -1; for (k = lo; k < n && data[k].time < e.t + 3600; k++) { if (best < 0 || (e.ty === 'os' ? data[k].low < data[best].low : data[k].high > data[best].high)) best = k; } idx = best; }
+      else { idx = data[lo] && data[lo].time === e.t ? lo : (lo > 0 && data[lo - 1].time <= e.t && e.t < data[lo - 1].time + ivl ? lo - 1 : -1); }
+      if (idx < 0) return;
+      var key = idx + e.ty, q = placed[key]; if (q) { if (e.ty === 'os' ? e.v < q.v : e.v > q.v) q.v = e.v; return; }
+      placed[key] = { idx: idx, ty: e.ty, v: e.v }; out.push(placed[key]);
+    });
+    ctx.save(); ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    out.forEach(function (o) {
+      var b = data[o.idx], x = P.timeToX(b.time); if (x == null || x < -70 || x > pl.w + 70) return;
+      var y = P.pToY(o.ty === 'os' ? b.low : b.high); if (y == null) return;
+      var txt = 'RSI ' + (o.ty === 'os' ? '과매도 ' : '과매수 ') + o.v, w = ctx.measureText(txt).width + 14, h = 20, gap = 7, col = o.ty === 'os' ? '#089981' : '#f23645';
+      var by = o.ty === 'os' ? y + gap : y - gap - h, bx = Math.max(2, Math.min(pl.w - w - 2, x - w / 2));
+      ctx.fillStyle = col; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, w, h, 6); else ctx.rect(bx, by, w, h);
+      ctx.fill();
+      ctx.beginPath();   // 말풍선 꼬리(캔들 쪽을 가리킴)
+      if (o.ty === 'os') { ctx.moveTo(x - 5, by); ctx.lineTo(x + 5, by); ctx.lineTo(x, by - 6); } else { ctx.moveTo(x - 5, by + h); ctx.lineTo(x + 5, by + h); ctx.lineTo(x, by + h + 6); }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, bx + w / 2, by + h / 2 + 0.5);
+    });
+    ctx.restore();
+  }
   function rgColor(k) { var B = window.JunoBot; return B && B.LABELS && B.LABELS[k] ? B.LABELS[k].color : '#888'; }
 
   // ---------- 정의 ----------
@@ -553,6 +620,9 @@
     regimepie: { label: '장세 원 그래프 (주노봇, 차트 위에 표시)', group: 'overlay', color: '#ff7a59', draw: rgPie,
       params: [P('size', '원 크기(px)', 50, 220, 2, 96), P('pos', '위치(0 오른쪽 위,1 왼쪽 위,2 오른쪽 아래,3 왼쪽 아래)', 0, 3, 1, 0), P('hover', '마우스 올린 봉의 장세 보기(1 켬,0 끔)', 0, 1, 1, 1)],
       name: function () { return '장세 원 그래프'; }, lines: function () { return []; } },
+    rsimark: { label: '1시간 RSI 과매도·과매수 말풍선 (모든 분봉 공통)', group: 'overlay', color: '#089981', draw: r1Draw,
+      params: [P('len', 'RSI 기간', 2, 100, 1, 14), P('lo', '과매도 기준(이하)', 1, 49, 1, 20), P('hi', '과매수 기준(이상)', 51, 99, 1, 80)],
+      name: function (i) { return '1시간 RSI 말풍선 ' + i.p.len + ' ' + i.p.lo + '/' + i.p.hi; }, lines: function () { return []; } },
     rsi: { label: 'RSI', group: 'sub', color: '#9c27b0', params: [P('len', '기간', 2, 200, 1, 14)], levels: [30, 70], range: [0, 100],
       name: function (i) { return 'RSI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return rsi(d.c, p.len); } }]; } },
     macd: { label: 'MACD', group: 'sub', params: [P('f', '단기', 1, 200, 1, 12), P('s', '장기', 2, 400, 1, 26), P('g', '시그널', 1, 100, 1, 9)], levels: [0],
@@ -573,7 +643,7 @@
     obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'regimepie', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
     zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
