@@ -713,14 +713,21 @@
       name: function (i) { return 'CCI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return cci(d, p.len); } }]; } },
     atr: { label: 'ATR (평균 변동폭)', group: 'sub', color: '#ff5722', params: [P('len', '기간', 1, 200, 1, 14)],
       name: function (i) { return 'ATR ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return atr(d, p.len); } }]; } },
-    obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
-      name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
+    obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [P('m20', '이평선 20 표시', 0, 1, 1, 1), P('m200', '이평선 200 표시', 0, 1, 1, 1)],
+      name: function () { return 'OBV'; },
+      lines: function (i) {
+        var o = [{ color: i.color, calc: obv }];
+        if (i.p.m20) o.push({ color: '#ffb300', calc: function (d) { return sma(obv(d), 20); } });
+        if (i.p.m200) o.push({ color: '#e040fb', calc: function (d) { return sma(obv(d), 200); } });
+        return o;
+      } }
   };
   var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
-    zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
+    zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'] };
   Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
+  defs.obv.names = function (i) { var n = ['OBV']; if (i.p.m20) n.push('이평 20'); if (i.p.m200) n.push('이평 200'); return n; };
   defs.hullband.names = ['빠른선', '비교선(몇 봉 전)'];
   defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
   defs.athbase.names = function (i) { return i.p.one ? ['초록 중심', '주황 중심', '파랑 중심', '보라 중심'].concat(i.p.wc == null || i.p.wc ? ['흰 중심'] : []) : ['초록 위', '초록 아래', '주황 위', '주황 아래', '파랑 위', '파랑 아래', '보라 위', '보라 아래'].concat(i.p.wc == null || i.p.wc ? ['흰 위', '흰 아래'] : []); };
