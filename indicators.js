@@ -722,6 +722,51 @@
         return o;
       } }
   };
+
+  // ---------- ICT: FVG(공정가치 갭) · OB(오더블록) 박스 ----------
+  function ictBoxes(ind, d) {
+    var p = ind.p, n = d.c.length, out = [], i, j, k;
+    var fvgMin = (p.fvgPct || 0) / 100, gapMin = (p.gapPct || 0) / 100, obMin = (p.obPct || 0) / 100;
+    var BULL = '#26a69a', BEAR = '#ef5350';
+    // 메워진 봉 찾기: kind 'f'는 갭을 완전히 지나갈 때, 'o'는 종가가 박스를 반대로 뚫을 때
+    function endOf(start, lo, hi, bull, kind) {
+      for (var q = start; q < n; q++) {
+        if (kind === 'f') { if (bull ? d.l[q] <= lo : d.h[q] >= hi) return q; }
+        else if (bull ? d.c[q] < lo : d.c[q] > hi) return q;
+      }
+      return null;
+    }
+    function push(i0, lo, hi, bull, kind, label) {
+      var e = endOf(i0 + (kind === 'f' ? 2 : 2), lo, hi, bull, kind);
+      if (e != null && p.hide) return;
+      out.push({ i0: i0, i1: e, lo: lo, hi: hi, color: bull ? BULL : BEAR, label: (bull ? '상승 ' : '하락 ') + label });
+    }
+    for (i = 1; i < n; i++) {
+      if (p.fvg && i >= 2) {
+        var mid = i - 1, len = (d.h[mid] - d.l[mid]) / d.l[mid];
+        if (len >= fvgMin) {
+          if (d.l[i] > d.h[i - 2] && (d.l[i] - d.h[i - 2]) / d.h[i - 2] >= gapMin) push(mid, d.h[i - 2], d.l[i], true, 'f', 'FVG');
+          else if (d.h[i] < d.l[i - 2] && (d.l[i - 2] - d.h[i]) / d.h[i] >= gapMin) push(mid, d.h[i], d.l[i - 2], false, 'f', 'FVG');
+        }
+      }
+      if (p.ob) {
+        j = i - 1;   // j: 오더블록 후보 봉, i: 급등락 봉
+        var body = Math.abs(d.c[i] - d.o[i]) / Math.min(d.c[i], d.o[i]);
+        if (body >= obMin) {
+          if (d.c[i] > d.o[i] && d.c[j] < d.o[j] && d.c[i] > d.h[j]) push(j, d.l[j], d.h[j], true, 'o', 'OB');
+          else if (d.c[i] < d.o[i] && d.c[j] > d.o[j] && d.c[i] < d.l[j]) push(j, d.l[j], d.h[j], false, 'o', 'OB');
+        }
+      }
+    }
+    return out.slice(-(p.max || 20));
+  }
+  defs.ictfo = { label: 'ICT 박스 (FVG · 오더블록)', group: 'overlay', color: '#26a69a',
+    params: [P('fvg', 'FVG 표시', 0, 1, 1, 1), P('fvgPct', 'FVG: 가운데 봉 길이 최소 (%)', 0, 50, 0.1, 1), P('gapPct', 'FVG: 갭 크기 최소 (%)', 0, 50, 0.05, 0),
+      P('ob', '오더블록(OB) 표시', 0, 1, 1, 1), P('obPct', 'OB: 급등락 봉 몸통 최소 (%)', 0, 50, 0.1, 1),
+      P('hide', '메워진(무효된) 박스 숨기기', 0, 1, 1, 1), P('max', '최대 표시 개수', 1, 200, 1, 20)],
+    name: function (i) { return 'ICT ' + (i.p.fvg ? 'FVG ' + i.p.fvgPct + '%' : '') + (i.p.ob ? ' OB ' + i.p.obPct + '%' : ''); },
+    lines: function () { return []; },
+    boxes: ictBoxes };
   var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
