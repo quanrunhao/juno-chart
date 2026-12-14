@@ -775,6 +775,32 @@
     out.sort(function (a, b) { return a.i0 - b.i0; });
     return out.slice(-(p.max || 20));
   }
+  // ---------- 큰 청산 표시: 주노 차트가 받아 둔 청산 기록(liq.js)을 봉마다 합쳐, 큰 것만 캔들에 표시 ----------
+  defs.liqmark = { label: '큰 청산 표시 (롱·숏 청산, 비트·이더만)', group: 'overlay', color: '#ef5350',
+    params: [P('minK', '표시할 최소 청산 금액 (천 달러, 비트 기준·이더는 0.4배)', 10, 100000, 10, 500), P('txt', '금액 글자 표시', 0, 1, 1, 1), P('long', '롱 청산 표시', 0, 1, 1, 1), P('short', '숏 청산 표시', 0, 1, 1, 1)],
+    name: function (i) { return '큰 청산 ' + (i.p.minK >= 1000 ? (i.p.minK / 1000) + 'M' : i.p.minK + 'K'); },
+    lines: function () { return []; },
+    markers: function (ind, d) {
+      var J = window.Juno, n = d.c.length, out = [];
+      if (!J || !J.liqEvents || !n) return out;
+      if (J.liqStart) J.liqStart();
+      var sym = d.sym; if (sym !== 'BTCUSDT' && sym !== 'ETHUSDT') return out;
+      var thr = ind.p.minK * 1000 * (sym === 'ETHUSDT' ? 0.4 : 1), ivl = n > 1 ? d.t[n - 1] - d.t[n - 2] : 3600, agg = {}, ev = J.liqEvents(), i, k, a;
+      for (k = 0; k < ev.length; k++) {
+        var e = ev[k]; if (e.s !== sym) continue;
+        var t = e.t / 1000; if (t < d.t[0]) continue;
+        var lo = 0, hi = n - 1; while (lo < hi) { var m = (lo + hi + 1) >> 1; if (d.t[m] <= t) lo = m; else hi = m - 1; }
+        if (t >= d.t[lo] + ivl) continue;   // 이 봉 구간 밖(차트에 없는 미래 등)
+        a = agg[lo] = agg[lo] || { L: 0, S: 0 }; a[e.side] += e.v;
+      }
+      function usd(v) { return v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.round(v / 1e3) + 'K'; }
+      for (i in agg) {
+        a = agg[i];
+        if (ind.p.long && a.L >= thr) out.push({ i: +i, pos: 'below', shape: 'circle', color: '#ef5350', text: ind.p.txt ? '롱청산 ' + usd(a.L) : '' });
+        if (ind.p.short && a.S >= thr) out.push({ i: +i, pos: 'above', shape: 'circle', color: '#26a69a', text: ind.p.txt ? '숏청산 ' + usd(a.S) : '' });
+      }
+      return out;
+    } };
   defs.ictfo = { label: 'ICT 박스 (FVG · 오더블록)', group: 'overlay', color: '#26a69a',
     params: [P('fvg', 'FVG 표시', 0, 1, 1, 1), P('fvgPct', 'FVG: 가운데 봉 길이 최소 (%)', 0, 50, 0.1, 1), P('gapPct', 'FVG: 갭 크기 최소 (%)', 0, 50, 0.05, 0),
       P('ob', '오더블록(OB) 표시', 0, 1, 1, 1), P('obPct', 'OB: 급등락 봉 몸통 최소 (%)', 0, 50, 0.1, 1),
@@ -783,7 +809,7 @@
     name: function (i) { return 'ICT ' + (i.p.fvg ? 'FVG ' + i.p.fvgPct + '%' : '') + (i.p.ob ? ' OB ' + i.p.obPct + '%' : ''); },
     lines: function () { return []; },
     boxes: ictBoxes };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'ictfo', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'ictfo', 'liqmark', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
     zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'] };

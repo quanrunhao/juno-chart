@@ -38,6 +38,7 @@
     w.onclose = function () { c.ws = null; if (c.ping) { clearInterval(c.ping); c.ping = null; } if (ST[k] === '연결됨') ST[k] = '끊김'; schedule(); c.retry = setTimeout(function () { connect(k); }, ST[k] === '연결 오류' ? 15000 : 3000); };
   }
   function start() { DESC.forEach(connect); }
+  J.liqStart = start; J.liqEvents = function () { return EV; };   // 차트 지표('큰 청산 표시')가 쓴다: 지표를 켜면 수집을 시작
   // 바이낸스가 연결은 됐는데 한참 아무것도 안 오고 다른 거래소는 계속 오면, 주소를 바꿔 다시 연결한다
   setInterval(function () {
     var c = CONN.N; if (!c || !c.ws || ST.N !== '연결됨' || GOT.N > 0 || !OPENAT.N || Date.now() - OPENAT.N < 240000 || GOT.B + GOT.O < 5) return;
