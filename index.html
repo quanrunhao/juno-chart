@@ -93,6 +93,10 @@
   @container (max-width: 560px) { .tfbtns { display: none; } .tfsel { display: block; } .psub { display: none; } }
   .cwrap { flex: 1; min-height: 0; position: relative; overflow: hidden; }
   .chart { position: absolute; inset: 0; }
+  .subc { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; }
+  .sdiv { position: absolute; left: 0; right: 0; height: 7px; z-index: 5; cursor: row-resize; touch-action: none; background: transparent; }
+  .sdiv::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; height: 1px; background: var(--line); }
+  .sdiv:hover::after { background: var(--accent); height: 2px; top: 2px; }
   .ov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; touch-action: none; }
   .ctag { position: absolute; z-index: 6; pointer-events: none; font-size: 11px; line-height: 1.3; padding: 2px 6px; border-radius: 4px; white-space: nowrap; background: var(--panel, #222); color: var(--fg); border: 1px solid var(--line); transform: translateY(-50%); }
   .ctag .u { color: var(--up); } .ctag .d { color: var(--down); }
@@ -578,7 +582,7 @@ if (!window.ResizeObserver) {
       var li = e.target.closest ? e.target.closest('.li') : null; if (!li || e.target.tagName === 'INPUT') return;
       var g = self.indS[+li.dataset.i]; if (g && window.Juno.SD) window.Juno.SD.openInd(self, g.ind);
     });
-    var vz = el('div', 'vz');
+    var vz = this.vzEl = el('div', 'vz');
     [['+', '세로로 확대', 0.8], ['−', '세로로 축소', 1.25], ['A', '가격 축 자동 맞춤', 0]].forEach(function (c) {
       var b = el('button', '', c[0]); b.type = 'button'; b.title = c[1];
       b.onclick = function () { self.zoomV(c[2]); }; vz.appendChild(b);
@@ -603,6 +607,7 @@ if (!window.ResizeObserver) {
       if (e.target !== self.ov && e.clientX < r.right - axW) self.freezeV();
     }, true);
     wrap.addEventListener('wheel', function (e) {
+      if (self.subDiv && (self.subDiv.contains(e.target) || e.target === self.sdiv)) return;
       var r = wrap.getBoundingClientRect(), axW = 70;
       try { axW = self.chart.priceScale('right').width() || 70; } catch (x) {}
       if (!e.shiftKey && e.clientX < r.right - axW) { self.freezeV(); return; }   // 차트 위 휠: 가로 줌만 (세로 자동 맞춤 끔)
@@ -620,7 +625,7 @@ if (!window.ResizeObserver) {
       autoSize: true,
       layout: { background: { color: css('--bg') }, textColor: css('--muted'), fontSize: 12 },
       grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
-      rightPriceScale: { borderColor: css('--line') },
+      rightPriceScale: { borderColor: css('--line'), minimumWidth: 72 },
       handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true, axisDoubleClickReset: true },
       timeScale: { borderColor: css('--line'), timeVisible: true, secondsVisible: false, rightOffset: 6,
         tickMarkFormatter: function (t, type) {
@@ -685,6 +690,7 @@ if (!window.ResizeObserver) {
       crosshair: { mode: c.cross ? LightweightCharts.CrosshairMode.Normal : LightweightCharts.CrosshairMode.Hidden }
     });
     this.volume.applyOptions({ visible: !!c.vol });
+    this.applySub();
   };
   Panel.prototype.applyTheme = function () {
     this.chart.applyOptions({
@@ -692,7 +698,7 @@ if (!window.ResizeObserver) {
       grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
       rightPriceScale: { borderColor: css('--line') }, timeScale: { borderColor: css('--line') }
     });
-    this.applyChart();
+    this.applyChart(); this.applySub();
     if (this.data.length) this.setVolume();
   };
 
@@ -1105,7 +1111,7 @@ if (!window.ResizeObserver) {
   Panel.prototype.destroy = function () {
     if (this.rp || this.rpPicking) this.rpEnd(true);
     if (this.unK) this.unK(); if (this.unT) this.unT();
-    this.gen++; this.ro.disconnect(); this.chart.remove(); this.root.remove();
+    this.gen++; this.ro.disconnect(); if (this.subChart) { try { this.subChart.remove(); } catch (e) {} } this.chart.remove(); this.root.remove();
   };
 
   // ----- indicators -----
@@ -1134,8 +1140,8 @@ if (!window.ResizeObserver) {
   function swapShape(panel, L, o, ind) {
     var sh = SHAPES[o.s]; if (!sh) return;
     var op = shapeOpts(L, o, ind), ns;
-    panel.chart.removeSeries(L.series);
-    ns = sh.t === 'A' ? panel.chart.addAreaSeries(op) : sh.t === 'H' ? panel.chart.addHistogramSeries(op) : panel.chart.addLineSeries(op);
+    var ch = L.ch || panel.chart; ch.removeSeries(L.series);
+    ns = sh.t === 'A' ? ch.addAreaSeries(op) : sh.t === 'H' ? ch.addHistogramSeries(op) : ch.addLineSeries(op);
     if (L.lv) L.lv.forEach(function (lv) { ns.createPriceLine({ price: lv, color: '#888a', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' }); });
     L.series = ns; L.kind = sh.t; L.brk = !!sh.brk; L.flat = sh.t === 'A' ? true : L.flat;
   }
@@ -1143,13 +1149,101 @@ if (!window.ResizeObserver) {
     var n = def && def.names; return typeof n === 'function' ? n(ind) : (n || null);
   }
   Panel.prototype.indOn = function (ind) { return !HideAll.ind && !!ind.vis && !(ind.hideTf && ind.hideTf.indexOf(this.cfg.tf) >= 0); };
+
+  // ----- 하단 지표 칸: 캔들 차트와 따로 있는 두 번째 차트 (시간축 · 십자선 동기화) -----
+  Panel.prototype.subH = function () {
+    var H = this.wrap.clientHeight || 0; if (!this.subChart || !H) return 0;
+    var r = this.cfg.subR || 0.3; r = Math.min(0.65, Math.max(0.1, r));
+    return Math.round(H * r);
+  };
+  Panel.prototype.layoutSub = function () {
+    var h = this.subH(), px = h + 'px';
+    this.chartDiv.style.bottom = px; this.ov.style.bottom = px;
+    if (this.vzEl) this.vzEl.style.bottom = (34 + h) + 'px';
+    if (this.subDiv) { this.subDiv.style.height = px; this.sdiv.style.bottom = (h - 3) + 'px'; }
+  };
+  Panel.prototype.applySub = function () {
+    if (!this.subChart) return;
+    var c = chartCfg(), line = c.gridCol || css('--line');
+    this.subChart.applyOptions({
+      layout: { background: { color: c.bg || css('--bg') }, textColor: css('--muted') },
+      grid: { vertLines: { visible: !!c.gridV, color: line }, horzLines: { visible: false, color: line } },
+      rightPriceScale: { borderColor: css('--line') }, timeScale: { borderColor: css('--line') },
+      crosshair: { mode: c.cross ? LightweightCharts.CrosshairMode.Normal : LightweightCharts.CrosshairMode.Hidden }
+    });
+  };
+  Panel.prototype.ensureSub = function (on) {
+    var self = this, mt = this.chart.timeScale();
+    if (!on) {
+      if (this.subChart) {
+        try { this.subChart.remove(); } catch (e) {}
+        this.subChart = null; this.subDiv.remove(); this.sdiv.remove(); this.subDiv = this.sdiv = null;
+        this.chart.applyOptions({ timeScale: { visible: true } });
+        this.layoutSub(); this.sizeOverlay();
+      }
+      return;
+    }
+    if (this.subChart) return;
+    this.subDiv = el('div', 'subc'); this.sdiv = el('div', 'sdiv'); this.sdiv.title = '끌어서 지표 칸 크기 조절';
+    this.wrap.insertBefore(this.subDiv, this.ov); this.wrap.insertBefore(this.sdiv, this.ov);
+    var sc = this.subChart = LightweightCharts.createChart(this.subDiv, {
+      autoSize: true,
+      layout: { background: { color: css('--bg') }, textColor: css('--muted'), fontSize: 12 },
+      rightPriceScale: { borderColor: css('--line'), minimumWidth: 72 },
+      handleScale: { axisPressedMouseMove: { time: true, price: false }, mouseWheel: true, pinch: true, axisDoubleClickReset: true },
+      timeScale: { borderColor: css('--line'), timeVisible: true, secondsVisible: false, rightOffset: 6,
+        tickMarkFormatter: function (t, type) {
+          var d = new Date(t * 1000);
+          if (type === 0) return String(d.getFullYear());
+          if (type === 1 || type === 2) return (d.getMonth() + 1) + '/' + d.getDate();
+          return p2(d.getHours()) + ':' + p2(d.getMinutes());
+        } },
+      localization: { timeFormatter: function (t) {
+        var d = new Date(t * 1000);
+        return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+      } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+    });
+    this.chart.applyOptions({ timeScale: { visible: false } });
+    this.applySub();
+    var busy = false;
+    function link(a, b) {
+      a.timeScale().subscribeVisibleLogicalRangeChange(function (r) {
+        if (busy || !r) return; busy = true;
+        try { b.timeScale().setVisibleLogicalRange(r); } catch (e) {}
+        busy = false;
+      });
+    }
+    link(this.chart, sc); link(sc, this.chart);
+    var r0 = mt.getVisibleLogicalRange(); if (r0) { try { sc.timeScale().setVisibleLogicalRange(r0); } catch (e) {} }
+    sc.subscribeCrosshairMove(function (p) {
+      self.setIndLegend(p && p.time ? p : null);
+      var last = self.data[self.data.length - 1];
+      if (!p || !p.time) return self.setLegend(last);
+      for (var i = self.data.length - 1; i >= 0; i--) if (self.data[i].time <= p.time) {
+        var d = self.data[i]; return self.setLegend({ open: d.open, high: d.high, low: d.low, close: d.close, volume: d.volume });
+      }
+    });
+    // 구분선 끌기
+    var drag = null;
+    function mv(e) {
+      if (!drag) return; var y = e.touches ? e.touches[0].clientY : e.clientY, H = self.wrap.clientHeight, r = self.wrap.getBoundingClientRect();
+      if (!H) return; self.cfg.subR = Math.min(0.65, Math.max(0.1, (r.bottom - y) / H)); self.layoutSub(); self.sizeOverlay();
+    }
+    function up() { if (!drag) return; drag = null; document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); document.removeEventListener('touchmove', mv); document.removeEventListener('touchend', up); saveState(); }
+    function dn(e) { e.preventDefault(); e.stopPropagation(); drag = 1; document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); document.addEventListener('touchmove', mv, { passive: false }); document.addEventListener('touchend', up); }
+    this.sdiv.addEventListener('mousedown', dn); this.sdiv.addEventListener('touchstart', dn, { passive: false });
+    this.subDiv.addEventListener('mouseleave', function () { self.setIndLegend(null); });
+    this.layoutSub(); this.sizeOverlay();
+  };
   Panel.prototype.rebuildInd = function () {
     var self = this, JI = window.JunoInd;
-    (this.indS || []).forEach(function (g) { g.lines.forEach(function (L) { self.chart.removeSeries(L.series); }); });
+    (this.indS || []).forEach(function (g) { g.lines.forEach(function (L) { try { (L.ch || self.chart).removeSeries(L.series); } catch (e) {} }); });
     this.indS = []; this._colKey = '';
     var subs = (this.cfg.ind || []).filter(function (i) { return self.indOn(i) && JI && JI.defs[i.type] && JI.defs[i.type].group === 'sub'; });
-    var bh = subs.length ? Math.min(0.17, 0.5 / subs.length) : 0, si = 0;
-    this.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 + subs.length * bh } });
+    var bh = subs.length ? 1 / subs.length : 0, si = 0;
+    this.ensureSub(subs.length > 0);
+    var SC = this.subChart;
     (this.cfg.ind || []).forEach(function (ind) {
       var g = { ind: ind, name: indName(ind), lines: [] }, p = ind.p, def = JI && JI.defs[ind.type];
       if (!def && ['ma', 'vwma', 'alligator'].indexOf(ind.type) < 0) { g.name = '(내 지표 불러오는 중 / 삭제됨)'; g.ind = ind; self.indS.push(g); return; }
@@ -1164,22 +1258,22 @@ if (!window.ResizeObserver) {
         if (sub) {
           sid = 'o' + ind.id;
           var idx = si++;
-          var top = 1 - 0.2 - (idx + 1) * bh, bot = 0.2 + idx * bh;
+          var top = idx * bh + 0.06, bot = 1 - (idx + 1) * bh + 0.06;
           var made = false;
           def.lines(ind).forEach(function (ln) {
             var opt = { priceScaleId: sid, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: { type: 'price', precision: 2, minMove: 0.01 } };
             var s;
-            if (ln.kind === 'hist') s = self.chart.addHistogramSeries(opt);
-            else { opt.color = ln.color; opt.lineWidth = ln.w || ind.w || 1; s = self.chart.addLineSeries(opt); }
+            if (ln.kind === 'hist') s = SC.addHistogramSeries(opt);
+            else { opt.color = ln.color; opt.lineWidth = ln.w || ind.w || 1; s = SC.addLineSeries(opt); }
             var aip = null;
             if (def.range) { aip = function () { return { priceRange: { minValue: def.range[0], maxValue: def.range[1] } }; }; s.applyOptions({ autoscaleInfoProvider: aip }); }
-            g.lines.push({ series: s, calc: ln.calc, off: ln.off || 0, color: ln.color, pts: [], isD: true, hist: ln.kind === 'hist', lv: made ? null : (def.levels || null), opt: { priceScaleId: sid, priceFormat: opt.priceFormat, autoscaleInfoProvider: aip || undefined } });
+            g.lines.push({ series: s, ch: SC, calc: ln.calc, off: ln.off || 0, color: ln.color, pts: [], isD: true, hist: ln.kind === 'hist', lv: made ? null : (def.levels || null), opt: { priceScaleId: sid, priceFormat: opt.priceFormat, autoscaleInfoProvider: aip || undefined } });
             if (!made) {
               made = true;
               (def.levels || []).forEach(function (lv) { s.createPriceLine({ price: lv, color: '#888a', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' }); });
             }
           });
-          self.chart.priceScale(sid).applyOptions({ scaleMargins: { top: Math.max(0, top), bottom: bot }, visible: false });
+          SC.priceScale(sid).applyOptions({ scaleMargins: { top: top, bottom: Math.max(0, bot) }, visible: false });
         } else {
           def.lines(ind).forEach(function (ln) {
             var s = self.chart.addLineSeries({ color: ln.color, lineWidth: ln.w || ind.w || 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
@@ -1269,7 +1363,7 @@ if (!window.ResizeObserver) {
     this.indS.forEach(function (g, gi) {
       var vals = g.lines.map(function (L) {
         var v = null;
-        if (param) { var x = param.seriesData.get(L.series); if (x) v = x.value; }
+        if (param) { var x = param.seriesData && param.seriesData.get(L.series); if (x) v = x.value; else if (param.time != null) { for (var j = L.pts.length - 1; j >= 0; j--) if (L.pts[j].time <= param.time) { v = L.pts[j].value; break; } } }
         else if (last != null) { for (var i = L.pts.length - 1; i >= 0; i--) if (L.pts[i].time <= last) { v = L.pts[i].value; break; } }
         return '<b style="color:' + L.color + '">' + (v == null ? '--' : fmt(v, self.prec)) + '</b>';
       });
@@ -1317,7 +1411,8 @@ if (!window.ResizeObserver) {
   };
 
   Panel.prototype.sizeOverlay = function () {
-    var r = this.wrap.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    this.layoutSub();
+    var r = this.chartDiv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     this.cw = r.width; this.ch = r.height;
     this.ov.width = Math.round(r.width * dpr); this.ov.height = Math.round(r.height * dpr);
     this.dpr = dpr; this.sig = '';
