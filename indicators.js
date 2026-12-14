@@ -523,6 +523,23 @@
     });
     return out;
   }
+  // 다이버전스: 기준 봉 RSI의 피벗(좌우 L봉 중 가장 낮은/높은 점)이 확정된 뒤(오른쪽 L봉이 닫힌 뒤) 직전 피벗과 비교한다.
+  // 상승: 가격 저점은 더 낮아졌는데 RSI 저점은 더 높음 / 하락: 가격 고점은 더 높아졌는데 RSI 고점은 더 낮음.
+  // 마감된 봉만 쓰므로(진행 중인 봉 제외) 한 번 뜬 신호는 사라지거나 옮겨 가지 않는다. 대신 피벗이 확정되는 L봉 뒤에야 보인다.
+  function r1Div(st, p) {
+    var key = [st.bars.length, st.at, p.len, p.dl, p.dg, p.dd].join('|'); if (st.dvKey === key) return st.dv;
+    var bars = st.bars, m = bars.length - 1, out = [], L = p.dl, i, j;    // 마지막(진행 중) 봉은 뺀다
+    st.dvKey = key; st.dv = out; if (m < p.len + 2 * L + 2) return out;
+    var cl = []; for (i = 0; i < m; i++) cl.push(bars[i].close);
+    var rs = rsi(cl, p.len), pl = null, ph = null;
+    for (i = p.len + L; i < m - L; i++) {
+      var lowP = true, highP = true; if (rs[i] == null) continue;
+      for (j = i - L; j <= i + L; j++) { if (j === i || rs[j] == null) continue; if (j < i ? rs[j] <= rs[i] : rs[j] < rs[i]) lowP = false; if (j < i ? rs[j] >= rs[i] : rs[j] > rs[i]) highP = false; }
+      if (lowP) { if (pl && i - pl.i <= p.dg && bars[i].low < bars[pl.i].low && rs[i] - rs[pl.i] >= p.dd) out.push({ ty: 'bull', a: pl.i, b: i, pa: bars[pl.i].low, pb: bars[i].low, va: Math.round(rs[pl.i]), vb: Math.round(rs[i]), conf: bars[i + L].time + (bars[1].time - bars[0].time) }); pl = { i: i }; }
+      if (highP) { if (ph && i - ph.i <= p.dg && bars[i].high > bars[ph.i].high && rs[ph.i] - rs[i] >= p.dd) out.push({ ty: 'bear', a: ph.i, b: i, pa: bars[ph.i].high, pb: bars[i].high, va: Math.round(rs[ph.i]), vb: Math.round(rs[i]), conf: bars[i + L].time + (bars[1].time - bars[0].time) }); ph = { i: i }; }
+    }
+    return out;
+  }
   function r1Draw(ctx, pl, ind, P) {
     var p = { len: ind.p.len || 14, lo: ind.p.lo == null ? 20 : ind.p.lo, hi: ind.p.hi == null ? 80 : ind.p.hi }, sym = P.cfg.s, data = P.data, n = data ? data.length : 0; if (!n) return;
     var bi = ind.p.base == null ? 2 : Math.max(0, Math.min(3, ind.p.base)), bm = R1_BASE[bi], BS = bm * 60, tag = bi === 2 ? '' : '(' + R1_NAME[bi] + ')';
@@ -557,6 +574,24 @@
       ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillText(txt, bx + w / 2, by + h / 2 + 0.5);
     });
+    // 다이버전스 (상승·하락을 따로 켜고 끔)
+    var dvU = ind.p.dvu == null ? 1 : ind.p.dvu, dvD = ind.p.dvd == null ? 1 : ind.p.dvd;
+    if (dvU || dvD) {
+      var dp = { len: p.len, dl: ind.p.dl || 5, dg: ind.p.dg || 40, dd: ind.p.dd == null ? 2 : ind.p.dd }, dvs = r1Div(st, dp), half = BS / 2;
+      dvs.forEach(function (d) {
+        if (d.ty === 'bull' ? !dvU : !dvD) return;
+        var bu = d.ty === 'bull', col = bu ? '#2962ff' : '#ff9800', x1 = P.timeToX(st.bars[d.a].time + half), x2 = P.timeToX(st.bars[d.b].time + half), y1 = P.pToY(d.pa), y2 = P.pToY(d.pb);
+        if (x1 == null || x2 == null || y1 == null || y2 == null || x2 < -90 || x1 > pl.w + 90) return;
+        ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.6; ctx.setLineDash([5, 3]);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(x1, y1, 3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x2, y2, 3, 0, 7); ctx.fill();
+        var txt = 'RSI' + tag + (bu ? ' 상승 다이버전스 ' : ' 하락 다이버전스 ') + d.va + '→' + d.vb, w = ctx.measureText(txt).width + 14, h = 20, bx = Math.max(2, Math.min(pl.w - w - 2, x2 - w / 2)), by = bu ? y2 + 32 : y2 - 32 - h;
+        ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; w = ctx.measureText(txt).width + 14; bx = Math.max(2, Math.min(pl.w - w - 2, x2 - w / 2));
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, w, h, 6); else ctx.rect(bx, by, w, h); ctx.fill();
+        ctx.beginPath(); if (bu) { ctx.moveTo(x2 - 5, by); ctx.lineTo(x2 + 5, by); ctx.lineTo(x2, by - 6); } else { ctx.moveTo(x2 - 5, by + h); ctx.lineTo(x2 + 5, by + h); ctx.lineTo(x2, by + h + 6); } ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(txt, bx + w / 2, by + h / 2 + 0.5); ctx.restore();
+      });
+    }
     ctx.restore();
   }
   function rgColor(k) { var B = window.JunoBot; return B && B.LABELS && B.LABELS[k] ? B.LABELS[k].color : '#888'; }
@@ -659,8 +694,8 @@
       params: [P('size', '원 크기(px)', 50, 220, 2, 96), P('pos', '위치(0 오른쪽 위,1 왼쪽 위,2 오른쪽 아래,3 왼쪽 아래)', 0, 3, 1, 0), P('hover', '마우스 올린 봉의 장세 보기(1 켬,0 끔)', 0, 1, 1, 1)],
       name: function () { return '장세 원 그래프'; }, lines: function () { return []; } },
     rsimark: { label: 'RSI 과매도·과매수 말풍선 (15분·30분·1시간·4시간 RSI, 모든 분봉 공통)', group: 'overlay', color: '#089981', draw: r1Draw,
-      params: [P('len', 'RSI 기간', 2, 100, 1, 14), P('lo', '과매도 기준(이하)', 1, 49, 1, 20), P('hi', '과매수 기준(이상)', 51, 99, 1, 80), P('mode', '방식(0 실시간·리페인트 없음, 1 극점으로 정리·사후)', 0, 1, 1, 0), P('base', 'RSI 기준 봉(0 15분,1 30분,2 1시간,3 4시간)', 0, 3, 1, 2)],
-      name: function (i) { return R1_NAME[i.p.base == null ? 2 : i.p.base] + ' RSI 말풍선 ' + i.p.len + ' ' + i.p.lo + '/' + i.p.hi; }, lines: function () { return []; } },
+      params: [P('len', 'RSI 기간', 2, 100, 1, 14), P('lo', '과매도 기준(이하)', 1, 49, 1, 20), P('hi', '과매수 기준(이상)', 51, 99, 1, 80), P('mode', '방식(0 실시간·리페인트 없음, 1 극점으로 정리·사후)', 0, 1, 1, 0), P('base', 'RSI 기준 봉(0 15분,1 30분,2 1시간,3 4시간)', 0, 3, 1, 2), P('dvu', '상승 다이버전스 표시(1 켬,0 끔)', 0, 1, 1, 1), P('dvd', '하락 다이버전스 표시(1 켬,0 끔)', 0, 1, 1, 1), P('dl', '다이버전스 피벗 폭(좌우 몇 봉)', 2, 20, 1, 5), P('dg', '두 피벗 사이 최대 간격(봉)', 5, 200, 1, 40), P('dd', '두 RSI 최소 차이', 0, 30, 1, 2)],
+      name: function (i) { return R1_NAME[i.p.base == null ? 2 : i.p.base] + ' RSI 말풍선·다이버전스 ' + i.p.len + ' ' + i.p.lo + '/' + i.p.hi; }, lines: function () { return []; } },
     rsi: { label: 'RSI', group: 'sub', color: '#9c27b0', params: [P('len', '기간', 2, 200, 1, 14)], levels: [30, 70], range: [0, 100],
       name: function (i) { return 'RSI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return rsi(d.c, p.len); } }]; } },
     macd: { label: 'MACD', group: 'sub', params: [P('f', '단기', 1, 200, 1, 12), P('s', '장기', 2, 400, 1, 26), P('g', '시그널', 1, 100, 1, 9)], levels: [0],
@@ -710,6 +745,6 @@
       if (q.k === 'bb') q.l = '재진입 신호 (↑ ↓)';
     });
   })();
-  defs.rsimark.params.forEach(function (q) { if (q.k === 'base') { q.l = 'RSI 기준 봉'; q.opts = ['15분봉 RSI', '30분봉 RSI', '1시간봉 RSI', '4시간봉 RSI']; } if (q.k === 'mode') { q.l = '방식'; q.opts = ['실시간 (리페인트 없음 · 처음 기준선 안에 들어온 캔들)', '극점으로 정리 (사후에 가장 깊은 곳으로 이동)']; } });
-  window.JunoInd = { defs: defs, r1Live: r1Live, R1: R1, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap, hullBand: hullBand, wma: wma, hma: hma, vwb: vwb, athBase: athBase } };
+  defs.rsimark.params.forEach(function (q) { if (q.k === 'dvu') q.l = '상승 다이버전스 표시'; if (q.k === 'dvd') q.l = '하락 다이버전스 표시'; if (q.k === 'base') { q.l = 'RSI 기준 봉'; q.opts = ['15분봉 RSI', '30분봉 RSI', '1시간봉 RSI', '4시간봉 RSI']; } if (q.k === 'mode') { q.l = '방식'; q.opts = ['실시간 (리페인트 없음 · 처음 기준선 안에 들어온 캔들)', '극점으로 정리 (사후에 가장 깊은 곳으로 이동)']; } });
+  window.JunoInd = { defs: defs, r1Div: r1Div, r1Live: r1Live, R1: R1, order: order, calc: { sma: sma, ema: ema, rsi: rsi, rollMax: rollMax, rollMin: rollMin, bb: bb, macd: macd, stoch: stoch, cci: cci, obv: obv, atr: atr, supertrend: supertrend, psar: psar, ichimoku: ichimoku, vwap: vwap, hullBand: hullBand, wma: wma, hma: hma, vwb: vwb, athBase: athBase } };
 })();
