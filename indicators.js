@@ -414,7 +414,8 @@
     var key = d.sym + '|' + d.tf + '|' + n + '|' + d.t[0], c = rgCache[key], now = Date.now();
     if (c && now - c.at < 4000) return c.r;
     var r = null; try { r = B.analyse({ t: d.t, o: d.o, h: d.h, l: d.l, c: d.c, v: d.v }, B.defaults()); } catch (e) { r = null; }
-    rgCache = {}; rgCache[key] = { at: now, r: r }; return r;
+    var ks = Object.keys(rgCache); if (ks.length > 8) rgCache = {};
+    rgCache[key] = { at: now, r: r }; return r;
   }
   function rgStack(d, k) {                   // k번째까지 누적한 비율(%) — 아래부터 쌓아 올리면 원 그래프를 펼친 모양
     return memo(d, 'rgs', function () {
@@ -431,6 +432,27 @@
       for (var i = 0; i < n; i++) { var best = null, bw = 0; for (var j = 0; j < RG_KEYS.length; j++) { var w = r.W[RG_KEYS[j]][i]; if (w > bw) { bw = w; best = RG_KEYS[j]; } } if (best) { v[i] = bw * 100; c[i] = B.LABELS[best].color; } }
       return { v: v, c: c };
     });
+  }
+  // 상단 차트 위에 그리는 원 그래프 + 지금 장세 글자 (그리는 곳: index.html drawIndWidgets)
+  function rgPie(ctx, pl, ind, P) {
+    var B = window.JunoBot, data = P.data, n = data ? data.length : 0, i, p = ind.p || {}; if (!B || n < 60) return;
+    var D = { t: new Array(n), o: new Array(n), h: new Array(n), l: new Array(n), c: new Array(n), v: new Array(n), tf: P.cfg.tf, sym: P.cfg.s };
+    for (i = 0; i < n; i++) { D.t[i] = data[i].time; D.o[i] = data[i].open; D.h[i] = data[i].high; D.l[i] = data[i].low; D.c[i] = data[i].close; D.v[i] = data[i].volume; }
+    var r = regime(D); if (!r) return;
+    i = n - 1; var hov = false;
+    if (p.hover !== 0 && P.mouse) { try { var t = P.chart.timeScale().coordinateToTime(P.mouse.x); if (t != null) { var lo = 0, hi = n - 1; while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (D.t[mid] <= t) lo = mid; else hi = mid - 1; } if (D.t[lo] <= t) { i = lo; hov = i !== n - 1; } } } catch (e) {} }
+    var size = Math.max(50, Math.min(220, p.size || 96)), R = size / 2, cx, cy, M = 14, top = 58, pos = p.pos || 0, a = -Math.PI / 2, lab = r.labels[i], k, w;
+    cx = (pos === 1 || pos === 3) ? M + R : pl.w - M - R; cy = (pos === 2 || pos === 3) ? pl.h - 70 - R : top + R;
+    var bg = (getComputedStyle(document.documentElement).getPropertyValue('--bg') || '#111').trim() || '#111';
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, R + 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.lineWidth = R * 0.44; ctx.lineCap = 'butt';
+    for (k = 0; k < RG_KEYS.length; k++) { w = r.W[RG_KEYS[k]][i]; if (!(w > 0)) continue; ctx.beginPath(); ctx.strokeStyle = rgColor(RG_KEYS[k]); ctx.arc(cx, cy, R * 0.78, a, a + w * Math.PI * 2); ctx.stroke(); a += w * Math.PI * 2; }
+    var nm = lab && B.LABELS[lab] ? B.LABELS[lab].name : '판정 없음', pc = lab && r.W[lab] ? Math.round(r.W[lab][i] * 100) : null, col = lab && B.LABELS[lab] ? B.LABELS[lab].color : '#888';
+    var dt = new Date(D.t[i] * 1000), head = hov ? (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + ' 장세' : '지금 장세';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.strokeStyle = bg; ctx.lineWidth = 4;
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#9aa0ad'; ctx.strokeText(head, cx, cy + R + 14); ctx.fillText(head, cx, cy + R + 14);
+    ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = col; var tx = nm + (pc != null ? ' ' + pc + '%' : ''); ctx.strokeText(tx, cx, cy + R + 32); ctx.fillText(tx, cx, cy + R + 32);
+    ctx.restore();
   }
   function rgColor(k) { var B = window.JunoBot; return B && B.LABELS && B.LABELS[k] ? B.LABELS[k].color : '#888'; }
 
@@ -528,6 +550,9 @@
         for (k = 0; k <= RG_KEYS.length; k++) (function (kk) { out.push({ color: kk ? rgColor(RG_KEYS[kk - 1]) : '#555b6b', calc: function (d) { return rgStack(d, kk); } }); })(k);
         return out;
       } },
+    regimepie: { label: '장세 원 그래프 (주노봇, 차트 위에 표시)', group: 'overlay', color: '#ff7a59', draw: rgPie,
+      params: [P('size', '원 크기(px)', 50, 220, 2, 96), P('pos', '위치(0 오른쪽 위,1 왼쪽 위,2 오른쪽 아래,3 왼쪽 아래)', 0, 3, 1, 0), P('hover', '마우스 올린 봉의 장세 보기(1 켬,0 끔)', 0, 1, 1, 1)],
+      name: function () { return '장세 원 그래프'; }, lines: function () { return []; } },
     rsi: { label: 'RSI', group: 'sub', color: '#9c27b0', params: [P('len', '기간', 2, 200, 1, 14)], levels: [30, 70], range: [0, 100],
       name: function (i) { return 'RSI ' + i.p.len; }, lines: function (i) { var p = i.p; return [{ color: i.color, calc: function (d) { return rsi(d.c, p.len); } }]; } },
     macd: { label: 'MACD', group: 'sub', params: [P('f', '단기', 1, 200, 1, 12), P('s', '장기', 2, 400, 1, 26), P('g', '시그널', 1, 100, 1, 9)], levels: [0],
@@ -548,7 +573,7 @@
     obv: { label: 'OBV (누적 거래량)', group: 'sub', color: '#8bc34a', params: [],
       name: function () { return 'OBV'; }, lines: function (i) { return [{ color: i.color, calc: obv }]; } }
   };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'regimepie', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
     zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'], obv: ['OBV'] };
