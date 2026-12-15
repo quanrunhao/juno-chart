@@ -851,6 +851,83 @@
     for (k = 0; k < 5; k++) o.push({ a: 7 + k, b: 8 + k, name: '아래 ' + (k + 1) + ' 채우기', color: k % 2 ? l2 : l1, alpha: [0.1, 0.15, 0.1, 0.15, 0.1][k] });
     return o;
   })();
+  // ---------- TMA 오버레이: 트레이딩뷰 'TMA Overlay' 스크립트를 옮긴 것 (SMMA 4선 + 추세 채우기 + 3 Line Strike + 큰 장악 캔들 + 거래 시간대) ----------
+  function smma(c, p) {
+    var n = c.length, o = nul(n), s = 0, prev = null;
+    for (var i = 0; i < n; i++) {
+      if (i < p) s += c[i];
+      if (i === p - 1) { prev = s / p; o[i] = prev; }
+      else if (i >= p) { prev = (prev * (p - 1) + c[i]) / p; o[i] = prev; }
+    }
+    return o;
+  }
+  var TM_TZ = ['Asia/Sydney', 'Asia/Tokyo', 'Europe/Frankfurt', 'Europe/London', 'UTC', 'America/New_York', 'America/Chicago'];
+  var TM_DOW = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }, TM_CACHE = {};
+  function tzInfo(tz, t) {   // 그 시간대의 (요일 0=월~6=일, 하루 중 몇 분째)
+    var c = TM_CACHE[tz] || (TM_CACHE[tz] = { fmt: new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, weekday: 'short', hour: 'numeric', minute: 'numeric' }), m: {} });
+    var v = c.m[t]; if (v) return v;
+    var parts = c.fmt.formatToParts(new Date(t * 1000)), h = 0, mi = 0, w = 0;
+    parts.forEach(function (q) { if (q.type === 'hour') h = +q.value % 24; else if (q.type === 'minute') mi = +q.value; else if (q.type === 'weekday') w = TM_DOW[q.value]; });
+    return (c.m[t] = [w, h * 60 + mi]);
+  }
+  defs.tma = { label: 'TMA 오버레이 (SMMA 4선 + 3라인 스트라이크 + 장악 캔들 + 거래 시간대)', group: 'overlay', color: '#6aff00',
+    params: [P('h100', '100선 표시', 0, 1, 1, 1), P('fill', '추세 채우기 (EMA2와 200선 사이)', 0, 1, 1, 1),
+      P('bear3', '하락 3 라인 스트라이크 표시', 0, 1, 1, 1), P('bull3', '상승 3 라인 스트라이크 표시', 0, 1, 1, 1),
+      P('bearE', '하락 큰 장악 캔들 표시', 0, 1, 1, 1), P('bullE', '상승 큰 장악 캔들 표시', 0, 1, 1, 1),
+      P('ts', '거래 시간대 배경 표시', 0, 1, 1, 1), P('tz', '시간대', 0, 6, 1, 6),
+      P('sh', '분석 시작 (시)', 0, 23, 1, 7), P('sm', '분석 시작 (분)', 0, 59, 1, 0), P('s2h', '세션 시작 (시)', 0, 23, 1, 8), P('s2m', '세션 시작 (분)', 0, 59, 1, 30),
+      P('eh', '세션 끝 (시)', 0, 23, 1, 12), P('em', '세션 끝 (분)', 0, 59, 1, 0),
+      P('d0', '월', 0, 1, 1, 1), P('d1', '화', 0, 1, 1, 1), P('d2', '수', 0, 1, 1, 1), P('d3', '목', 0, 1, 1, 1), P('d4', '금', 0, 1, 1, 1), P('d5', '토', 0, 1, 1, 0), P('d6', '일', 0, 1, 1, 0)],
+    name: function () { return 'TMA 오버레이'; },
+    lines: function (i) {
+      var p = i.p, o = [
+        { color: '#9aa4b2', w: 2, calc: function (d) { return memo(d, 'sm21', function () { return smma(d.c, 21); }); } },
+        { color: '#6aff00', w: 2, calc: function (d) { return memo(d, 'sm50', function () { return smma(d.c, 50); }); } }];
+      if (p.h100) o.push({ color: '#ffeb3b', w: 2, calc: function (d) { return memo(d, 'sm100', function () { return smma(d.c, 100); }); } });
+      o.push({ color: '#ff0500', w: 2, calc: function (d) { return memo(d, 'sm200', function () { return smma(d.c, 200); }); } });
+      o.push({ color: 'rgba(0,0,0,0)', w: 1, calc: function (d) { return memo(d, 'ema2c', function () { return ema(d.c, 2); }); } });   // 채우기용 (안 보임)
+      return o;
+    },
+    markers: function (ind, d) {
+      var p = ind.p, out = [], n = d.c.length, i, c = d.c, o = d.o;
+      for (i = 3; i < n; i++) {
+        if (p.bear3 && c[i - 3] > o[i - 3] && c[i - 2] > o[i - 2] && c[i - 1] > o[i - 1] && c[i] < o[i - 1]) out.push({ i: i, pos: 'above', shape: 'arrowDown', color: '#f23645', text: '3s-Bear' });
+        if (p.bull3 && c[i - 3] < o[i - 3] && c[i - 2] < o[i - 2] && c[i - 1] < o[i - 1] && c[i] > o[i - 1]) out.push({ i: i, pos: 'below', shape: 'arrowUp', color: '#26a69a', text: '3s-Bull' });
+      }
+      for (i = 1; i < n; i++) {
+        if (p.bullE && o[i] <= c[i - 1] && o[i] < o[i - 1] && c[i] > o[i - 1]) out.push({ i: i, pos: 'below', shape: 'arrowUp', color: '#26a69a', text: '' });
+        if (p.bearE && o[i] >= c[i - 1] && o[i] > o[i - 1] && c[i] < o[i - 1]) out.push({ i: i, pos: 'above', shape: 'arrowDown', color: '#f23645', text: '' });
+      }
+      return out;
+    },
+    draw: function (ctx, pl, ind, panel) {
+      var p = ind.p; if (!p.ts) return;
+      var d = panel.data, n = d.length, vr = panel.chart.timeScale().getVisibleLogicalRange(); if (!n || !vr) return;
+      var tz = TM_TZ[p.tz] || 'UTC', a0 = Math.max(0, Math.floor(vr.from) - 1), a1 = Math.min(n - 1, Math.ceil(vr.to) + 1), i, W = pl.w, H = pl.h;
+      var s1 = p.sh * 60 + p.sm, s2 = p.s2h * 60 + p.s2m, e = p.eh * 60 + p.em;
+      try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch (x) { return; }
+      var run1 = null, run2 = null;
+      function flush(r) {
+        if (!r) return; ctx.fillStyle = 'rgba(25,118,210,0.12)'; ctx.fillRect(r.x0, 0, Math.max(1, r.x1 - r.x0), H);
+      }
+      for (i = a0; i <= a1; i++) {
+        var inf = tzInfo(tz, d[i].time), on = p['d' + inf[0]], x = panel.timeToX(d[i].time), x2 = i < n - 1 ? panel.timeToX(d[i + 1].time) : (x != null ? x + (panel.timeToX(d[i].time) - panel.timeToX(d[Math.max(0, i - 1)].time)) : null);
+        if (x == null || x2 == null) continue;
+        var half = (x2 - x) / 2, xl = x - half, xr = x2 - half;
+        [[s1, 'run1'], [s2, 'run2']].forEach(function (q) {
+          var act = on && inf[1] >= q[0] && inf[1] <= e, r = q[1] === 'run1' ? run1 : run2;
+          if (act) { if (r) r.x1 = xr; else r = { x0: xl, x1: xr }; }
+          else if (r) { flush(r); r = null; }
+          if (q[1] === 'run1') run1 = r; else run2 = r;
+        });
+      }
+      flush(run1); flush(run2);
+    } };
+  defs.tma.fills = function (i) {
+    if (!i.p.fill) return [];
+    return [{ a: i.p.h100 ? 4 : 3, b: i.p.h100 ? 3 : 2, name: '추세 채우기', color: '#26a69a', color2: '#ef5350', alpha: 0.15, two: true }];
+  };
+  defs.tma.params.forEach(function (q) { if (q.k === 'tz') q.opts = ['시드니', '도쿄', '프랑크푸르트', '런던', 'UTC', '뉴욕', '시카고 (CME)']; });
   defs.ictfo = { label: 'ICT 박스 (FVG · 오더블록)', group: 'overlay', color: '#26a69a',
     params: [P('fvg', 'FVG 표시', 0, 1, 1, 1), P('fvgPct', 'FVG: 가운데 봉 길이 최소 (%)', 0, 50, 0.1, 1), P('gapPct', 'FVG: 갭 크기 최소 (%)', 0, 50, 0.05, 0),
       P('ob', '오더블록(OB) 표시', 0, 1, 1, 1), P('obPct', 'OB: 급등락 봉 몸통 최소 (%)', 0, 50, 0.1, 1),
@@ -859,13 +936,14 @@
     name: function (i) { return 'ICT ' + (i.p.fvg ? 'FVG ' + i.p.fvgPct + '%' : '') + (i.p.ob ? ' OB ' + i.p.obPct + '%' : ''); },
     lines: function () { return []; },
     boxes: ictBoxes };
-  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'fbrsi', 'ictfo', 'liqmark', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
+  var order = ['bb', 'vwap', 'vwb', 'hullband', 'athbase', 'ribbon', 'zigzag', 'ichimoku', 'supertrend', 'psar', 'donchian', 'regime', 'tma', 'fbrsi', 'ictfo', 'liqmark', 'regimepie', 'rsimark', 'rsi', 'macd', 'stoch', 'cci', 'atr', 'obv'];
   // 선 이름 / 채우기(밴드 사이 색칠) 정보: 설정 창에서 선마다 켜고 끄고 색을 바꿀 때 쓴다
   var LNAMES = { bb: ['상단', '중심', '하단'], vwap: ['VWAP'], ichimoku: ['전환선', '기준선', '선행 A', '선행 B', '후행'], supertrend: ['슈퍼트렌드'], psar: ['SAR'],
     zigzag: ['추세선'], ribbon: ['SMA 선1', 'SMA 선2', 'VWMA 선3', 'SMA 선4'], donchian: ['상단', '중심', '하단'], rsi: ['RSI'], macd: ['히스토그램', 'MACD', '시그널'], stoch: ['%K', '%D'], cci: ['CCI'], atr: ['ATR'] };
   Object.keys(LNAMES).forEach(function (k) { defs[k].names = LNAMES[k]; });
   defs.obv.names = function (i) { var n = ['OBV']; if (i.p.m20) n.push('이평 20'); if (i.p.m200) n.push('이평 200'); return n; };
   defs.hullband.names = ['빠른선', '비교선(몇 봉 전)'];
+  defs.tma.names = function (i) { var n = ['SMMA 21', 'SMMA 50']; if (i.p.h100) n.push('SMMA 100'); n.push('SMMA 200'); n.push('EMA 2 (채우기용)'); return n; };
   defs.fbrsi.names = ['중심(VWMA)', '위 0.236', '위 0.382', '위 0.5', '위 0.618', '위 0.764', '위 1', '아래 0.236', '아래 0.382', '아래 0.5', '아래 0.618', '아래 0.764', '아래 1'];
   defs.hullband.fills = [{ a: 0, b: 1, name: '밴드 채우기', color: HB_UP, color2: HB_DN, alpha: 0.5, two: true }];
   defs.athbase.names = function (i) { return i.p.one ? ['초록 중심', '주황 중심', '파랑 중심', '보라 중심'].concat(i.p.wc == null || i.p.wc ? ['흰 중심'] : []) : ['초록 위', '초록 아래', '주황 위', '주황 아래', '파랑 위', '파랑 아래', '보라 위', '보라 아래'].concat(i.p.wc == null || i.p.wc ? ['흰 위', '흰 아래'] : []); };
