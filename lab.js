@@ -14,6 +14,13 @@
     vwb: { ind: 'vwb', label: '거래량 가중 밴드 (밴드 위로 나가면 롱, 아래로 나가면 숏)', warm: 300,
       params: [['len', '추세 길이', 'num', [1, 500], 24], ['smooth', '추가 평활', 'num', [1, 200], 14], ['mult', '밴드 폭(ATR 배수)', 'num', [0.1, 10], 1], ['atrLen', 'ATR 기간', 'num', [1, 200], 14]],
       dir: function (d, p) { return window.JunoInd.calc.vwb(d, { len: +p.len, smooth: +p.smooth, mult: +p.mult, atrLen: +p.atrLen, tp: 0, tpz: 2, bb: 0, bbc: 5, sig: 0 }).st; } }
+    ,
+    tma: { ind: 'tma', label: 'TMA 오버레이 (21·50·200선이 위에서부터 차례로 늘어서면 롱, 거꾸로면 숏, 섞이면 쉼)', warm: 300, params: [],
+      dir: function (d, p) {
+        var L = window.JunoInd.defs.tma.lines({ p: { h100: 0 } }), a = L[0].calc(d), b = L[1].calc(d), c = L[2].calc(d), o = [];
+        for (var i = 0; i < d.c.length; i++) o.push(a[i] == null || b[i] == null || c[i] == null ? 0 : a[i] > b[i] && b[i] > c[i] ? 1 : a[i] < b[i] && b[i] < c[i] ? -1 : 0);
+        return o;
+      } }
   };
   var S = J.store('juno.lab') || {};
   var CFG = Object.assign({ sym: 'BTCUSDT', tf: '60', per: 180, str: 'hull', side: 'both', fee: 0.055, lev: 1, wt: 100, sl: 0, tp: 0, p: {} }, S);
@@ -132,7 +139,7 @@
       var k = job.k, def = JI.defs[k]; if (!def || NOSHOW[k] || def.group !== 'overlay') return;
       try {
         var ind = mkInd(k, def);
-        if (job.strat) { var sp = stratParams(); Object.keys(sp).forEach(function (q) { ind.p[q] = +sp[q]; }); if ('sig' in ind.p) ind.p.sig = 0; if ('barc' in ind.p) ind.p.barc = 0; }
+        if (job.strat) { var sp = stratParams(); Object.keys(sp).forEach(function (q) { ind.p[q] = +sp[q]; }); if ('sig' in ind.p) ind.p.sig = 0; if ('barc' in ind.p) ind.p.barc = 0; if (k === 'tma') { ind.p.bear3 = ind.p.bull3 = ind.p.bearE = ind.p.bullE = 0; ind.p.h100 = 0; } }
         def.lines(ind).forEach(function (ln) {
           var arr = ln.calc(D), off = ln.off || 0; if (arr && !Array.isArray(arr)) arr = arr.v; if (!arr) return;
           var pts = [], j;
