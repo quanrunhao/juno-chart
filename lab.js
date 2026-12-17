@@ -16,7 +16,7 @@
       dir: function (d, p) { return window.JunoInd.calc.vwb(d, { len: +p.len, smooth: +p.smooth, mult: +p.mult, atrLen: +p.atrLen, tp: 0, tpz: 2, bb: 0, bbc: 5, sig: 0 }).st; } }
   };
   var S = J.store('juno.lab') || {};
-  var CFG = Object.assign({ sym: 'BTCUSDT', tf: '60', per: 180, str: 'hull', side: 'both', fee: 0.055, lev: 1, sl: 0, tp: 0, p: {} }, S);
+  var CFG = Object.assign({ sym: 'BTCUSDT', tf: '60', per: 180, str: 'hull', side: 'both', fee: 0.055, lev: 1, wt: 100, sl: 0, tp: 0, p: {} }, S);
   if (!STR[CFG.str]) CFG.str = 'hull';   // 지워진 전략이 저장돼 있으면 처음 전략으로 되돌린다
   function save() { J.store('juno.lab', CFG); }
   function pc(v, d) { return v == null || !isFinite(v) ? '-' : (v >= 0 ? '+' : '') + v.toFixed(d == null ? 2 : d) + '%'; }
@@ -44,12 +44,12 @@
 
   // ---- 가상매매 ----
   function run(d, dir, startIdx) {
-    var side = CFG.side, fee = CFG.fee / 100, lev = Math.max(1, +CFG.lev || 1), sl = (+CFG.sl || 0) / 100, tp = (+CFG.tp || 0) / 100;
+    var side = CFG.side, fee = CFG.fee / 100, lev = Math.max(1, +CFG.lev || 1), sl = (+CFG.sl || 0) / 100, tp = (+CFG.tp || 0) / 100, W = Math.min(1, Math.max(0.01, (+CFG.wt || 100) / 100));   // 비중: 거래마다 자산의 몇 %를 증거금으로 쓰는지
     var liq = 1 / lev, eff = sl > 0 ? Math.min(sl, liq) : (lev > 1 ? liq : 0);   // 손절이 없어도 레버리지가 크면 청산 거리에서 끝난다
     var eq = 1, pos = 0, ep = 0, ei = 0, blocked = 0, trades = [], curve = [], dead = false, mk = [];
     function want(i) { var x = dir[i]; if (!x) return 0; if (x === blocked) return 0; if (side === 'long' && x < 0) return 0; if (side === 'short' && x > 0) return 0; return x; }
     function closeAt(i, price, reason) {
-      var ret = pos * (price / ep - 1) * lev - 2 * fee * lev; if (reason === '청산') ret = -1;
+      var ret = W * (pos * (price / ep - 1) * lev - 2 * fee * lev); if (reason === '청산') ret = -W;
       var before = eq; eq = Math.max(0, eq * (1 + ret));
       trades.push({ side: pos, ei: ei, xi: i, ep: ep, xp: price, pnl: ret * 100, reason: reason, eqAfter: eq });
       mk.push({ time: d.t[i], position: 'inBar', color: '#8791a8', shape: 'circle', text: reason === '신호' ? '' : reason });
@@ -73,7 +73,7 @@
         else { if (eff && d.h[i] >= ep * (1 + eff)) { hitSL = true; price = Math.max(d.o[i], ep * (1 + eff)); } else if (tp && d.l[i] <= ep * (1 - tp)) { hitTP = true; price = Math.min(d.o[i], ep * (1 - tp)); } }
         if (hitSL || hitTP) { var wasLiq = hitSL && (!sl || sl >= liq) && lev > 1; blocked = dir[i - 1] || blocked; closeAt(i, price, hitTP ? '익절' : wasLiq ? '청산' : '손절'); if (dead) { curve.push(0); continue; } }
       }
-      curve.push(pos ? eq * (1 + pos * (d.c[i] / ep - 1) * lev) : eq);
+      curve.push(pos ? eq * (1 + W * pos * (d.c[i] / ep - 1) * lev) : eq);
     }
     if (pos && !dead) { closeAt(d.c.length - 1, d.c[d.c.length - 1], '미청산(마지막 가격)'); curve[curve.length - 1] = eq; }
     return { trades: trades, curve: curve, eq: eq, mk: mk, dead: dead };
@@ -164,6 +164,7 @@
     var r3 = el('div', 'levrow'); card.appendChild(r3);
     r3.appendChild(field('방향', sel([['both', '롱 + 숏'], ['long', '롱만'], ['short', '숏만']], CFG.side, function (v) { CFG.side = v; })));
     r3.appendChild(field('수수료 (한쪽, %)', num(CFG.fee, 0, 1, 0.005, function (v) { CFG.fee = v; })));
+    r3.appendChild(field('비중 (자산의 %)', num(CFG.wt, 1, 100, 1, function (v) { CFG.wt = v; })));
     r3.appendChild(field('레버리지 (배)', num(CFG.lev, 1, 100, 1, function (v) { CFG.lev = v; })));
     r3.appendChild(field('손절 (%, 0=없음)', num(CFG.sl, 0, 100, 0.1, function (v) { CFG.sl = v; })));
     r3.appendChild(field('익절 (%, 0=없음)', num(CFG.tp, 0, 1000, 0.1, function (v) { CFG.tp = v; })));
