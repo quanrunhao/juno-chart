@@ -17,6 +17,7 @@
   };
   var S = J.store('juno.lab') || {};
   var CFG = Object.assign({ sym: 'BTCUSDT', tf: '60', per: 180, str: 'hull', side: 'both', fee: 0.055, lev: 1, sl: 0, tp: 0, p: {} }, S);
+  if (!STR[CFG.str]) CFG.str = 'hull';   // 지워진 전략이 저장돼 있으면 처음 전략으로 되돌린다
   function save() { J.store('juno.lab', CFG); }
   function pc(v, d) { return v == null || !isFinite(v) ? '-' : (v >= 0 ? '+' : '') + v.toFixed(d == null ? 2 : d) + '%'; }
   function cls(v) { return v == null || !isFinite(v) ? '' : v >= 0 ? 'up' : 'dn'; }
