@@ -199,6 +199,22 @@
     var cd = el('div', 'levchart'); cd.style.height = '300px'; resBox.appendChild(cd); var c1 = mkChart(cd, 300);
     var ls = c1.addLineSeries({ color: '#ff5a3c', lineWidth: 2, title: '가상매매' }), bh = c1.addLineSeries({ color: '#8791a8', lineWidth: 1, title: '보유만' });
     ls.setData(r.curve.map(function (v, k) { return { time: d.t[si + k], value: v }; })); var b0 = d.o[si]; bh.setData(r.curve.map(function (v, k) { return { time: d.t[si + k], value: d.c[si + k] / b0 }; })); c1.timeScale().fitContent();
+    // 월별 수익률: 그 달 마지막 봉의 총자산 ÷ 전달 마지막 봉의 총자산 (첫 달은 시작 자금 1.0 기준)
+    var hm = el('div', 'liqh'); hm.textContent = '월별 수익률 (총자산 기준)'; resBox.appendChild(hm);
+    var mon = [], mi = {}, prev = 1;
+    r.curve.forEach(function (v, k) {
+      var dt = new Date(d.t[si + k] * 1000), key = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2);
+      if (!(key in mi)) { mi[key] = mon.length; mon.push({ key: key, start: prev, end: v, n: 0 }); }
+      mon[mi[key]].end = v; prev = v;
+    });
+    r.trades.forEach(function (x) { var dt = new Date(d.t[x.xi] * 1000), key = dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2); if (key in mi) mon[mi[key]].n++; });
+    var mt = el('table', 'itbl'), mh = el('tr'); ['월', '수익률', '월말 총자산 (시작=1.0)', '거래 수'].forEach(function (x) { var th = el('th'); th.textContent = x; mh.appendChild(th); }); mt.appendChild(mh);
+    mon.forEach(function (m) {
+      var ret = m.start > 0 ? (m.end / m.start - 1) * 100 : 0, tr = el('tr'), c = function (v, k) { var td = el('td', k || ''); td.textContent = v; tr.appendChild(td); };
+      c(m.key); c((ret > 0 ? '+' : '') + ret.toFixed(2) + '%', ret > 0 ? 'up' : ret < 0 ? 'dn' : ''); c(m.end.toFixed(3)); c(m.n + '번'); mt.appendChild(tr);
+    });
+    var mw = el('div', 'itwrap'); mw.appendChild(mt); resBox.appendChild(mw);
+    var mn = el('div', 'muted'); mn.textContent = '첫 달과 마지막 달은 기간이 짧을 수 있어요(첫 달은 지표 준비 구간 이후부터). 거래 수는 청산한 달 기준이에요.'; resBox.appendChild(mn);
     var h2 = el('div', 'liqh'); h2.textContent = '가격과 진입·청산 위치'; resBox.appendChild(h2);
     var pd = el('div', 'levchart'); pd.style.height = '360px'; resBox.appendChild(pd); var c2 = mkChart(pd, 360), cs = c2.addCandlestickSeries({ upColor: J.css('--up') || '#26a69a', downColor: J.css('--down') || '#ef5350', borderVisible: false, wickUpColor: J.css('--up') || '#26a69a', wickDownColor: J.css('--down') || '#ef5350' });
     cs.setData(d.t.map(function (t, k) { return { time: t, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k] }; }).slice(si));
