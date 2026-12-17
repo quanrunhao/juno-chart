@@ -97,6 +97,48 @@
   function field(label, node) { var d = el('label', 'levf'); var a = el('span'); a.textContent = label; d.appendChild(a); d.appendChild(node); return d; }
   function num(v, min, max, step, fn) { var i = el('input'); i.type = 'number'; i.min = min; i.max = max; i.step = step; i.value = v; i.onchange = function () { var x = parseFloat(i.value); if (!isFinite(x)) x = min; x = Math.max(min, Math.min(max, x)); i.value = x; fn(x); save(); }; return i; }
   function sel(opts, v, fn) { var s = el('select', 'sdsel'); opts.forEach(function (o) { var p = el('option', '', o[1]); p.value = o[0]; s.appendChild(p); }); s.value = String(v); s.onchange = function () { fn(s.value); save(); }; return s; }
+  // ---- 차트 안에 띄울 지표 (상단에 선으로 그려지는 지표만. 기본 설정값으로 그린다) ----
+  var NOSHOW = { athbase: '다른 시간대 자료가 필요해서', regime: '다른 시간대 자료가 필요해서', regimepie: '그림 판이 필요해서', rsimark: '다른 시간대 자료가 필요해서', ictfo: '박스를 그리는 지표라서' };
+  function mkInd(k, def) { var o = { id: 'lab' + k, type: k, vis: true, w: 1, p: {}, color: def.color || '#2196f3' }; def.params.forEach(function (q) { o.p[q.k] = q.def; }); return o; }
+  function indPicker() {
+    var JI = window.JunoInd, box2 = el('div', 'levrow'); if (!JI) return box2;
+    var lab = el('div', 'muted'); lab.textContent = '차트 안에 띄울 지표 (기본 설정값으로 그려요)'; box2.appendChild(lab);
+    var wrap = el('div', 'levrow');
+    JI.order.forEach(function (k) {
+      var def = JI.defs[k]; if (!def || def.group !== 'overlay') return;
+      var why = NOSHOW[k], l = el('label', 'levf'), cb = el('input'); cb.type = 'checkbox';
+      cb.checked = !why && (CFG.ind || []).indexOf(k) >= 0; cb.disabled = !!why;
+      cb.onchange = function () { var a = (CFG.ind || []).filter(function (x) { return x !== k; }); if (cb.checked) a.push(k); CFG.ind = a; save(); };
+      var sp = el('span'); sp.textContent = (def.label || k).replace(/\s*\(.*$/, '') + (why ? ' (못 띄움: ' + why + ')' : ''); if (why) sp.style.opacity = '.5';
+      l.appendChild(cb); l.appendChild(sp); wrap.appendChild(l);
+    });
+    box2.appendChild(wrap);
+    var n = el('div', 'muted'); n.textContent = '지금은 선과 신호 표시만 띄워요. 선 사이를 색으로 채운 부분, 거래 시간대 배경, 박스는 못 띄우고, RSI·MACD 같은 아래 칸 지표도 아직 못 띄워요.'; box2.appendChild(n);
+    return box2;
+  }
+  function drawInds(c2, cs, d, si) {
+    var JI = window.JunoInd, mk = [], D = { c: d.c, v: d.v, h: d.h, l: d.l, o: d.o, t: d.t, sym: CFG.sym, tf: CFG.tf };
+    if (!JI) return mk;
+    (CFG.ind || []).forEach(function (k) {
+      var def = JI.defs[k]; if (!def || NOSHOW[k] || def.group !== 'overlay') return;
+      try {
+        var ind = mkInd(k, def);
+        def.lines(ind).forEach(function (ln) {
+          var arr = ln.calc(D), off = ln.off || 0; if (arr && !Array.isArray(arr)) arr = arr.v; if (!arr) return;
+          var pts = [], j;
+          for (j = si; j < arr.length; j++) { var t = d.t[j + off], v = arr[j]; if (t == null || v == null || !isFinite(v)) continue; pts.push({ time: t, value: v }); }
+          if (!pts.length) return;
+          var ser = c2.addLineSeries({ color: ln.color, lineWidth: ln.w || 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, lineVisible: ln.kind !== 'points', pointMarkersVisible: ln.kind === 'points', pointMarkersRadius: 2 });
+          ser.setData(pts);
+        });
+        if (def.markers) def.markers(ind, D).forEach(function (m) {
+          if (m.i < si || d.t[m.i] == null) return;
+          mk.push({ time: d.t[m.i], position: m.pos === 'above' ? 'aboveBar' : 'belowBar', color: m.color, shape: m.shape, text: m.text || '' });
+        });
+      } catch (e) { console.error('실험실 지표', k, e); }
+    });
+    return mk;
+  }
   function render() {
     kill(); box.innerHTML = ''; var h = el('div', 'inshead'), t = el('h2'); t.textContent = '실험실'; h.appendChild(t); box.appendChild(h);
     box.appendChild(Object.assign(el('div', 'muted'), { textContent: '지표 하나로 과거 데이터에 기계적으로 가상매매를 해 보고, 승률과 손익이 어땠는지 확인하는 곳이에요. 실제 거래가 아니며 앞으로의 결과를 알려주지 않아요.' }));
@@ -108,6 +150,7 @@
     var r2 = el('div', 'levrow'); card.appendChild(r2);
     r2.appendChild(field('지표(전략)', sel(Object.keys(STR).map(function (k) { return [k, STR[k].label]; }), CFG.str, function (v) { CFG.str = v; render(); })));
     STR[CFG.str].params.forEach(function (q) { var k = CFG.str + '.' + q[0], cur = CFG.p[k] != null ? CFG.p[k] : q[4]; r2.appendChild(field(q[1], q[2] === 'sel' ? sel(q[3], cur, function (v) { CFG.p[k] = v; }) : num(cur, q[3][0], q[3][1], 1, function (v) { CFG.p[k] = v; }))); });
+    card.appendChild(indPicker());
     var r3 = el('div', 'levrow'); card.appendChild(r3);
     r3.appendChild(field('방향', sel([['both', '롱 + 숏'], ['long', '롱만'], ['short', '숏만']], CFG.side, function (v) { CFG.side = v; })));
     r3.appendChild(field('수수료 (한쪽, %)', num(CFG.fee, 0, 1, 0.005, function (v) { CFG.fee = v; })));
@@ -148,7 +191,7 @@
     var h2 = el('div', 'liqh'); h2.textContent = '가격과 진입·청산 위치'; resBox.appendChild(h2);
     var pd = el('div', 'levchart'); pd.style.height = '360px'; resBox.appendChild(pd); var c2 = mkChart(pd, 360), cs = c2.addCandlestickSeries({ upColor: J.css('--up') || '#26a69a', downColor: J.css('--down') || '#ef5350', borderVisible: false, wickUpColor: J.css('--up') || '#26a69a', wickDownColor: J.css('--down') || '#ef5350' });
     cs.setData(d.t.map(function (t, k) { return { time: t, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k] }; }).slice(si));
-    var mk = r.mk.slice().sort(function (a, b) { return a.time - b.time; }); if (mk.length > 500) mk = mk.slice(mk.length - 500); try { cs.setMarkers(mk); } catch (e) {} c2.timeScale().fitContent();
+    var mk = r.mk.slice().sort(function (a, b) { return a.time - b.time; }); if (mk.length > 500) mk = mk.slice(mk.length - 500); mk = mk.concat(drawInds(c2, cs, d, si)).sort(function (a, b) { return a.time - b.time; }); if (mk.length > 800) mk = mk.slice(mk.length - 800); try { cs.setMarkers(mk); } catch (e) {} c2.timeScale().fitContent();
     var h3 = el('div', 'liqh'); h3.textContent = '거래 목록 (최근 40건)'; resBox.appendChild(h3);
     var tb = el('table', 'itbl'), hr = el('tr'); ['진입 시각', '방향', '진입가', '청산가', '손익', '이유'].forEach(function (x) { var th = el('th'); th.textContent = x; hr.appendChild(th); }); tb.appendChild(hr);
     r.trades.slice(-40).reverse().forEach(function (x) { var tr = el('tr'), c = function (v, k) { var td = el('td', k || ''); td.textContent = v; tr.appendChild(td); }; c(new Date(d.t[x.ei] * 1000).toLocaleString('ko-KR')); c(x.side > 0 ? '롱' : '숏', x.side > 0 ? 'up' : 'dn'); c(J.fmtPrice(CFG.sym, x.ep)); c(J.fmtPrice(CFG.sym, x.xp)); c(pc(x.pnl), cls(x.pnl)); c(x.reason); tb.appendChild(tr); });
