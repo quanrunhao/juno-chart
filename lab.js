@@ -7,11 +7,11 @@
   var TFL = J.TFS.filter(function (t) { return t[1] !== 'W'; });
   // 전략 목록: 새 지표는 여기에 하나 더 넣으면 된다. dir(d, p) → 봉마다 +1(오름·롱) / -1(내림·숏) / 0(아직 모름)
   var STR = {
-    hull: { label: '헐 이동평균 밴드 (초록이면 롱, 빨강이면 숏)', warm: 400,
+    hull: { ind: 'hullband', label: '헐 이동평균 밴드 (초록이면 롱, 빨강이면 숏)', warm: 400,
       params: [['type', '이동평균 종류', 'sel', [['0', '헐 이동평균 (HMA)'], ['1', '지수 (EMA)'], ['2', '가중 (WMA)'], ['3', '단순 (SMA)']], 0], ['len', '기간', 'num', [2, 1000], 55], ['shift', '밴드 폭(몇 봉 전과 비교)', 'num', [1, 50], 3]],
       dir: function (d, p) { return window.JunoInd.calc.hullBand(d, { type: +p.type, len: +p.len, shift: +p.shift, sig: 0 }).dir; } }
     ,
-    vwb: { label: '거래량 가중 밴드 (밴드 위로 나가면 롱, 아래로 나가면 숏)', warm: 300,
+    vwb: { ind: 'vwb', label: '거래량 가중 밴드 (밴드 위로 나가면 롱, 아래로 나가면 숏)', warm: 300,
       params: [['len', '추세 길이', 'num', [1, 500], 24], ['smooth', '추가 평활', 'num', [1, 200], 14], ['mult', '밴드 폭(ATR 배수)', 'num', [0.1, 10], 1], ['atrLen', 'ATR 기간', 'num', [1, 200], 14]],
       dir: function (d, p) { return window.JunoInd.calc.vwb(d, { len: +p.len, smooth: +p.smooth, mult: +p.mult, atrLen: +p.atrLen, tp: 0, tpz: 2, bb: 0, bbc: 5, sig: 0 }).st; } }
   };
@@ -102,7 +102,13 @@
   function mkInd(k, def) { var o = { id: 'lab' + k, type: k, vis: true, w: 1, p: {}, color: def.color || '#2196f3' }; def.params.forEach(function (q) { o.p[q.k] = q.def; }); return o; }
   function indPicker() {
     var JI = window.JunoInd, box2 = el('div', 'levrow'); if (!JI) return box2;
-    var lab = el('div', 'muted'); lab.textContent = '차트 안에 띄울 지표 (기본 설정값으로 그려요)'; box2.appendChild(lab);
+    var st0 = STR[CFG.str];
+    if (st0 && st0.ind) {
+      var sl = el('label', 'levf'), sc = el('input'); sc.type = 'checkbox'; sc.checked = CFG.showStr !== false;
+      sc.onchange = function () { CFG.showStr = sc.checked; save(); };
+      var ss = el('span'); ss.textContent = '고른 전략의 지표를 위에서 정한 값 그대로 차트에 같이 띄우기 (추천)'; sl.appendChild(sc); sl.appendChild(ss); box2.appendChild(sl);
+    }
+    var lab = el('div', 'muted'); lab.textContent = '그 밖에 더 띄울 지표 (기본 설정값으로 그려요)'; box2.appendChild(lab);
     var wrap = el('div', 'levrow');
     JI.order.forEach(function (k) {
       var def = JI.defs[k]; if (!def || def.group !== 'overlay') return;
@@ -119,10 +125,14 @@
   function drawInds(c2, cs, d, si) {
     var JI = window.JunoInd, mk = [], D = { c: d.c, v: d.v, h: d.h, l: d.l, o: d.o, t: d.t, sym: CFG.sym, tf: CFG.tf };
     if (!JI) return mk;
-    (CFG.ind || []).forEach(function (k) {
-      var def = JI.defs[k]; if (!def || NOSHOW[k] || def.group !== 'overlay') return;
+    var jobs = [], st = STR[CFG.str];
+    if (st && st.ind && CFG.showStr !== false) jobs.push({ k: st.ind, strat: true });
+    (CFG.ind || []).forEach(function (k) { if (!(st && st.ind === k && CFG.showStr !== false)) jobs.push({ k: k }); });
+    jobs.forEach(function (job) {
+      var k = job.k, def = JI.defs[k]; if (!def || NOSHOW[k] || def.group !== 'overlay') return;
       try {
         var ind = mkInd(k, def);
+        if (job.strat) { var sp = stratParams(); Object.keys(sp).forEach(function (q) { ind.p[q] = +sp[q]; }); if ('sig' in ind.p) ind.p.sig = 0; if ('barc' in ind.p) ind.p.barc = 0; }
         def.lines(ind).forEach(function (ln) {
           var arr = ln.calc(D), off = ln.off || 0; if (arr && !Array.isArray(arr)) arr = arr.v; if (!arr) return;
           var pts = [], j;
