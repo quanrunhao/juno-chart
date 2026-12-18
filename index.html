@@ -160,6 +160,7 @@
   .legend2 .li:hover { background: var(--hover); }
   .legend2 .li.sel, .dlg .item.sel { outline: 1px solid var(--accent); }
   .legend2 .li.off { opacity: .55; }
+  .legend2 .lfold { pointer-events: auto; cursor: pointer; border-radius: 4px; padding: 0 5px; margin-right: 4px; opacity: .75; user-select: none; } .legend2 .lfold:hover { background: var(--hover); opacity: 1; }
   .legend2 .gear { opacity: .45; margin-left: 2px; } .legend2 .li:hover .gear { opacity: 1; }
   .legend2 .li input { margin: 0 3px 0 0; vertical-align: -2px; cursor: pointer; }
   #dedit { position: fixed; left: 50%; top: 46px; transform: translateX(-50%); z-index: 120; display: none; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -200,7 +201,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=89">
+<link rel="stylesheet" href="side.css?v=90">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -251,7 +252,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-18)">V089</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-18)">V090</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -271,9 +272,9 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=89"><\/script>');</script>
-<script src="vendor/junobot.js?v=89"></script>
-<script src="indicators.js?v=89"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=90"><\/script>');</script>
+<script src="vendor/junobot.js?v=90"></script>
+<script src="indicators.js?v=90"></script>
 <script>
 (function () {
   'use strict';
@@ -300,6 +301,7 @@ if (!window.ResizeObserver) {
 
   var $ = function (id) { return document.getElementById(id); };
   function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  var LegFold = false; try { LegFold = localStorage.getItem('juno.legfold') === '1'; } catch (e) {}
   function store(k, v) { try { if (v === undefined) { var s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} return null; }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function tfInfo(v) { for (var i = 0; i < TFS.length; i++) if (TFS[i][1] === v) return TFS[i]; return TFS[3]; }
@@ -598,6 +600,7 @@ if (!window.ResizeObserver) {
     this.legend2 = el('div', 'legend legend2');
     this.indS = []; this.indDirty = false; this.indAt = 0; this.legKey = '';
     this.legend2.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.lfold')) { LegFold = !LegFold; store('juno.legfold', LegFold ? 1 : 0); panels.forEach(function (p) { p.legKey = ''; p.setIndLegend(null); }); return; }
       var li = e.target.closest ? e.target.closest('.li') : null; if (!li) return;
       var g = self.indS[+li.dataset.i]; if (!g) return;
       if (e.target.classList && e.target.classList.contains('gear')) { if (window.Juno.SD) window.Juno.SD.openInd(self, g.ind); return; }
@@ -1445,12 +1448,13 @@ if (!window.ResizeObserver) {
   };
   Panel.prototype.setIndLegend = function (param) {
     var self = this, last = this.data.length ? this.data[this.data.length - 1].time : null;
-    var key = this.indS.map(function (g) { return g.ind.id + g.name + (g.off ? 0 : 1) + (g.ind.vis ? 1 : 0) + (selInd && selInd.ind === g.ind ? 's' : ''); }).join('|');
+    var key = (LegFold ? 'F' : 'O') + this.indS.map(function (g) { return g.ind.id + g.name + (g.off ? 0 : 1) + (g.ind.vis ? 1 : 0) + (selInd && selInd.ind === g.ind ? 's' : ''); }).join('|');
     if (this.legKey !== key) {
       this.legKey = key;
-      this.legend2.innerHTML = this.indS.map(function (g, i) {
+      var fold = this.indS.length ? '<span class="lfold" title="지표 이름 접기·펴기">' + (LegFold ? '▸ 지표 ' + this.indS.length + '개' : '▾') + '</span>' : '';
+      this.legend2.innerHTML = fold + (LegFold ? '' : this.indS.map(function (g, i) {
         return '<span class="li' + (g.off ? ' off' : '') + (selInd && selInd.ind === g.ind ? ' sel' : '') + '" data-i="' + i + '" title="클릭해서 선택 · Delete 삭제 · Ctrl+C 복사 · 다른 차트에서 Ctrl+V 붙여넣기"><input type="checkbox"' + (g.ind.vis ? ' checked' : '') + ' title="차트에 표시 / 숨기기">' + g.name + ' <span class="vals"></span> <span class="gear" title="설정 열기">⚙</span></span>';
-      }).join('');
+      }).join(''));
     }
     var spans = this.legend2.querySelectorAll('.vals');
     this.indS.forEach(function (g, gi) {
@@ -2710,40 +2714,40 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=89"><\/script>'],
-  [1, '<script src="watch.js?v=89"><\/script>'],
-  [0, '<script src="book.js?v=89"><\/script>'],
-  [0, '<script src="screener.js?v=89"><\/script>'],
-  [1, '<script src="quotes.js?v=89"><\/script>'],
-  [1, '<script src="alerts.js?v=89"><\/script>'],
-  [1, '<script src="touch.js?v=89"><\/script>'],
-  [1, '<script src="anomaly.js?v=89"><\/script>'],
-  [0, '<script src="tree.js?v=89"><\/script>'],
-  [0, '<script src="layers.js?v=89"><\/script>'],
-  [1, '<script src="sync.js?v=89"><\/script>'],
-  [0, '<script src="custom.js?v=89"><\/script>'],
-  [0, '<script src="settings.js?v=89"><\/script>'],
-  [0, '<script src="news.js?v=89"><\/script>'],
-  [0, '<script src="econ.js?v=89"><\/script>'],
-  [0, '<script src="bottrades.js?v=89"><\/script>'],
-  [1, '<script src="insight.js?v=89"><\/script>'],
-  [1, '<script src="briefing.js?v=89"><\/script>'],
-  [1, '<script src="sectors.js?v=89"><\/script>'],
-  [1, '<script src="fear.js?v=89"><\/script>'],
-  [1, '<script src="dominance.js?v=89"><\/script>'],
-  [1, '<script src="liq.js?v=89"><\/script>'],
-  [0, '<script src="lev.js?v=89"><\/script>'],
-  [0, '<script src="lab.js?v=89"><\/script>'],
-  [1, '<script src="tf.js?v=89"><\/script>'],
-  [1, '<script src="whale.js?v=89"><\/script>'],
-  [1, '<script src="bookassist.js?v=89"><\/script>'],
-  [0, '<script src="journal.js?v=89"><\/script>'],
-  [0, '<script src="okx.js?v=89"><\/script>'],
-  [0, '<script src="links.js?v=89"><\/script>'],
-  [0, '<script src="bar.js?v=89"><\/script>'],
-  [0, '<script src="mobile.js?v=89"><\/script>']
+  [1, '<script src="side.js?v=90"><\/script>'],
+  [1, '<script src="watch.js?v=90"><\/script>'],
+  [0, '<script src="book.js?v=90"><\/script>'],
+  [0, '<script src="screener.js?v=90"><\/script>'],
+  [1, '<script src="quotes.js?v=90"><\/script>'],
+  [1, '<script src="alerts.js?v=90"><\/script>'],
+  [1, '<script src="touch.js?v=90"><\/script>'],
+  [1, '<script src="anomaly.js?v=90"><\/script>'],
+  [0, '<script src="tree.js?v=90"><\/script>'],
+  [0, '<script src="layers.js?v=90"><\/script>'],
+  [1, '<script src="sync.js?v=90"><\/script>'],
+  [0, '<script src="custom.js?v=90"><\/script>'],
+  [0, '<script src="settings.js?v=90"><\/script>'],
+  [0, '<script src="news.js?v=90"><\/script>'],
+  [0, '<script src="econ.js?v=90"><\/script>'],
+  [0, '<script src="bottrades.js?v=90"><\/script>'],
+  [1, '<script src="insight.js?v=90"><\/script>'],
+  [1, '<script src="briefing.js?v=90"><\/script>'],
+  [1, '<script src="sectors.js?v=90"><\/script>'],
+  [1, '<script src="fear.js?v=90"><\/script>'],
+  [1, '<script src="dominance.js?v=90"><\/script>'],
+  [1, '<script src="liq.js?v=90"><\/script>'],
+  [0, '<script src="lev.js?v=90"><\/script>'],
+  [0, '<script src="lab.js?v=90"><\/script>'],
+  [1, '<script src="tf.js?v=90"><\/script>'],
+  [1, '<script src="whale.js?v=90"><\/script>'],
+  [1, '<script src="bookassist.js?v=90"><\/script>'],
+  [0, '<script src="journal.js?v=90"><\/script>'],
+  [0, '<script src="okx.js?v=90"><\/script>'],
+  [0, '<script src="links.js?v=90"><\/script>'],
+  [0, '<script src="bar.js?v=90"><\/script>'],
+  [0, '<script src="mobile.js?v=90"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=89"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=90"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
