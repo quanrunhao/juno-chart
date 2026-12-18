@@ -425,6 +425,6 @@ details[open] > * { margin-top: 6px; }
 .sdshape .sdsel { flex: 1; max-width: 100%; }
 
 /* 부드러운 톤: 둥근 모서리와 얇은 선 */
-:root:not([data-theme="dark"]) .rbtn, :root:not([data-theme="dark"]) .tbtn { border-radius: var(--rad); }
-:root:not([data-theme="dark"]) #dock, :root:not([data-theme="dark"]) #rail { border-color: var(--line); }
+.rbtn, .tbtn { border-radius: var(--rad); }
+#dock, #rail { border-color: var(--line); }
 .bd { border-radius: 999px; }
