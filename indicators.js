@@ -447,10 +447,10 @@
     ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, R + 4, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
     ctx.lineWidth = R * 0.44; ctx.lineCap = 'butt';
     for (k = 0; k < RG_KEYS.length; k++) { w = r.W[RG_KEYS[k]][i]; if (!(w > 0)) continue; ctx.beginPath(); ctx.strokeStyle = rgColor(RG_KEYS[k]); ctx.arc(cx, cy, R * 0.78, a, a + w * Math.PI * 2); ctx.stroke(); a += w * Math.PI * 2; }
-    var nm = lab && B.LABELS[lab] ? B.LABELS[lab].name : '판정 없음', pc = lab && r.W[lab] ? Math.round(r.W[lab][i] * 100) : null, col = lab && B.LABELS[lab] ? B.LABELS[lab].color : '#888';
+    var nm = lab && B.LABELS[lab] ? B.LABELS[lab].name : '판정 없음', pc = lab && r.W[lab] ? Math.round(r.W[lab][i] * 100) : null, col = lab && B.LABELS[lab] ? rgColor(lab) : '#888';
     var dt = new Date(D.t[i] * 1000), head = hov ? (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2) + ' 장세' : '지금 장세';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.strokeStyle = bg; ctx.lineWidth = 4;
-    ctx.font = '11px sans-serif'; ctx.fillStyle = '#9aa0ad'; ctx.strokeText(head, cx, cy + R + 14); ctx.fillText(head, cx, cy + R + 14);
+    ctx.font = '11px sans-serif'; ctx.fillStyle = '#7E8A97'; ctx.strokeText(head, cx, cy + R + 14); ctx.fillText(head, cx, cy + R + 14);
     ctx.font = 'bold 14px sans-serif'; ctx.fillStyle = col; var tx = nm + (pc != null ? ' ' + pc + '%' : ''); ctx.strokeText(tx, cx, cy + R + 32); ctx.fillText(tx, cx, cy + R + 32);
     ctx.restore();
   }
@@ -594,10 +594,16 @@
     }
     ctx.restore();
   }
-  function rgColor(k) { var B = window.JunoBot; return B && B.LABELS && B.LABELS[k] ? B.LABELS[k].color : '#888'; }
+  var RG_PASTEL = { panicSell: '#B35254', downOne: '#D87F81', down: '#EAB595', range: '#ABB6C8', up: '#9FCAA3', upOne: '#6FAF7B', panicBuy: '#5D7599', none: '#C9C0B0' };
+  function rgColor(k) {
+    var pastel = false; try { pastel = getComputedStyle(document.documentElement).getPropertyValue('--pastel').trim() === '1'; } catch (e) {}
+    if (pastel && RG_PASTEL[k]) return RG_PASTEL[k];
+    var B = window.JunoBot; return B && B.LABELS && B.LABELS[k] ? B.LABELS[k].color : '#888';
+  }
 
   // ---------- 정의 ----------
-  var UP = '#26a69a', DN = '#ef5350';
+  var _pst = false; try { _pst = getComputedStyle(document.documentElement).getPropertyValue('--pastel').trim() === '1'; } catch (e) {}
+  var UP = _pst ? '#9FCAA3' : '#26a69a', DN = _pst ? '#D87F81' : '#ef5350';
   function P(k, l, min, max, step, def) { return { k: k, l: l, min: min, max: max, step: step, def: def }; }
   var defs = {
     bb: { label: '볼린저 밴드', group: 'overlay', color: '#2196f3', params: [P('len', '기간', 2, 500, 1, 20), P('mult', '배수', 0.1, 10, 0.1, 2)],
@@ -727,7 +733,7 @@
   function ictBoxes(ind, d) {
     var p = ind.p, n = d.c.length, out = [], fv = [], i, j;
     var fvgMin = (p.fvgPct || 0) / 100, gapMin = (p.gapPct || 0) / 100, obMin = (p.obPct || 0) / 100;
-    var BULL = '#26a69a', BEAR = '#ef5350';
+    var BULL = UP, BEAR = DN;
     // 메워진 봉 찾기: kind 'f'는 갭을 완전히 지나갈 때, 'o'는 종가가 박스를 반대로 뚫을 때
     function endOf(start, lo, hi, bull, kind) {
       for (var q = start; q < n; q++) {

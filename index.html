@@ -9,21 +9,29 @@
 <style>
   /* 색: 화이트(코랄 포인트) / 블랙(블루 포인트). 설정은 상단 ☀/☾ 버튼으로 바꾸고 이 기기에 저장 */
   :root {
-    --bg: #ffffff; --panel: #fbfbfa; --fg: #181a20; --muted: #7a7f8c; --line: #e7e8ea;
-    --up: #0f9d73; --down: #e5484d; --accent: #ff5a3c; --hover: #f1f1ef; --onacc: #ffffff;
+    --bg: #FAF8F4; --panel: #F2ECE1; --fg: #2C3540; --muted: #7E8A97; --line: #E4DCCE;
+    --up: #4A8552; --down: #B35254; --accent: #5D7599; --hover: #EAE2D3; --onacc: #ffffff;
+    --cup: #9FCAA3; --cdn: #D87F81; --sand: #EAB595; --dust: #ABB6C8; --vanilla: #EAD7BA; --pastel: 1; --rad: 8px;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) { --bg: #0b0d12; --panel: #11141b; --fg: #e9edf6; --muted: #8791a8; --line: #212633;
-            --up: #2fd3a0; --down: #ff5c70; --accent: #4c8dff; --hover: #1a1f2b; color-scheme: dark; }
+            --up: #2fd3a0; --down: #ff5c70; --accent: #4c8dff; --hover: #1a1f2b; --cup: #2fd3a0; --cdn: #ff5c70; --sand: #f5a623; --dust: #8791a8; --vanilla: #3a3326; --pastel: 0; --rad: 6px; color-scheme: dark; }
   }
   :root[data-theme="dark"] { --bg: #0b0d12; --panel: #11141b; --fg: #e9edf6; --muted: #8791a8; --line: #212633;
-            --up: #2fd3a0; --down: #ff5c70; --accent: #4c8dff; --hover: #1a1f2b; color-scheme: dark; }
+            --up: #2fd3a0; --down: #ff5c70; --accent: #4c8dff; --hover: #1a1f2b; --cup: #2fd3a0; --cdn: #ff5c70; --sand: #f5a623; --dust: #8791a8; --vanilla: #3a3326; --pastel: 0; --rad: 6px; color-scheme: dark; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; overflow: hidden; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
   body { background: var(--bg); color: var(--fg); display: flex; flex-direction: column;
          font: 14px/1.4 "IBM Plex Sans KR", -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; }
   button { font: inherit; color: inherit; }
   .up { color: var(--up) !important; } .down { color: var(--down) !important; }
+  /* 부드러운 톤: 숫자 정렬, 둥근 모서리, 얇은 선 (라이트 테마 위주, 색은 위 변수) */
+  body { font-variant-numeric: tabular-nums; }
+  button, input, select, textarea { font-variant-numeric: tabular-nums; }
+  :root[data-theme="light"] button, :root:not([data-theme]) button { border-radius: var(--rad); }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { border-radius: var(--rad); border-color: var(--line); background: var(--bg); color: var(--fg); }
+  :root:not([data-theme="dark"]) #top { background: var(--panel); border-bottom: 1px solid var(--line); }
+  .ctag, .mtf .mcl { font-variant-numeric: tabular-nums; }
 
   /* top bar */
   #top { display: flex; align-items: center; gap: 14px; padding: 6px 12px; background: var(--panel);
@@ -192,7 +200,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=87">
+<link rel="stylesheet" href="side.css?v=88">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -243,7 +251,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-17)">V087</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-18)">V088</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -263,9 +271,9 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=87"><\/script>');</script>
-<script src="vendor/junobot.js?v=87"></script>
-<script src="indicators.js?v=87"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=88"><\/script>');</script>
+<script src="vendor/junobot.js?v=88"></script>
+<script src="indicators.js?v=88"></script>
 <script>
 (function () {
   'use strict';
@@ -538,7 +546,7 @@ if (!window.ResizeObserver) {
     smma: function (v, p) { return cEma(v, p, true); }
   };
   var MA_NAMES = { sma: 'SMA', ema: 'EMA', wma: 'WMA', hma: 'HMA', smma: 'SMMA' };
-  var PALETTE = ['#f5a623', '#e91e63', '#00bcd4', '#9c27b0', '#8bc34a', '#ff5722', '#03a9f4', '#ffeb3b', '#795548', '#607d8b'];
+  var PALETTE = css('--pastel') === '1' ? ['#EAB595', '#ABB6C8', '#5D7599', '#D87F81', '#9FCAA3', '#C9A87C', '#8FA3BF', '#B8A9C9', '#A58F7B', '#7E8A97'] : ['#f5a623', '#e91e63', '#00bcd4', '#9c27b0', '#8bc34a', '#ff5722', '#03a9f4', '#ffeb3b', '#795548', '#607d8b'];
   function indName(ind) {
     var p = ind.p;
     if (window.JunoInd && window.JunoInd.defs[ind.type]) return window.JunoInd.defs[ind.type].name(ind);
@@ -680,8 +688,8 @@ if (!window.ResizeObserver) {
       } },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
     });
-    this.candles = chart.addCandlestickSeries({ upColor: css('--up'), downColor: css('--down'), borderVisible: false,
-      wickUpColor: css('--up'), wickDownColor: css('--down') });
+    this.candles = chart.addCandlestickSeries({ upColor: css('--cup'), downColor: css('--cdn'), borderVisible: false,
+      wickUpColor: css('--cup'), wickDownColor: css('--cdn') });
     this.volume = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol' });
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
     chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
@@ -718,7 +726,7 @@ if (!window.ResizeObserver) {
   };
 
   Panel.prototype.applyChart = function () {
-    var c = chartCfg(), up = css('--up'), dn = css('--down'), T = 'rgba(0,0,0,0)', line = c.gridCol || css('--line');
+    var c = chartCfg(), up = css('--cup'), dn = css('--cdn'), T = 'rgba(0,0,0,0)', line = c.gridCol || css('--line');
     this.candles.applyOptions({
       upColor: c.hollow || !c.body.on ? T : (c.body.up || up), downColor: c.body.on ? (c.body.dn || dn) : T,
       borderVisible: !!(c.border.on || c.hollow), borderUpColor: c.border.up || up, borderDownColor: c.border.dn || dn,
@@ -839,7 +847,7 @@ if (!window.ResizeObserver) {
   };
   Panel.prototype.setVolume = function () {
     this.volume.setData(this.data.map(function (b) {
-      return { time: b.time, value: b.volume, color: (b.close >= b.open ? css('--up') : css('--down')) + '66' };
+      return { time: b.time, value: b.volume, color: (b.close >= b.open ? css('--cup') : css('--cdn')) + '66' };
     }));
   };
   Panel.prototype.showMsg = function (t) { this.msg.textContent = t || ''; this.msg.style.display = t ? 'flex' : 'none'; };
@@ -1163,7 +1171,7 @@ if (!window.ResizeObserver) {
     if (last && bar.time === last.time) this.data[this.data.length - 1] = bar; else this.data.push(bar);
     this.indDirty = true;
     this.candles.update(bar);
-    this.volume.update({ time: bar.time, value: bar.volume, color: (bar.close >= bar.open ? css('--up') : css('--down')) + '66' });
+    this.volume.update({ time: bar.time, value: bar.volume, color: (bar.close >= bar.open ? css('--cup') : css('--cdn')) + '66' });
   };
 
   Panel.prototype.renderTicker = function () {
@@ -2702,40 +2710,40 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=87"><\/script>'],
-  [1, '<script src="watch.js?v=87"><\/script>'],
-  [0, '<script src="book.js?v=87"><\/script>'],
-  [0, '<script src="screener.js?v=87"><\/script>'],
-  [1, '<script src="quotes.js?v=87"><\/script>'],
-  [1, '<script src="alerts.js?v=87"><\/script>'],
-  [1, '<script src="touch.js?v=87"><\/script>'],
-  [1, '<script src="anomaly.js?v=87"><\/script>'],
-  [0, '<script src="tree.js?v=87"><\/script>'],
-  [0, '<script src="layers.js?v=87"><\/script>'],
-  [1, '<script src="sync.js?v=87"><\/script>'],
-  [0, '<script src="custom.js?v=87"><\/script>'],
-  [0, '<script src="settings.js?v=87"><\/script>'],
-  [0, '<script src="news.js?v=87"><\/script>'],
-  [0, '<script src="econ.js?v=87"><\/script>'],
-  [0, '<script src="bottrades.js?v=87"><\/script>'],
-  [1, '<script src="insight.js?v=87"><\/script>'],
-  [1, '<script src="briefing.js?v=87"><\/script>'],
-  [1, '<script src="sectors.js?v=87"><\/script>'],
-  [1, '<script src="fear.js?v=87"><\/script>'],
-  [1, '<script src="dominance.js?v=87"><\/script>'],
-  [1, '<script src="liq.js?v=87"><\/script>'],
-  [0, '<script src="lev.js?v=87"><\/script>'],
-  [0, '<script src="lab.js?v=87"><\/script>'],
-  [1, '<script src="tf.js?v=87"><\/script>'],
-  [1, '<script src="whale.js?v=87"><\/script>'],
-  [1, '<script src="bookassist.js?v=87"><\/script>'],
-  [0, '<script src="journal.js?v=87"><\/script>'],
-  [0, '<script src="okx.js?v=87"><\/script>'],
-  [0, '<script src="links.js?v=87"><\/script>'],
-  [0, '<script src="bar.js?v=87"><\/script>'],
-  [0, '<script src="mobile.js?v=87"><\/script>']
+  [1, '<script src="side.js?v=88"><\/script>'],
+  [1, '<script src="watch.js?v=88"><\/script>'],
+  [0, '<script src="book.js?v=88"><\/script>'],
+  [0, '<script src="screener.js?v=88"><\/script>'],
+  [1, '<script src="quotes.js?v=88"><\/script>'],
+  [1, '<script src="alerts.js?v=88"><\/script>'],
+  [1, '<script src="touch.js?v=88"><\/script>'],
+  [1, '<script src="anomaly.js?v=88"><\/script>'],
+  [0, '<script src="tree.js?v=88"><\/script>'],
+  [0, '<script src="layers.js?v=88"><\/script>'],
+  [1, '<script src="sync.js?v=88"><\/script>'],
+  [0, '<script src="custom.js?v=88"><\/script>'],
+  [0, '<script src="settings.js?v=88"><\/script>'],
+  [0, '<script src="news.js?v=88"><\/script>'],
+  [0, '<script src="econ.js?v=88"><\/script>'],
+  [0, '<script src="bottrades.js?v=88"><\/script>'],
+  [1, '<script src="insight.js?v=88"><\/script>'],
+  [1, '<script src="briefing.js?v=88"><\/script>'],
+  [1, '<script src="sectors.js?v=88"><\/script>'],
+  [1, '<script src="fear.js?v=88"><\/script>'],
+  [1, '<script src="dominance.js?v=88"><\/script>'],
+  [1, '<script src="liq.js?v=88"><\/script>'],
+  [0, '<script src="lev.js?v=88"><\/script>'],
+  [0, '<script src="lab.js?v=88"><\/script>'],
+  [1, '<script src="tf.js?v=88"><\/script>'],
+  [1, '<script src="whale.js?v=88"><\/script>'],
+  [1, '<script src="bookassist.js?v=88"><\/script>'],
+  [0, '<script src="journal.js?v=88"><\/script>'],
+  [0, '<script src="okx.js?v=88"><\/script>'],
+  [0, '<script src="links.js?v=88"><\/script>'],
+  [0, '<script src="bar.js?v=88"><\/script>'],
+  [0, '<script src="mobile.js?v=88"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=87"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=88"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
