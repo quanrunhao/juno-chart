@@ -41,16 +41,25 @@
     if (label) { x.font = 'bold 14px sans-serif'; x.fillStyle = 'rgba(0,0,0,.55)'; var tw = x.measureText(label).width; x.fillRect(6, 6, tw + 12, 24); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(label, 12, 18); }
     return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.78); });
   }
-  function captureChart() {
-    var p = J.active(); if (!p) return;
-    var shot; try { shot = p.chart.takeScreenshot(); } catch (e) { alert('차트를 캡처하지 못했어요.'); return; }
+  function captureBlob() {           // 지금 선택된 차트를 이미지(Blob 약속)로. 못 하면 null
+    var p = J.active(); if (!p) return null;
+    var shot; try { shot = p.chart.takeScreenshot(); } catch (e) { alert('차트를 캡처하지 못했어요.'); return null; }
     var c = document.createElement('canvas'); c.width = shot.width; c.height = shot.height;
     var x = c.getContext('2d'); x.drawImage(shot, 0, 0);
     try { x.drawImage(p.ov, 0, 0, c.width, c.height); } catch (e) {}      // 내가 그린 선·박스도 함께
     var t = new Date(), label = p.cfg.s + ' · ' + p.cfg.tf + ' · ' + pad(t.getMonth() + 1) + '/' + pad(t.getDate()) + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes());
-    if (selDay !== key(t)) { /* 다른 날짜 기록에 붙이는 것도 허용 */ }
-    shrink(c, label).then(addBlob);
+    return shrink(c, label);
   }
+  function captureChart() { var b = captureBlob(); if (b) b.then(addBlob); }
+  function fileBlob(f) {
+    return new Promise(function (ok) {
+      if (!f || f.type.indexOf('image') !== 0) return ok(null);
+      var im = new Image(), u = URL.createObjectURL(f);
+      im.onload = function () { shrink(im).then(ok); URL.revokeObjectURL(u); }; im.src = u;
+    });
+  }
+  // 분석 글(scen.js)도 같은 이미지 저장소를 쓴다
+  J.jImg = { capture: captureBlob, file: fileBlob, put: function (blob) { var id = 'i' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); return putImg(id, blob).then(function () { return id; }); }, url: urlOf, del: function (id) { delImg(id); delete urls[id]; }, show: function (id) { show(id); } };
   function fromFile(f) {
     if (!f || f.type.indexOf('image') !== 0) return;
     var im = new Image(), u = URL.createObjectURL(f);

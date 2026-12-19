@@ -85,16 +85,32 @@
       if (x.id === aOpen) {
         var f = el('div', 'sec'), nm = el('input', 'sinp'); nm.placeholder = '분석 제목'; nm.value = x.n; nm.style.cssText = 'width:100%;font-weight:700;margin-bottom:6px'; nm.oninput = function () { x.n = nm.value; aSave(); };
         var sy = el('input', 'sinp'); sy.placeholder = '종목·주제 (예: BTC, ETF 자금)'; sy.value = x.sym; sy.style.cssText = 'width:100%;margin-bottom:6px'; sy.oninput = function () { x.sym = sy.value; aSave(); };
+        var imgs = el('div', 'jimgs'), JI = J.jImg;
+        function drawImgs() {
+          imgs.innerHTML = '';
+          (x.imgs || []).forEach(function (id) {
+            var bx = el('div', 'jimg'), im = el('img'); JI.url(id).then(function (u) { if (u) im.src = u; }); im.onclick = function () { JI.show(id); };
+            var rm = el('button', '', '✕'); rm.type = 'button'; rm.title = '이미지 삭제';
+            rm.onclick = function () { if (!confirm('이 이미지를 삭제할까요?')) return; x.imgs = x.imgs.filter(function (v) { return v !== id; }); JI.del(id); aSave(); drawImgs(); };
+            bx.appendChild(im); bx.appendChild(rm); imgs.appendChild(bx);
+          });
+        }
+        function addB(p) { if (!p) return; p.then(function (b) { if (!b) return; return JI.put(b).then(function (id) { (x.imgs = x.imgs || []).push(id); aSave(); drawImgs(); }); }).catch(function () { alert('이미지를 저장하지 못했어요. (브라우저가 저장을 막았을 수 있어요)'); }); }
+        drawImgs();
+        var br = el('div', 'frm'), cb = el('button', 'sbtn pri', '📷 지금 차트 캡처'), ub = el('button', 'sbtn', '이미지 올리기'), fi = el('input'); cb.type = ub.type = 'button'; fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.style.display = 'none';
+        cb.onclick = function () { addB(JI.capture()); }; ub.onclick = function () { fi.click(); }; fi.onchange = function () { [].forEach.call(fi.files, function (f) { addB(JI.file(f)); }); fi.value = ''; };
+        br.appendChild(cb); br.appendChild(ub); br.appendChild(fi);
         var ta = area('분석 내용 (근거, 핵심 가격대, 예상 흐름, 틀렸을 때 기준 등)', x.t, 12, function (v) { x.t = v; aSave(); });
         var row = el('div', 'frm'), ok = el('button', 'sbtn pri', '닫기'), del = el('button', 'sbtn danger', '삭제'); ok.type = del.type = 'button';
         ok.onclick = function () { aOpen = null; aRender(); };
-        del.onclick = function () { if (confirm('"' + (x.n || '제목 없음') + '" 분석을 삭제할까요?')) { A = A.filter(function (y) { return y !== x; }); aSave(); aOpen = null; aRender(); } };
+        del.onclick = function () { if (confirm('"' + (x.n || '제목 없음') + '" 분석을 삭제할까요?')) { (x.imgs || []).forEach(function (id) { if (J.jImg) J.jImg.del(id); }); A = A.filter(function (y) { return y !== x; }); aSave(); aOpen = null; aRender(); } };
         row.appendChild(ok); row.appendChild(del);
-        [nm, sy, ta, el('div', 'muted', '작성일 ' + fmtD(x.at)), row].forEach(function (e) { f.appendChild(e); }); abox.appendChild(f); return;
+        ta.onpaste = function (ev) { var its = (ev.clipboardData || {}).items || []; for (var i = 0; i < its.length; i++) if (its[i].type.indexOf('image') === 0) { ev.preventDefault(); addB(JI.file(its[i].getAsFile())); return; } };
+        [nm, sy, imgs, br, ta, el('div', 'muted', '작성일 ' + fmtD(x.at)), row].forEach(function (e) { f.appendChild(e); }); abox.appendChild(f); return;
       }
       var c = el('div', 'sec'); c.style.cursor = 'pointer';
       var h = el('b'); h.textContent = x.n || '(제목 없음)'; c.appendChild(h);
-      var m = el('div', 'muted'); m.textContent = (x.sym ? x.sym + ' · ' : '') + fmtD(x.at); m.style.cssText = 'margin-top:2px;font-size:11px'; c.appendChild(m);
+      var m = el('div', 'muted'); m.textContent = (x.sym ? x.sym + ' · ' : '') + fmtD(x.at) + (x.imgs && x.imgs.length ? ' · 📷 ' + x.imgs.length : ''); m.style.cssText = 'margin-top:2px;font-size:11px'; c.appendChild(m);
       if (x.t) { var p = el('div'); p.textContent = x.t.length > 90 ? x.t.slice(0, 90) + '…' : x.t; p.style.cssText = 'margin-top:4px;font-size:12px;white-space:pre-wrap'; c.appendChild(p); }
       c.onclick = function () { aOpen = x.id; aRender(); }; abox.appendChild(c);
     });
