@@ -254,14 +254,14 @@
     var type = sel([['price', '가격'], ['ma', '이평선'], ['custom', '내 지표']], 'ma'); fS.appendChild(lab('종류', type));
     var fP = el('div', 'frm'), pdir = sel([['up', '위로 돌파'], ['down', '아래로 돌파']], 'up'), pval = el('input', 'sinp n'); pval.type = 'number'; pval.step = 'any'; pval.style.width = '110px';
     fP.appendChild(lab('조건', pdir)); fP.appendChild(lab('가격', pval));
-    var fM = el('div', 'frm'), tf = sel(J.TFS.map(function (t) { return [t[1], t[0]]; }), '60'),
+    var fM = el('div', 'frm'), tf = sel(J.TFS.filter(function (t) { return t[1] !== 'Y'; }).map(function (t) { return [t[1], t[0]]; }), '60'),
       kind = sel(Object.keys(J.MA_NAMES).map(function (k) { return [k, J.MA_NAMES[k]]; }), 'ema'), len = el('input', 'sinp n'),
       mdir = sel([['up', '종가가 위로 돌파'], ['down', '종가가 아래로 돌파'], ['touch', '캔들이 이평선에 닿음']], 'up'), cl = el('input');
     len.type = 'number'; len.value = 200; cl.type = 'checkbox';
     fM.appendChild(lab('시간봉', tf)); fM.appendChild(lab('종류', kind)); fM.appendChild(lab('기간', len)); fM.appendChild(lab('조건', mdir));
     var lcl = el('label', '', ''); lcl.appendChild(cl); lcl.appendChild(document.createTextNode(' 봉이 마감됐을 때만 확인'));
     fM.appendChild(lcl);
-    var fC = el('div', 'frm'), cKey = sel([], ''), cLine = sel([], ''), cTf = sel(J.TFS.map(function (t) { return [t[1], t[0]]; }), '60'),
+    var fC = el('div', 'frm'), cKey = sel([], ''), cLine = sel([], ''), cTf = sel(J.TFS.filter(function (t) { return t[1] !== 'Y'; }).map(function (t) { return [t[1], t[0]]; }), '60'),
       cDir = sel([['up', '종가가 위로 돌파'], ['down', '종가가 아래로 돌파'], ['touch', '캔들이 지표선에 닿음']], 'up'), cCl = el('input');
     cCl.type = 'checkbox';
     function fillCustom() {

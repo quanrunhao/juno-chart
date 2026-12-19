@@ -201,7 +201,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=90">
+<link rel="stylesheet" href="side.css?v=91">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -252,7 +252,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-18)">V090</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-19)">V091</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -272,15 +272,15 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=90"><\/script>');</script>
-<script src="vendor/junobot.js?v=90"></script>
-<script src="indicators.js?v=90"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=91"><\/script>');</script>
+<script src="vendor/junobot.js?v=91"></script>
+<script src="indicators.js?v=91"></script>
 <script>
 (function () {
   'use strict';
   var REST = 'https://api.bybit.com/v5/market';
   var WS_URL = 'wss://stream.bybit.com/v5/public/linear';
-  var TFS = [['1분','1',60],['5분','5',300],['15분','15',900],['30분','30',1800],['1시간','60',3600],['4시간','240',14400],['일','D',86400],['주','W',604800]];
+  var TFS = [['1분','1',60],['5분','5',300],['15분','15',900],['30분','30',1800],['1시간','60',3600],['4시간','240',14400],['일','D',86400],['주','W',604800],['월','M',2592000],['년','Y',31536000]];
   var LAYOUTS = {
     '1':  { n: 1, cols: '1fr', rows: '1fr', areas: '"a"' },
     '2v': { n: 2, cols: '1fr 1fr', rows: '1fr', areas: '"a b"' },
@@ -832,7 +832,7 @@ if (!window.ResizeObserver) {
   Panel.prototype.mtfBuild = function () {
     var self = this, sym = this.cfg.s;
     this.mtfClear(); this.mtfEl.innerHTML = '';
-    TFS.forEach(function (t) {
+    TFS.slice(0, 8).forEach(function (t) {
       var cell = el('div', 'mc' + (t[1] === self.cfg.tf ? ' cur' : '')), lab = el('div', 'mcl', t[0]), catcher = el('div', 'mcc');
       self.mtfEl.appendChild(cell);
       var mp = new Panel({ s: sym, tf: t[1], ind: self.cfg.ind || [], log: self.cfg.log, _mini: cell }, 'a', false);
@@ -863,13 +863,27 @@ if (!window.ResizeObserver) {
       '<span>거래량 <b>' + fmt(b.volume, 3) + '</b></span>';
   };
 
+  // 년봉: 바이비트에 년봉이 없어서 월봉을 받아 같은 해(UTC)끼리 묶는다
+  function yearBars(mon) {
+    var out = [], cur = null;
+    mon.slice().sort(function (a, b) { return a.time - b.time; }).forEach(function (m) {
+      var y = Date.UTC(new Date(m.time * 1000).getUTCFullYear(), 0, 1) / 1000;
+      if (cur && cur.time === y) { cur.high = Math.max(cur.high, m.high); cur.low = Math.min(cur.low, m.low); cur.close = m.close; cur.volume += m.volume; }
+      else { cur = { time: y, open: m.open, high: m.high, low: m.low, close: m.close, volume: m.volume }; out.push(cur); }
+    });
+    return out;
+  }
   Panel.prototype.fetchKlines = function (end) {
-    var url = REST + '/kline?category=linear&symbol=' + this.cfg.s + '&interval=' + this.cfg.tf + '&limit=1000' + (end ? '&end=' + end : '');
+    var isY = this.cfg.tf === 'Y', self = this;
+    var url = REST + '/kline?category=linear&symbol=' + this.cfg.s + '&interval=' + (isY ? 'M' : this.cfg.tf) + '&limit=1000' + (end ? '&end=' + end : '');
     return Api.get(url, end ? 0 : 20000).then(function (j) {
       if (j.retCode !== 0) throw new Error(j.retMsg || 'API error');
-      return j.result.list.map(function (r) {
+      var bars = j.result.list.map(function (r) {
         return { time: Math.floor(+r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] };
       }).reverse();
+      if (!isY) return bars;
+      if (!end) self._mon = bars.slice(); else self._mon = bars.concat(self._mon || []);
+      return yearBars(bars);
     });
   };
 
@@ -882,8 +896,18 @@ if (!window.ResizeObserver) {
     this.candles.setData([]); this.volume.setData([]); this.setLegend(null); this.indDirty = true;
     this.priceEl.textContent = '--'; this.chgEl.textContent = '';
     if (this.unK) this.unK(); if (this.unT) this.unT();
-    this.unK = Feed.sub('kline.' + this.cfg.tf + '.' + sym, function (m) {
+    this.unK = Feed.sub('kline.' + (this.cfg.tf === 'Y' ? 'M' : this.cfg.tf) + '.' + sym, function (m) {
       if (my !== self.gen || !self.data.length || self.rp) return;
+      if (self.cfg.tf === 'Y') {
+        m.data.forEach(function (k) {
+          var mb = { time: Math.floor(k.start / 1000), open: +k.open, high: +k.high, low: +k.low, close: +k.close, volume: +k.volume }, mon = self._mon || (self._mon = []), j;
+          for (j = mon.length - 1; j >= 0 && mon[j].time > mb.time; j--);
+          if (j >= 0 && mon[j].time === mb.time) mon[j] = mb; else mon.splice(j + 1, 0, mb);
+          var yb = yearBars(mon); self.upsert(yb[yb.length - 1]);
+        });
+        self.setLegend(self.data[self.data.length - 1]);
+        return;
+      }
       m.data.forEach(function (k) {
         self.upsert({ time: Math.floor(k.start / 1000), open: +k.open, high: +k.high, low: +k.low, close: +k.close, volume: +k.volume });
       });
@@ -1846,7 +1870,7 @@ if (!window.ResizeObserver) {
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   Panel.prototype.pinBox = function (ctx, d, a) {
-    var t = d.pts[0].t, dt = new Date(t * 1000), day = this.cfg.tf === 'D' || this.cfg.tf === 'W';
+    var t = d.pts[0].t, dt = new Date(t * 1000), day = this.cfg.tf === 'D' || this.cfg.tf === 'W' || this.cfg.tf === 'M' || this.cfg.tf === 'Y';
     var l1 = dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()) + (day ? '' : ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes()));
     var lines = [l1, '가격 ' + fmt(d.pts[0].p, this.prec)]; if (d.txt) lines.push(d.txt);
     var size = 9 + Math.round((d.w || 1.5) * 2); ctx.font = '600 ' + size + 'px sans-serif';
@@ -2714,40 +2738,40 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=90"><\/script>'],
-  [1, '<script src="watch.js?v=90"><\/script>'],
-  [0, '<script src="book.js?v=90"><\/script>'],
-  [0, '<script src="screener.js?v=90"><\/script>'],
-  [1, '<script src="quotes.js?v=90"><\/script>'],
-  [1, '<script src="alerts.js?v=90"><\/script>'],
-  [1, '<script src="touch.js?v=90"><\/script>'],
-  [1, '<script src="anomaly.js?v=90"><\/script>'],
-  [0, '<script src="tree.js?v=90"><\/script>'],
-  [0, '<script src="layers.js?v=90"><\/script>'],
-  [1, '<script src="sync.js?v=90"><\/script>'],
-  [0, '<script src="custom.js?v=90"><\/script>'],
-  [0, '<script src="settings.js?v=90"><\/script>'],
-  [0, '<script src="news.js?v=90"><\/script>'],
-  [0, '<script src="econ.js?v=90"><\/script>'],
-  [0, '<script src="bottrades.js?v=90"><\/script>'],
-  [1, '<script src="insight.js?v=90"><\/script>'],
-  [1, '<script src="briefing.js?v=90"><\/script>'],
-  [1, '<script src="sectors.js?v=90"><\/script>'],
-  [1, '<script src="fear.js?v=90"><\/script>'],
-  [1, '<script src="dominance.js?v=90"><\/script>'],
-  [1, '<script src="liq.js?v=90"><\/script>'],
-  [0, '<script src="lev.js?v=90"><\/script>'],
-  [0, '<script src="lab.js?v=90"><\/script>'],
-  [1, '<script src="tf.js?v=90"><\/script>'],
-  [1, '<script src="whale.js?v=90"><\/script>'],
-  [1, '<script src="bookassist.js?v=90"><\/script>'],
-  [0, '<script src="journal.js?v=90"><\/script>'],
-  [0, '<script src="okx.js?v=90"><\/script>'],
-  [0, '<script src="links.js?v=90"><\/script>'],
-  [0, '<script src="bar.js?v=90"><\/script>'],
-  [0, '<script src="mobile.js?v=90"><\/script>']
+  [1, '<script src="side.js?v=91"><\/script>'],
+  [1, '<script src="watch.js?v=91"><\/script>'],
+  [0, '<script src="book.js?v=91"><\/script>'],
+  [0, '<script src="screener.js?v=91"><\/script>'],
+  [1, '<script src="quotes.js?v=91"><\/script>'],
+  [1, '<script src="alerts.js?v=91"><\/script>'],
+  [1, '<script src="touch.js?v=91"><\/script>'],
+  [1, '<script src="anomaly.js?v=91"><\/script>'],
+  [0, '<script src="tree.js?v=91"><\/script>'],
+  [0, '<script src="layers.js?v=91"><\/script>'],
+  [1, '<script src="sync.js?v=91"><\/script>'],
+  [0, '<script src="custom.js?v=91"><\/script>'],
+  [0, '<script src="settings.js?v=91"><\/script>'],
+  [0, '<script src="news.js?v=91"><\/script>'],
+  [0, '<script src="econ.js?v=91"><\/script>'],
+  [0, '<script src="bottrades.js?v=91"><\/script>'],
+  [1, '<script src="insight.js?v=91"><\/script>'],
+  [1, '<script src="briefing.js?v=91"><\/script>'],
+  [1, '<script src="sectors.js?v=91"><\/script>'],
+  [1, '<script src="fear.js?v=91"><\/script>'],
+  [1, '<script src="dominance.js?v=91"><\/script>'],
+  [1, '<script src="liq.js?v=91"><\/script>'],
+  [0, '<script src="lev.js?v=91"><\/script>'],
+  [0, '<script src="lab.js?v=91"><\/script>'],
+  [1, '<script src="tf.js?v=91"><\/script>'],
+  [1, '<script src="whale.js?v=91"><\/script>'],
+  [1, '<script src="bookassist.js?v=91"><\/script>'],
+  [0, '<script src="journal.js?v=91"><\/script>'],
+  [0, '<script src="okx.js?v=91"><\/script>'],
+  [0, '<script src="links.js?v=91"><\/script>'],
+  [0, '<script src="bar.js?v=91"><\/script>'],
+  [0, '<script src="mobile.js?v=91"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=90"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=91"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
