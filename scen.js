@@ -1,4 +1,4 @@
-/* 대응 시나리오: 상황별로 내 대응을 미리 적어 두고, 때가 되면 보고 그대로 행동하기 위한 메모장.
+/* 대응 시나리오(+분석 글): 기록 탭 안의 '시나리오'·'분석' 칸.  상황별로 내 대응을 미리 적어 두고, 때가 되면 보고 그대로 행동하기 위한 메모장.
    시나리오마다 이름 · 이런 상황이면(조건) · 대응 단계(체크) · 메모 · 상태(대기/발동 중/끝). localStorage('juno.scen'), 백업에 포함됨 */
 (function () {
   'use strict';
@@ -68,6 +68,39 @@
       box.appendChild(c);
     });
   }
-  J.side.register('scen', { label: '시나리오', title: '대응 시나리오', icon: 'check', order: 67,
-    mount: function (c) { var sc = el('div', 'dscroll'); box = el('div', 'sec'); sc.appendChild(box); c.appendChild(sc); render(); }, onShow: render });
+
+  // ===== 분석: 시장·종목을 보고 쓴 분석 글 (제목, 종목, 날짜, 글). 시나리오와 짝으로 쓰도록 나란히 둔다 =====
+  var A = J.store('juno.analysis') || [];   // [{ id, n, sym, t, at }]
+  var abox, aOpen = null, aq = '';
+  function aSave() { J.store('juno.analysis', A); }
+  function aRender() {
+    if (!abox) return; abox.innerHTML = '';
+    var top = el('div', 'frm'), add = el('button', 'sbtn pri', '+ 새 분석'); add.type = 'button';
+    add.onclick = function () { var x = { id: uid(), n: '', sym: '', t: '', at: Date.now() }; A.unshift(x); aSave(); aOpen = x.id; aRender(); };
+    top.appendChild(add);
+    if (A.length > 4) { var s = el('input', 'sinp'); s.placeholder = '검색'; s.value = aq; s.style.flex = '1'; s.oninput = function () { aq = s.value; aRender(); var n = abox.querySelector('input.sinp'); if (n) { n.focus(); n.setSelectionRange(aq.length, aq.length); } }; top.appendChild(s); }
+    abox.appendChild(top);
+    if (!A.length) { abox.appendChild(el('div', 'muted', '시장이나 종목을 보고 내린 분석을 글로 남기는 곳이에요. 예: "ETF 자금 유출 분석 — 9만 이탈 시 8.5만까지 열어 둔다". 시나리오 탭의 대응과 같이 쓰면 좋아요.')); return; }
+    A.filter(function (x) { return !aq || (x.n + ' ' + x.sym + ' ' + x.t).toLowerCase().indexOf(aq.toLowerCase()) >= 0; }).forEach(function (x) {
+      if (x.id === aOpen) {
+        var f = el('div', 'sec'), nm = el('input', 'sinp'); nm.placeholder = '분석 제목'; nm.value = x.n; nm.style.cssText = 'width:100%;font-weight:700;margin-bottom:6px'; nm.oninput = function () { x.n = nm.value; aSave(); };
+        var sy = el('input', 'sinp'); sy.placeholder = '종목·주제 (예: BTC, ETF 자금)'; sy.value = x.sym; sy.style.cssText = 'width:100%;margin-bottom:6px'; sy.oninput = function () { x.sym = sy.value; aSave(); };
+        var ta = area('분석 내용 (근거, 핵심 가격대, 예상 흐름, 틀렸을 때 기준 등)', x.t, 12, function (v) { x.t = v; aSave(); });
+        var row = el('div', 'frm'), ok = el('button', 'sbtn pri', '닫기'), del = el('button', 'sbtn danger', '삭제'); ok.type = del.type = 'button';
+        ok.onclick = function () { aOpen = null; aRender(); };
+        del.onclick = function () { if (confirm('"' + (x.n || '제목 없음') + '" 분석을 삭제할까요?')) { A = A.filter(function (y) { return y !== x; }); aSave(); aOpen = null; aRender(); } };
+        row.appendChild(ok); row.appendChild(del);
+        [nm, sy, ta, el('div', 'muted', '작성일 ' + fmtD(x.at)), row].forEach(function (e) { f.appendChild(e); }); abox.appendChild(f); return;
+      }
+      var c = el('div', 'sec'); c.style.cursor = 'pointer';
+      var h = el('b'); h.textContent = x.n || '(제목 없음)'; c.appendChild(h);
+      var m = el('div', 'muted'); m.textContent = (x.sym ? x.sym + ' · ' : '') + fmtD(x.at); m.style.cssText = 'margin-top:2px;font-size:11px'; c.appendChild(m);
+      if (x.t) { var p = el('div'); p.textContent = x.t.length > 90 ? x.t.slice(0, 90) + '…' : x.t; p.style.cssText = 'margin-top:4px;font-size:12px;white-space:pre-wrap'; c.appendChild(p); }
+      c.onclick = function () { aOpen = x.id; aRender(); }; abox.appendChild(c);
+    });
+  }
+  // 기록 탭(journal.js)이 시나리오·분석 칸을 가져다 쓴다
+  J.jTabs = J.jTabs || {};
+  J.jTabs.scen = { mount: function (c) { box = c; render(); }, show: render };
+  J.jTabs.ana = { mount: function (c) { abox = c; aRender(); }, show: aRender };
 })();

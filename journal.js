@@ -8,7 +8,7 @@
   var MOODS = ['😄', '🙂', '😐', '😟', '😡'];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   var cur = new Date(), view = new Date(cur.getFullYear(), cur.getMonth(), 1), selDay = key(cur);
-  var calEl, edEl, tabEl, urls = {}, timer = null, mode = 'rec';
+  var xEl = {}, calEl, edEl, tabEl, urls = {}, timer = null, mode = 'rec';
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -128,14 +128,19 @@
   }
   function layout() {
     tabEl.innerHTML = '';
-    [['rec', '매매기록'], ['cal', '캘린더']].forEach(function (m) {
+    [['rec', '매매기록'], ['scen', '시나리오'], ['ana', '분석'], ['cal', '캘린더']].forEach(function (m) {
       var b = el('button', 'sbtn' + (mode === m[0] ? ' pri' : ''), m[1]); b.type = 'button';
       b.onclick = function () { mode = m[0]; layout(); }; tabEl.appendChild(b);
     });
     calEl.style.display = mode === 'cal' ? '' : 'none'; edEl.style.display = mode === 'rec' ? '' : 'none';
-    if (mode === 'cal') renderCal(); else renderEd();
+    ['scen', 'ana'].forEach(function (k) {
+      var h = J.jTabs && J.jTabs[k]; if (!h) return;
+      if (!xEl[k]) { xEl[k] = el('div', 'sec'); xEl[k].style.display = 'none'; calEl.parentNode.appendChild(xEl[k]); h.mount(xEl[k]); }
+      xEl[k].style.display = mode === k ? '' : 'none'; if (mode === k) h.show();
+    });
+    if (mode === 'cal') renderCal(); else if (mode === 'rec') renderEd();
   }
-  J.side.register('journal', { label: '기록', title: '매매 기록', icon: 'note', order: 64,
+  J.side.register('journal', { label: '기록', title: '기록 (매매기록·시나리오·분석)', icon: 'note', order: 64,
     mount: function (c) {
       tabEl = el('div', 'jtabs'); var sc = el('div', 'dscroll'); calEl = el('div', 'sec'); edEl = el('div', 'sec jed'); sc.appendChild(calEl); sc.appendChild(edEl);
       c.appendChild(tabEl); c.appendChild(sc); layout();
