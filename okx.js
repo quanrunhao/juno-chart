@@ -69,6 +69,20 @@
     ctx.fillStyle = color; ctx.globalAlpha = 0.92; ctx.fillRect(x, y - 9, w, 18); ctx.globalAlpha = 1;
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 5, y); ctx.restore();
   }
+  // 마우스 가격에서 내 포지션이 청산되면 얼마(USDT)·몇 %인지 (차트 마우스 옆 표시용). 수량은 명목가치÷현재가로 추정, %는 증거금 대비
+  J.okxPnl = function (s, price) {
+    if (!connected() || !(price > 0)) return [];
+    var out = [];
+    S.pos.forEach(function (x) {
+      if (sym(x.instId) !== s) return;
+      var long = x.posSide === 'long' || (x.posSide === 'net' && +x.pos > 0), avg = +x.avgPx, mk = +x.markPx || +x.last || 0, notional = +x.notionalUsd;
+      if (!(avg > 0) || !(notional > 0) || !(mk > 0)) return;
+      var units = notional / mk, usd = (long ? 1 : -1) * units * (price - avg), margin = +x.imr || +x.margin, lev = +x.lever || 0;
+      var pct = margin > 0 ? usd / margin * 100 : (lev ? (long ? 1 : -1) * (price - avg) / avg * lev * 100 : null);
+      out.push({ long: long, usd: usd, pct: pct, lev: lev });
+    });
+    return out;
+  };
   J.okxDraw = function (p, ctx, pl) {
     if (!CFG.line || !connected()) return;
     var s = p.cfg.s, up = J.css('--up'), dn = J.css('--down');
