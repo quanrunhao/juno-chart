@@ -440,7 +440,7 @@
     for (i = 0; i < n; i++) { D.t[i] = data[i].time; D.o[i] = data[i].open; D.h[i] = data[i].high; D.l[i] = data[i].low; D.c[i] = data[i].close; D.v[i] = data[i].volume; }
     var r = regime(D); if (!r) return;
     i = n - 1; var hov = false;
-    if (p.hover !== 0 && P.mouse) { try { var t = P.chart.timeScale().coordinateToTime(P.mouse.x); if (t != null) { var lo = 0, hi = n - 1; while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (D.t[mid] <= t) lo = mid; else hi = mid - 1; } if (D.t[lo] <= t) { i = lo; hov = i !== n - 1; } } } catch (e) {} }
+    if (p.hover !== 0 && (P.mouse || P.hovT != null)) { try { var t = P.mouse ? P.chart.timeScale().coordinateToTime(P.mouse.x) : P.hovT; if (t != null) { var lo = 0, hi = n - 1; while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (D.t[mid] <= t) lo = mid; else hi = mid - 1; } if (D.t[lo] <= t) { i = lo; hov = i !== n - 1; } } } catch (e) {} }
     var size = Math.max(50, Math.min(220, p.size || 96)), R = size / 2, cx, cy, M = 14, top = 58, pos = p.pos || 0, a = -Math.PI / 2, lab = r.labels[i], k, w;
     cx = (pos === 1 || pos === 3) ? M + R : pl.w - M - R; cy = (pos === 2 || pos === 3) ? pl.h - 70 - R : top + R;
     var bg = (getComputedStyle(document.documentElement).getPropertyValue('--bg') || '#111').trim() || '#111';
