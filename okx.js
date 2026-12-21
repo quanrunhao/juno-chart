@@ -81,18 +81,20 @@
       }).catch(function () {});
     })(0, '');
   }
+  function lum(c) { var m = /^#?([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m) return 0.3; var n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
   function drawFills(p, ctx, pl) {
     if (CFG.fills === false || !connected() || !S.fills.length || !p.data.length) return;
-    var d = p.data, s = p.cfg.s, first = d[0].time, ac = J.css('--accent'), last = d[d.length - 1].time + (p.ivl ? p.ivl() : 0);
+    var d = p.data, s = p.cfg.s, first = d[0].time, upc = J.css('--up'), dnc = J.css('--down'), last = d[d.length - 1].time + (p.ivl ? p.ivl() : 0);
     ctx.save(); ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     S.fills.forEach(function (f) {
       if (f.s !== s || f.t < first || f.t > last) return;
       var lo = 0, hi = d.length - 1, r = 0; while (lo <= hi) { var m = (lo + hi) >> 1; if (d[m].time <= f.t) { r = m; lo = m + 1; } else hi = m - 1; }
       var x = p.timeToX(d[r].time), y = p.pToY(f.px); if (x == null || y == null || x < -10 || x > pl.w + 10) return;
       var sellSide = f.tag === 'LS' || f.tag === 'SS', yy = y + (sellSide ? -11 : 11), w = 22, h = 14;
+      var ac = sellSide ? dnc : upc;      // 산 것(LL·SL)은 초록, 판 것(LS·SS)은 빨강 — 롱·숏 상관없이
       ctx.fillStyle = ac; ctx.globalAlpha = 0.92; ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x - w / 2, yy - h / 2, w, h, 7); else ctx.rect(x - w / 2, yy - h / 2, w, h);
-      ctx.fill(); ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillText(f.tag, x, yy + 0.5);
+      ctx.fill(); ctx.globalAlpha = 1; ctx.fillStyle = lum(ac) > 0.6 ? '#1b2330' : '#fff'; ctx.fillText(f.tag, x, yy + 0.5);
       ctx.strokeStyle = ac; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yy + (sellSide ? h / 2 : -h / 2)); ctx.lineTo(x, y); ctx.stroke();
     });
     ctx.restore();
@@ -168,7 +170,7 @@
     c2.onchange = function () { CFG.line = c2.checked; save(); J.Draw.ver++; }; lb2.appendChild(c2); lb2.appendChild(document.createTextNode('차트에 선으로 표시'));
     var rb = el('button', 'sbtn', '새로고침'); rb.type = 'button'; rb.onclick = load; top.appendChild(lb2); top.appendChild(rb); body.appendChild(top);
     var fr = el('div', 'frm'), lf = el('label'), cf = el('input'); cf.type = 'checkbox'; cf.checked = CFG.fills !== false;
-    cf.onchange = function () { CFG.fills = cf.checked; save(); J.Draw.ver++; }; lf.appendChild(cf); lf.appendChild(document.createTextNode('차트에 내 체결 표시 (LL 롱 진입 · LS 롱 청산 · SS 숏 진입 · SL 숏 청산)')); fr.appendChild(lf); body.appendChild(fr);
+    cf.onchange = function () { CFG.fills = cf.checked; save(); J.Draw.ver++; }; lf.appendChild(cf); lf.appendChild(document.createTextNode('차트에 내 체결 표시 (산 것 LL·SL 초록 / 판 것 LS·SS 빨강)')); fr.appendChild(lf); body.appendChild(fr);
     var tp = el('div', 'frm'), l3 = el('label'), c3 = el('input'); c3.type = 'checkbox'; c3.checked = CFG.bottom !== false;
     c3.onchange = function () { CFG.bottom = c3.checked; save(); renderBottom(); }; l3.appendChild(c3); l3.appendChild(document.createTextNode('차트 아래에 표로 보기')); tp.appendChild(l3); body.appendChild(tp);
     var st = el('div', 'muted'); st.textContent = S.err ? '' : (S.t ? '10초마다 자동 갱신 · ' + new Date(S.t).toLocaleTimeString('ko-KR') + (S.eq != null ? ' · 총 자산 ' + S.eq.toFixed(2) + ' USD' : '') : '불러오는 중...'); body.appendChild(st);
