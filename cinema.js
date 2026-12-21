@@ -19,7 +19,7 @@
     mode = m; didSolo = false;
     if (m === 'full' && !J.isSolo() && J.panels().length > 1) { J.toggleSolo(); didSolo = true; }
     document.body.classList.add('cin');
-    J.panels().forEach(function (p) { if (p.cfg._mini || !p.wrap) return; var n = el('div', 'cinname'); n.textContent = p.cfg.s; p.wrap.appendChild(n); });
+    J.panels().forEach(function (p) { if (p.cfg._mini || !p.wrap) return; var n = el('div', 'cinname'); n.textContent = p.cfg.s; var tg = el('span'); tg.textContent = ' ' + J.tfInfo(p.cfg.tf)[0]; tg.style.cssText = 'font-weight:500;font-size:12px;opacity:.7'; n.appendChild(tg); p.wrap.appendChild(n); });
     xbtn = el('button'); xbtn.id = 'cinx'; xbtn.type = 'button'; xbtn.textContent = '✕'; xbtn.title = '나가기 (Esc)'; xbtn.onclick = exit; document.body.appendChild(xbtn);
     try { var d = document.documentElement; if (d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen().catch(function () {}); } catch (e) {}
     refit();
