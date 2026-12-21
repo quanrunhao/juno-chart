@@ -7,6 +7,8 @@
   var J = window.Juno, el = J.el, mode = null, didSolo = false, xbtn = null;
   var css = document.createElement('style');
   css.textContent = 'body.cin #top, body.cin #tools, body.cin #rail, body.cin #dock, body.cin #dres, body.cin #bar, body.cin .phead, body.cin #mbar, body.cin #errbar{display:none!important}' +
+    'body.cin .legend{top:28px!important}body.cin .legend2{top:46px!important}' +
+    '.cinname{position:absolute;left:10px;top:6px;z-index:6;font-weight:700;font-size:15px;letter-spacing:.02em;color:var(--fg);pointer-events:none;opacity:.85}' +
     '#cinx{position:fixed;top:8px;right:8px;z-index:90;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-size:16px;cursor:pointer;opacity:.28;transition:opacity .15s}' +
     '#cinx:hover,#cinx:focus{opacity:1}';
   document.head.appendChild(css);
@@ -17,13 +19,14 @@
     mode = m; didSolo = false;
     if (m === 'full' && !J.isSolo() && J.panels().length > 1) { J.toggleSolo(); didSolo = true; }
     document.body.classList.add('cin');
+    J.panels().forEach(function (p) { if (p.cfg._mini || !p.wrap) return; var n = el('div', 'cinname'); n.textContent = p.cfg.s; p.wrap.appendChild(n); });
     xbtn = el('button'); xbtn.id = 'cinx'; xbtn.type = 'button'; xbtn.textContent = '✕'; xbtn.title = '나가기 (Esc)'; xbtn.onclick = exit; document.body.appendChild(xbtn);
     try { var d = document.documentElement; if (d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen().catch(function () {}); } catch (e) {}
     refit();
   }
   function exit() {
     if (!mode) return; mode = null;
-    document.body.classList.remove('cin'); if (xbtn) { xbtn.remove(); xbtn = null; }
+    document.body.classList.remove('cin'); [].forEach.call(document.querySelectorAll('.cinname'), function (n) { n.remove(); }); if (xbtn) { xbtn.remove(); xbtn = null; }
     if (didSolo && J.isSolo()) J.toggleSolo(); didSolo = false;
     try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {}); } catch (e) {}
     refit();
