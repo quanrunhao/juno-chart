@@ -201,7 +201,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=101">
+<link rel="stylesheet" href="side.css?v=102">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -252,7 +252,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-21)">V101</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-21)">V102</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -272,14 +272,23 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=101"><\/script>');</script>
-<script src="vendor/junobot.js?v=101"></script>
-<script src="indicators.js?v=101"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=102"><\/script>');</script>
+<script src="vendor/junobot.js?v=102"></script>
+<script src="indicators.js?v=102"></script>
 <script>
 (function () {
   'use strict';
   var REST = 'https://api.bybit.com/v5/market';
   var WS_URL = 'wss://stream.bybit.com/v5/public/linear';
+  // 십자선 날짜 표시: 시간 단위별로 (분·시간봉은 날짜+시각, 일·주봉은 날짜+요일, 월봉은 연-월, 년봉은 연도)
+  var WDK = ['일', '월', '화', '수', '목', '금', '토'];
+  function crossTime(tf, t) {
+    var d = new Date(t * 1000), ymd = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    if (tf === 'Y') return String(d.getFullYear());
+    if (tf === 'M') return d.getFullYear() + '-' + p2(d.getMonth() + 1);
+    if (tf === 'D' || tf === 'W') return ymd + ' (' + WDK[d.getDay()] + ')';
+    return ymd + ' (' + WDK[d.getDay()] + ') ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
   var TFS = [['1분','1',60],['5분','5',300],['15분','15',900],['30분','30',1800],['1시간','60',3600],['4시간','240',14400],['일','D',86400],['주','W',604800],['월','M',2592000],['년','Y',31536000]];
   var LAYOUTS = {
     '1':  { n: 1, cols: '1fr', rows: '1fr', areas: '"a"' },
@@ -686,10 +695,7 @@ if (!window.ResizeObserver) {
           if (type === 1 || type === 2) return (d.getMonth() + 1) + '/' + d.getDate();
           return p2(d.getHours()) + ':' + p2(d.getMinutes());
         } },
-      localization: { timeFormatter: function (t) {
-        var d = new Date(t * 1000);
-        return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
-      } },
+      localization: { timeFormatter: function (t) { return crossTime(self.cfg ? self.cfg.tf : '', t); } },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
     });
     this.candles = chart.addCandlestickSeries({ upColor: css('--cup'), downColor: css('--cdn'), borderVisible: false,
@@ -702,6 +708,8 @@ if (!window.ResizeObserver) {
     this.setProvider();
     chart.timeScale().subscribeVisibleLogicalRangeChange(function (r) { if (r && r.from < 30) self.loadMore(); });
     chart.subscribeCrosshairMove(function (p) {
+      if (self._xs) return;      // 아래 칸 십자선을 맞추느라 생긴 신호는 무시
+      self.syncCross(p && p.time ? p.time : null, 'main');
       self.cur = p && p.point && p.point.y >= 0 ? { y: p.point.y } : null; self.drawTag();
       // 장세 원 그래프: 선택(커서) 모드에서도 마우스를 올린 캔들의 장세를 보여 주려고 시간 기억
       var ht = p && p.time ? p.time : null;
@@ -1330,10 +1338,7 @@ if (!window.ResizeObserver) {
           if (type === 1 || type === 2) return (d.getMonth() + 1) + '/' + d.getDate();
           return p2(d.getHours()) + ':' + p2(d.getMinutes());
         } },
-      localization: { timeFormatter: function (t) {
-        var d = new Date(t * 1000);
-        return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
-      } },
+      localization: { timeFormatter: function (t) { return crossTime(self.cfg ? self.cfg.tf : '', t); } },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
     });
     this.chart.applyOptions({ timeScale: { visible: false } });
@@ -1349,6 +1354,8 @@ if (!window.ResizeObserver) {
     link(this.chart, sc); link(sc, this.chart);
     var r0 = mt.getVisibleLogicalRange(); if (r0) { try { sc.timeScale().setVisibleLogicalRange(r0); } catch (e) {} }
     sc.subscribeCrosshairMove(function (p) {
+      if (self._xs) return;
+      self.syncCross(p && p.time ? p.time : null, 'sub');
       self.setIndLegend(p && p.time ? p : null);
       var last = self.data[self.data.length - 1];
       if (!p || !p.time) return self.setLegend(last);
@@ -1367,6 +1374,22 @@ if (!window.ResizeObserver) {
     this.sdiv.addEventListener('mousedown', dn); this.sdiv.addEventListener('touchstart', dn, { passive: false });
     this.subDiv.addEventListener('mouseleave', function () { self.setIndLegend(null); });
     this.layoutSub(); this.sizeOverlay();
+  };
+  // 위·아래 칸 십자선 맞추기: 한쪽에 마우스를 올리면 다른 쪽에도 같은 시각의 세로선과 시간 표시가 뜬다
+  Panel.prototype.syncCross = function (time, from) {
+    if (!this.subChart) return;
+    var self = this; this._xs = true;
+    try {
+      if (time == null) { (from === 'main' ? this.subChart : this.chart).clearCrosshairPosition(); }
+      else if (from === 'main') {
+        var L = null; (this.indS || []).some(function (g) { return g.lines.some(function (l) { if (l.ch === self.subChart && l.pts && l.pts.length) { L = l; return true; } }); });
+        if (L) { var v = 0, i; for (i = L.pts.length - 1; i >= 0; i--) if (L.pts[i].time <= time) { v = L.pts[i].value; break; } this.subChart.setCrosshairPosition(v, time, L.series); }
+      } else {
+        var b = null, k; for (k = this.data.length - 1; k >= 0; k--) if (this.data[k].time <= time) { b = this.data[k]; break; }
+        if (b) this.chart.setCrosshairPosition(b.close, time, this.candles);
+      }
+    } catch (e) {}
+    this._xs = false;
   };
   Panel.prototype.rebuildInd = function () {
     var self = this, JI = window.JunoInd;
@@ -1452,13 +1475,13 @@ if (!window.ResizeObserver) {
           var arr = L.isD ? L.calc(D) : L.calc(close, vol, hl2), cols = null;
           if (arr && !Array.isArray(arr)) { cols = arr.c; arr = arr.v; }
           for (var k = 0; k < n; k++) {
-            if (arr[k] == null) { if (L.brk) pts.push({ time: tAt(k + L.off) }); continue; }
+            if (arr[k] == null) { if (L.brk || L.ch) pts.push({ time: tAt(k + L.off) }); continue; }      // 아래 칸은 빈 봉도 시간만 채워 위 차트와 칸수를 맞춘다
             var pt = { time: tAt(k + L.off), value: arr[k] };
             if (cols && cols[k] && !L.flat) pt.color = cols[k];
             pts.push(pt);
           }
         }
-        L.series.setData(pts); L.pts = L.brk ? pts.filter(function (q) { return q.value != null; }) : pts;
+        L.series.setData(pts); L.pts = (L.brk || L.ch) ? pts.filter(function (q) { return q.value != null; }) : pts;
       });
     });
     this.applyIndExtras(D, tAt); this.sig = '';
@@ -2756,44 +2779,44 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=101"><\/script>'],
-  [1, '<script src="watch.js?v=101"><\/script>'],
-  [0, '<script src="book.js?v=101"><\/script>'],
-  [0, '<script src="screener.js?v=101"><\/script>'],
-  [1, '<script src="quotes.js?v=101"><\/script>'],
-  [1, '<script src="alerts.js?v=101"><\/script>'],
-  [1, '<script src="touch.js?v=101"><\/script>'],
-  [1, '<script src="anomaly.js?v=101"><\/script>'],
-  [0, '<script src="tree.js?v=101"><\/script>'],
-  [0, '<script src="layers.js?v=101"><\/script>'],
-  [1, '<script src="sync.js?v=101"><\/script>'],
-  [0, '<script src="custom.js?v=101"><\/script>'],
-  [0, '<script src="settings.js?v=101"><\/script>'],
-  [0, '<script src="news.js?v=101"><\/script>'],
-  [0, '<script src="econ.js?v=101"><\/script>'],
-  [0, '<script src="bottrades.js?v=101"><\/script>'],
-  [1, '<script src="insight.js?v=101"><\/script>'],
-  [1, '<script src="briefing.js?v=101"><\/script>'],
-  [1, '<script src="sectors.js?v=101"><\/script>'],
-  [1, '<script src="fear.js?v=101"><\/script>'],
-  [1, '<script src="dominance.js?v=101"><\/script>'],
-  [1, '<script src="liq.js?v=101"><\/script>'],
-  [0, '<script src="lev.js?v=101"><\/script>'],
-  [0, '<script src="lab.js?v=101"><\/script>'],
-  [1, '<script src="tf.js?v=101"><\/script>'],
-  [1, '<script src="whale.js?v=101"><\/script>'],
-  [1, '<script src="bookassist.js?v=101"><\/script>'],
-  [0, '<script src="cinema.js?v=101"><\/script>'],
-  [0, '<script src="strip.js?v=101"><\/script>'],
-  [0, '<script src="cnote.js?v=101"><\/script>'],
-  [0, '<script src="scen.js?v=101"><\/script>'],
-  [0, '<script src="journal.js?v=101"><\/script>'],
-  [0, '<script src="okx.js?v=101"><\/script>'],
-  [0, '<script src="links.js?v=101"><\/script>'],
-  [0, '<script src="bar.js?v=101"><\/script>'],
-  [0, '<script src="mobile.js?v=101"><\/script>']
+  [1, '<script src="side.js?v=102"><\/script>'],
+  [1, '<script src="watch.js?v=102"><\/script>'],
+  [0, '<script src="book.js?v=102"><\/script>'],
+  [0, '<script src="screener.js?v=102"><\/script>'],
+  [1, '<script src="quotes.js?v=102"><\/script>'],
+  [1, '<script src="alerts.js?v=102"><\/script>'],
+  [1, '<script src="touch.js?v=102"><\/script>'],
+  [1, '<script src="anomaly.js?v=102"><\/script>'],
+  [0, '<script src="tree.js?v=102"><\/script>'],
+  [0, '<script src="layers.js?v=102"><\/script>'],
+  [1, '<script src="sync.js?v=102"><\/script>'],
+  [0, '<script src="custom.js?v=102"><\/script>'],
+  [0, '<script src="settings.js?v=102"><\/script>'],
+  [0, '<script src="news.js?v=102"><\/script>'],
+  [0, '<script src="econ.js?v=102"><\/script>'],
+  [0, '<script src="bottrades.js?v=102"><\/script>'],
+  [1, '<script src="insight.js?v=102"><\/script>'],
+  [1, '<script src="briefing.js?v=102"><\/script>'],
+  [1, '<script src="sectors.js?v=102"><\/script>'],
+  [1, '<script src="fear.js?v=102"><\/script>'],
+  [1, '<script src="dominance.js?v=102"><\/script>'],
+  [1, '<script src="liq.js?v=102"><\/script>'],
+  [0, '<script src="lev.js?v=102"><\/script>'],
+  [0, '<script src="lab.js?v=102"><\/script>'],
+  [1, '<script src="tf.js?v=102"><\/script>'],
+  [1, '<script src="whale.js?v=102"><\/script>'],
+  [1, '<script src="bookassist.js?v=102"><\/script>'],
+  [0, '<script src="cinema.js?v=102"><\/script>'],
+  [0, '<script src="strip.js?v=102"><\/script>'],
+  [0, '<script src="cnote.js?v=102"><\/script>'],
+  [0, '<script src="scen.js?v=102"><\/script>'],
+  [0, '<script src="journal.js?v=102"><\/script>'],
+  [0, '<script src="okx.js?v=102"><\/script>'],
+  [0, '<script src="links.js?v=102"><\/script>'],
+  [0, '<script src="bar.js?v=102"><\/script>'],
+  [0, '<script src="mobile.js?v=102"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=101"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=102"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
