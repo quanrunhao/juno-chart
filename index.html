@@ -122,6 +122,7 @@
   .ctag .u { color: var(--up); } .ctag .d { color: var(--down); }
   .legend { position: absolute; left: 8px; top: 6px; z-index: 5; font-size: 12px; color: var(--muted);
             font-variant-numeric: tabular-nums; pointer-events: none; }
+  .legend .lgt { margin-right: 0; } .legend .datebtn { pointer-events: auto; padding: 0 5px; font-size: 12px; line-height: 18px; vertical-align: middle; opacity: .55; } .legend .datebtn:hover, .legend .datebtn.on { opacity: 1; }
   .legend span { margin-right: 8px; } .legend b { font-weight: 600; }
   .rpbtn { background: none; border: 0; cursor: pointer; padding: 3px 6px; border-radius: 4px; font-size: 12px; color: var(--fg); font-family: inherit; }
   .rpbtn:hover, .rpbtn.on { background: var(--hover); }
@@ -201,7 +202,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=107">
+<link rel="stylesheet" href="side.css?v=108">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -252,7 +253,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-21)">V107</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-21)">V108</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -272,9 +273,9 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=107"><\/script>');</script>
-<script src="vendor/junobot.js?v=107"></script>
-<script src="indicators.js?v=107"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=108"><\/script>');</script>
+<script src="vendor/junobot.js?v=108"></script>
+<script src="indicators.js?v=108"></script>
 <script>
 (function () {
   'use strict';
@@ -602,13 +603,13 @@ if (!window.ResizeObserver) {
     head.appendChild(this.sub); head.appendChild(sp); this.stBtn = el('button', 'datebtn', '\u25A5'); this.stBtn.type = 'button'; this.stBtn.title = '오른쪽에 다른 시간대의 최신 봉 붙이기'; this.stBtn.onclick = function (e) { e.stopPropagation(); if (window.Juno.stripMenu) window.Juno.stripMenu(self, self.stBtn); };
     this.wBtn = el('button', 'datebtn', '\uD83D\uDC41'); this.wBtn.type = 'button'; this.wBtn.title = '주시 모드: 새 캔들이 생길 때마다 화면이 따라 움직여요';
     this.wBtn.onclick = function (e) { e.stopPropagation(); self.setWatch(!self.cfg.watch); }; this.wBtn.classList.toggle('on', !!this.cfg.watch);
-    head.appendChild(this.tfBtns); head.appendChild(this.tfSel); head.appendChild(this.wBtn); head.appendChild(this.stBtn); head.appendChild(this.dateBtn); head.appendChild(this.rpBtn);
+    head.appendChild(this.tfBtns); head.appendChild(this.tfSel); head.appendChild(this.stBtn); head.appendChild(this.dateBtn); head.appendChild(this.rpBtn);
     this.symBtn.onclick = function (e) { e.stopPropagation(); openPicker(self); };
 
     var wrap = this.wrap = el('div', 'cwrap');
     this.chartDiv = el('div', 'chart');
     this.ov = el('canvas', 'ov');
-    this.legend = el('div', 'legend');
+    this.legend = el('div', 'legend'); this.lgt = el('span', 'lgt'); this.legend.appendChild(this.lgt); this.legend.appendChild(this.wBtn);      // 시·고·저·종·거래량 글자 바로 오른쪽에 주시 버튼
     this.ctag = el('div', 'ctag'); this.ctag.style.display = 'none'; this.cur = null;
     this.legend2 = el('div', 'legend legend2');
     this.indS = []; this.indDirty = false; this.indAt = 0; this.legKey = '';
@@ -889,9 +890,9 @@ if (!window.ResizeObserver) {
   };
   Panel.prototype.showMsg = function (t) { this.msg.textContent = t || ''; this.msg.style.display = t ? 'flex' : 'none'; };
   Panel.prototype.setLegend = function (b) {
-    if (!b) { this.legend.textContent = ''; return; }
+    if (!b) { this.lgt.textContent = ''; return; }
     var c = b.close >= b.open ? 'up' : 'down', d = this.prec;
-    this.legend.innerHTML =
+    this.lgt.innerHTML =
       '<span>시 <b class="' + c + '">' + fmt(b.open, d) + '</b></span><span>고 <b class="' + c + '">' + fmt(b.high, d) + '</b></span>' +
       '<span>저 <b class="' + c + '">' + fmt(b.low, d) + '</b></span><span>종 <b class="' + c + '">' + fmt(b.close, d) + '</b></span>' +
       '<span>거래량 <b>' + fmt(b.volume, 3) + '</b></span>';
@@ -2839,44 +2840,44 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=107"><\/script>'],
-  [1, '<script src="watch.js?v=107"><\/script>'],
-  [0, '<script src="book.js?v=107"><\/script>'],
-  [0, '<script src="screener.js?v=107"><\/script>'],
-  [1, '<script src="quotes.js?v=107"><\/script>'],
-  [1, '<script src="alerts.js?v=107"><\/script>'],
-  [1, '<script src="touch.js?v=107"><\/script>'],
-  [1, '<script src="anomaly.js?v=107"><\/script>'],
-  [0, '<script src="tree.js?v=107"><\/script>'],
-  [0, '<script src="layers.js?v=107"><\/script>'],
-  [1, '<script src="sync.js?v=107"><\/script>'],
-  [0, '<script src="custom.js?v=107"><\/script>'],
-  [0, '<script src="settings.js?v=107"><\/script>'],
-  [0, '<script src="news.js?v=107"><\/script>'],
-  [0, '<script src="econ.js?v=107"><\/script>'],
-  [0, '<script src="bottrades.js?v=107"><\/script>'],
-  [1, '<script src="insight.js?v=107"><\/script>'],
-  [1, '<script src="briefing.js?v=107"><\/script>'],
-  [1, '<script src="sectors.js?v=107"><\/script>'],
-  [1, '<script src="fear.js?v=107"><\/script>'],
-  [1, '<script src="dominance.js?v=107"><\/script>'],
-  [1, '<script src="liq.js?v=107"><\/script>'],
-  [0, '<script src="lev.js?v=107"><\/script>'],
-  [0, '<script src="lab.js?v=107"><\/script>'],
-  [1, '<script src="tf.js?v=107"><\/script>'],
-  [1, '<script src="whale.js?v=107"><\/script>'],
-  [1, '<script src="bookassist.js?v=107"><\/script>'],
-  [0, '<script src="cinema.js?v=107"><\/script>'],
-  [0, '<script src="strip.js?v=107"><\/script>'],
-  [0, '<script src="cnote.js?v=107"><\/script>'],
-  [0, '<script src="scen.js?v=107"><\/script>'],
-  [0, '<script src="journal.js?v=107"><\/script>'],
-  [0, '<script src="okx.js?v=107"><\/script>'],
-  [0, '<script src="links.js?v=107"><\/script>'],
-  [0, '<script src="bar.js?v=107"><\/script>'],
-  [0, '<script src="mobile.js?v=107"><\/script>']
+  [1, '<script src="side.js?v=108"><\/script>'],
+  [1, '<script src="watch.js?v=108"><\/script>'],
+  [0, '<script src="book.js?v=108"><\/script>'],
+  [0, '<script src="screener.js?v=108"><\/script>'],
+  [1, '<script src="quotes.js?v=108"><\/script>'],
+  [1, '<script src="alerts.js?v=108"><\/script>'],
+  [1, '<script src="touch.js?v=108"><\/script>'],
+  [1, '<script src="anomaly.js?v=108"><\/script>'],
+  [0, '<script src="tree.js?v=108"><\/script>'],
+  [0, '<script src="layers.js?v=108"><\/script>'],
+  [1, '<script src="sync.js?v=108"><\/script>'],
+  [0, '<script src="custom.js?v=108"><\/script>'],
+  [0, '<script src="settings.js?v=108"><\/script>'],
+  [0, '<script src="news.js?v=108"><\/script>'],
+  [0, '<script src="econ.js?v=108"><\/script>'],
+  [0, '<script src="bottrades.js?v=108"><\/script>'],
+  [1, '<script src="insight.js?v=108"><\/script>'],
+  [1, '<script src="briefing.js?v=108"><\/script>'],
+  [1, '<script src="sectors.js?v=108"><\/script>'],
+  [1, '<script src="fear.js?v=108"><\/script>'],
+  [1, '<script src="dominance.js?v=108"><\/script>'],
+  [1, '<script src="liq.js?v=108"><\/script>'],
+  [0, '<script src="lev.js?v=108"><\/script>'],
+  [0, '<script src="lab.js?v=108"><\/script>'],
+  [1, '<script src="tf.js?v=108"><\/script>'],
+  [1, '<script src="whale.js?v=108"><\/script>'],
+  [1, '<script src="bookassist.js?v=108"><\/script>'],
+  [0, '<script src="cinema.js?v=108"><\/script>'],
+  [0, '<script src="strip.js?v=108"><\/script>'],
+  [0, '<script src="cnote.js?v=108"><\/script>'],
+  [0, '<script src="scen.js?v=108"><\/script>'],
+  [0, '<script src="journal.js?v=108"><\/script>'],
+  [0, '<script src="okx.js?v=108"><\/script>'],
+  [0, '<script src="links.js?v=108"><\/script>'],
+  [0, '<script src="bar.js?v=108"><\/script>'],
+  [0, '<script src="mobile.js?v=108"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=107"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=108"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
