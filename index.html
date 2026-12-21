@@ -201,7 +201,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=102">
+<link rel="stylesheet" href="side.css?v=103">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -252,7 +252,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-21)">V102</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-21)">V103</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -272,9 +272,9 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=102"><\/script>');</script>
-<script src="vendor/junobot.js?v=102"></script>
-<script src="indicators.js?v=102"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=103"><\/script>');</script>
+<script src="vendor/junobot.js?v=103"></script>
+<script src="indicators.js?v=103"></script>
 <script>
 (function () {
   'use strict';
@@ -1761,7 +1761,7 @@ if (!window.ResizeObserver) {
       var bx = this.textBox(ctx, d, a);
       ctx.globalAlpha = 0.85; ctx.fillStyle = css('--panel'); ctx.fillRect(bx.x, bx.y, bx.w, bx.h); ctx.globalAlpha = 1;
       if (isSel) { ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.strokeRect(bx.x, bx.y, bx.w, bx.h); }
-      ctx.fillStyle = d.tc || accent; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(d.txt || '', bx.x + 4, bx.y + bx.h / 2 + 1);
+      ctx.fillStyle = d.tc || accent; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; bx.ls.forEach(function (t, i) { ctx.fillText(t, bx.x + 4, bx.y + 2 + bx.lh * (i + 0.5) + 1); });
       ctx.textBaseline = 'alphabetic';
       return;
     } else if (b && a.x != null && a.y != null && b.x != null && b.y != null) {
@@ -1844,7 +1844,7 @@ if (!window.ResizeObserver) {
           ctx.closePath(); ctx.fill();
         }
         ctx.globalAlpha = 1; ctx.fillStyle = d.tc || '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 ' + cb.size + 'px sans-serif';
-        ctx.fillText(d.txt || '', ccx, ccy + 1);
+        cb.ls.forEach(function (t, i) { ctx.fillText(t, ccx, cb.y + 6 + cb.lh * (i + 0.5) + 1); });
         if (isSel) { ctx.strokeStyle = accent; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.strokeRect(cb.x - 2, cb.y - 2, cb.w + 4, cb.h + 4); }
         ctx.restore();
         handles = [a]; lbl = null;
@@ -1904,15 +1904,15 @@ if (!window.ResizeObserver) {
   Panel.prototype.textBox = function (ctx, d, a) {
     var size = 10 + Math.round((d.w || 1.5) * 2);
     ctx.font = '600 ' + size + 'px sans-serif';
-    var w = ctx.measureText(d.txt || '').width + 8, h = size + 8;
-    return { x: a.x, y: a.y - h / 2, w: w, h: h };
+    var ls = String(d.txt || '').split('\n'), lh = size + 4, w = Math.max.apply(null, ls.map(function (t) { return ctx.measureText(t).width; })) + 8, h = ls.length * lh + 4;
+    return { x: a.x, y: a.y - h / 2, w: w, h: h, ls: ls, lh: lh };
   };
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   Panel.prototype.pinBox = function (ctx, d, a) {
     var t = d.pts[0].t, dt = new Date(t * 1000), day = this.cfg.tf === 'D' || this.cfg.tf === 'W' || this.cfg.tf === 'M' || this.cfg.tf === 'Y';
     var l1 = dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()) + (day ? '' : ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes()));
-    var lines = [l1, '가격 ' + fmt(d.pts[0].p, this.prec)]; if (d.txt) lines.push(d.txt);
+    var lines = [l1, '가격 ' + fmt(d.pts[0].p, this.prec)]; if (d.txt) lines = lines.concat(String(d.txt).split('\n'));
     var size = 9 + Math.round((d.w || 1.5) * 2); ctx.font = '600 ' + size + 'px sans-serif';
     var w = 0; lines.forEach(function (x) { w = Math.max(w, ctx.measureText(x).width); });
     w += 16; var h = lines.length * (size + 3) + 10, gap = 14, up = a.y - gap - h > 4;
@@ -1921,8 +1921,8 @@ if (!window.ResizeObserver) {
   Panel.prototype.calloutBox = function (ctx, d, b) {
     var size = 10 + Math.round((d.w || 1.5) * 2);
     ctx.font = '600 ' + size + 'px sans-serif';
-    var w = Math.max(44, ctx.measureText(d.txt || '').width + 20), h = size + 16;
-    return { x: b.x - w / 2, y: b.y - h / 2, w: w, h: h, size: size };
+    var ls = String(d.txt || '').split('\n'), lh = size + 4, w = Math.max(44, Math.max.apply(null, ls.map(function (t) { return ctx.measureText(t).width; })) + 20), h = ls.length * lh + 12;
+    return { x: b.x - w / 2, y: b.y - h / 2, w: w, h: h, size: size, ls: ls, lh: lh };
   };
 
   // ----- hit testing -----
@@ -2287,9 +2287,10 @@ if (!window.ResizeObserver) {
     var wl = el('label', '', isT ? '크기 ' : '굵기 '), ws = el('select');
     [1, 2, 3, 4, 5].forEach(function (w) { var o = el('option', '', String(w)); o.value = w; ws.appendChild(o); });
     ws.value = String(Math.round(d.w || 1.5)); ws.onchange = function () { d.w = +ws.value; Draw.remember(d); Draw.save(); }; wl.appendChild(ws); box.appendChild(wl);
-    var tl = el('label', '', '글자 '); ti = el('input'); ti.type = 'text'; ti.maxLength = 60; ti.placeholder = '선에 넣을 글자'; ti.value = d.txt || '';
+    var ml0 = d.type === 'callout' || d.type === 'text' || d.type === 'pin';      // 글자 여러 줄 (엔터로 줄바꿈)
+    var tl = el('label', '', '글자 '); ti = el(ml0 ? 'textarea' : 'input'); if (ml0) { ti.rows = 2; ti.maxLength = 300; ti.style.cssText = 'resize:vertical;vertical-align:middle'; } else { ti.type = 'text'; ti.maxLength = 60; } ti.placeholder = ml0 ? '글자 (엔터로 줄바꿈)' : '선에 넣을 글자'; ti.value = d.txt || '';
     ti.oninput = function () { d.txt = ti.value; Draw.save(); };
-    ti.onkeydown = function (e) { if (e.key === 'Enter' || e.key === 'Escape') { ti.blur(); } };
+    ti.onkeydown = function (e) { if (e.key === 'Escape' || (e.key === 'Enter' && !ml0)) { ti.blur(); } };
     tl.appendChild(ti); box.appendChild(tl);
     if (d.type === 'channel') {
       var nl = el('label', '', '한쪽 선 개수 '), ns = el('select');
@@ -2779,44 +2780,44 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=102"><\/script>'],
-  [1, '<script src="watch.js?v=102"><\/script>'],
-  [0, '<script src="book.js?v=102"><\/script>'],
-  [0, '<script src="screener.js?v=102"><\/script>'],
-  [1, '<script src="quotes.js?v=102"><\/script>'],
-  [1, '<script src="alerts.js?v=102"><\/script>'],
-  [1, '<script src="touch.js?v=102"><\/script>'],
-  [1, '<script src="anomaly.js?v=102"><\/script>'],
-  [0, '<script src="tree.js?v=102"><\/script>'],
-  [0, '<script src="layers.js?v=102"><\/script>'],
-  [1, '<script src="sync.js?v=102"><\/script>'],
-  [0, '<script src="custom.js?v=102"><\/script>'],
-  [0, '<script src="settings.js?v=102"><\/script>'],
-  [0, '<script src="news.js?v=102"><\/script>'],
-  [0, '<script src="econ.js?v=102"><\/script>'],
-  [0, '<script src="bottrades.js?v=102"><\/script>'],
-  [1, '<script src="insight.js?v=102"><\/script>'],
-  [1, '<script src="briefing.js?v=102"><\/script>'],
-  [1, '<script src="sectors.js?v=102"><\/script>'],
-  [1, '<script src="fear.js?v=102"><\/script>'],
-  [1, '<script src="dominance.js?v=102"><\/script>'],
-  [1, '<script src="liq.js?v=102"><\/script>'],
-  [0, '<script src="lev.js?v=102"><\/script>'],
-  [0, '<script src="lab.js?v=102"><\/script>'],
-  [1, '<script src="tf.js?v=102"><\/script>'],
-  [1, '<script src="whale.js?v=102"><\/script>'],
-  [1, '<script src="bookassist.js?v=102"><\/script>'],
-  [0, '<script src="cinema.js?v=102"><\/script>'],
-  [0, '<script src="strip.js?v=102"><\/script>'],
-  [0, '<script src="cnote.js?v=102"><\/script>'],
-  [0, '<script src="scen.js?v=102"><\/script>'],
-  [0, '<script src="journal.js?v=102"><\/script>'],
-  [0, '<script src="okx.js?v=102"><\/script>'],
-  [0, '<script src="links.js?v=102"><\/script>'],
-  [0, '<script src="bar.js?v=102"><\/script>'],
-  [0, '<script src="mobile.js?v=102"><\/script>']
+  [1, '<script src="side.js?v=103"><\/script>'],
+  [1, '<script src="watch.js?v=103"><\/script>'],
+  [0, '<script src="book.js?v=103"><\/script>'],
+  [0, '<script src="screener.js?v=103"><\/script>'],
+  [1, '<script src="quotes.js?v=103"><\/script>'],
+  [1, '<script src="alerts.js?v=103"><\/script>'],
+  [1, '<script src="touch.js?v=103"><\/script>'],
+  [1, '<script src="anomaly.js?v=103"><\/script>'],
+  [0, '<script src="tree.js?v=103"><\/script>'],
+  [0, '<script src="layers.js?v=103"><\/script>'],
+  [1, '<script src="sync.js?v=103"><\/script>'],
+  [0, '<script src="custom.js?v=103"><\/script>'],
+  [0, '<script src="settings.js?v=103"><\/script>'],
+  [0, '<script src="news.js?v=103"><\/script>'],
+  [0, '<script src="econ.js?v=103"><\/script>'],
+  [0, '<script src="bottrades.js?v=103"><\/script>'],
+  [1, '<script src="insight.js?v=103"><\/script>'],
+  [1, '<script src="briefing.js?v=103"><\/script>'],
+  [1, '<script src="sectors.js?v=103"><\/script>'],
+  [1, '<script src="fear.js?v=103"><\/script>'],
+  [1, '<script src="dominance.js?v=103"><\/script>'],
+  [1, '<script src="liq.js?v=103"><\/script>'],
+  [0, '<script src="lev.js?v=103"><\/script>'],
+  [0, '<script src="lab.js?v=103"><\/script>'],
+  [1, '<script src="tf.js?v=103"><\/script>'],
+  [1, '<script src="whale.js?v=103"><\/script>'],
+  [1, '<script src="bookassist.js?v=103"><\/script>'],
+  [0, '<script src="cinema.js?v=103"><\/script>'],
+  [0, '<script src="strip.js?v=103"><\/script>'],
+  [0, '<script src="cnote.js?v=103"><\/script>'],
+  [0, '<script src="scen.js?v=103"><\/script>'],
+  [0, '<script src="journal.js?v=103"><\/script>'],
+  [0, '<script src="okx.js?v=103"><\/script>'],
+  [0, '<script src="links.js?v=103"><\/script>'],
+  [0, '<script src="bar.js?v=103"><\/script>'],
+  [0, '<script src="mobile.js?v=103"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=102"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=103"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동

@@ -189,12 +189,12 @@
       tabs: [
         { name: '모양', render: function (b) {
           if (d.type === 'callout' || d.type === 'pin') {
-            b.appendChild(row([d.type === 'pin' ? '메모 (선택)' : '글자', (function () { var i = el('input', 'sdtxt'); i.type = 'text'; i.maxLength = 60; i.value = d.txt || ''; i.oninput = function () { d.txt = i.value; apply(); }; return i; })()], 'sdspace'));
+            b.appendChild(row([d.type === 'pin' ? '메모 (선택)' : '글자', (function () { var i = el('textarea', 'sdtxt'); i.rows = 3; i.maxLength = 300; i.style.resize = 'vertical'; i.placeholder = '엔터로 줄바꿈'; i.value = d.txt || ''; i.oninput = function () { d.txt = i.value; apply(); }; return i; })()], 'sdspace'));
             b.appendChild(row(['글자 색', col(d.tc || '#ffffff', function (v) { d.tc = v; apply(); })], 'sdspace'));
             b.appendChild(row(['말풍선 색', col(d.col || accent, function (v) { d.col = v; apply(); })], 'sdspace'));
             b.appendChild(row(['글자 크기', sel([1, 2, 3, 4, 5].map(function (n) { return [n, String(n)]; }), Math.round(d.w || 1.5), function (v) { d.w = +v; apply(); })], 'sdspace'));
           } else if (d.type === 'text') {
-            b.appendChild(row(['글자', (function () { var i = el('input', 'sdtxt'); i.type = 'text'; i.maxLength = 60; i.value = d.txt || ''; i.oninput = function () { d.txt = i.value; apply(); }; return i; })()], 'sdspace'));
+            b.appendChild(row(['글자', (function () { var i = el('textarea', 'sdtxt'); i.rows = 3; i.maxLength = 300; i.style.resize = 'vertical'; i.placeholder = '엔터로 줄바꿈'; i.value = d.txt || ''; i.oninput = function () { d.txt = i.value; apply(); }; return i; })()], 'sdspace'));
             b.appendChild(row(['글자 색', col(d.tc || d.col || accent, function (v) { d.tc = v; d.col = v; apply(); })], 'sdspace'));
             b.appendChild(row(['글자 크기', sel([1, 2, 3, 4, 5].map(function (n) { return [n, String(n)]; }), Math.round(d.w || 1.5), function (v) { d.w = +v; apply(); })], 'sdspace'));
           } else if (d.type === 'fib') {
