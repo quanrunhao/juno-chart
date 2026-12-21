@@ -5,7 +5,8 @@
   var J = window.Juno, el = J.el;
   var CFG = J.store('juno.okx') || { key: '', secret: '', pass: '', demo: false, line: true };
   var BASE = 'https://www.okx.com';
-  var S = { pos: [], ord: [], algo: [], eq: null, err: '', t: 0, busy: false, fund: {} };
+  var S = { pos: [], ord: [], algo: [], eq: null, err: '', t: 0, busy: false, fund: {}, fills: [] };
+  var fillTimer = null;
   var body, timer = null;
 
   function sym(instId) { return String(instId).replace(/-(SWAP|\d{6})$/, '').replace(/-/g, ''); }
@@ -59,7 +60,44 @@
     var pay = fundPay(x), left = Math.max(0, f.time - Date.now()), h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000), d = new Date(f.time);
     return { rate: (f.rate * 100 >= 0 ? '+' : '') + (f.rate * 100).toFixed(4) + '%', next: h + '시간 ' + m + '분 후 (' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ')', pay: pay, who: f.rate > 0 ? '롱→숏 지급' : f.rate < 0 ? '숏→롱 지급' : '지급 없음' };
   }
-  function start() { clearInterval(timer); if (connected()) { timer = setInterval(function () { if (!document.hidden) load(); }, 10000); load(); } }
+  // ----- 내 체결 내역 (최근 약 3개월, OKX가 주는 만큼) → 차트에 LL·LS·SS·SL -----
+  // 롱 진입=LL, 롱 청산=LS, 숏 진입=SS, 숏 청산=SL
+  function fillTag(f) {
+    var buy = f.side === 'buy', ps = f.posSide;
+    if (ps === 'long') return buy ? 'LL' : 'LS';
+    if (ps === 'short') return buy ? 'SL' : 'SS';
+    var close = f.fillPnl !== '' && f.fillPnl != null && +f.fillPnl !== 0;     // 한 방향(net) 계좌: 손익이 찍히면 청산 체결
+    return close ? (buy ? 'SL' : 'LS') : (buy ? 'LL' : 'SS');
+  }
+  function loadFills() {
+    if (!connected()) return;
+    var all = [];
+    (function page(n, after) {
+      api('/api/v5/trade/fills-history?instType=SWAP&limit=100' + (after ? '&after=' + after : '')).then(function (r) {
+        all = all.concat(r);
+        if (r.length >= 100 && n < 3) return page(n + 1, r[r.length - 1].billId);
+        S.fills = all.map(function (f) { return { s: sym(f.instId), t: Math.floor(+f.ts / 1000), px: +f.fillPx, tag: fillTag(f) }; }).filter(function (f) { return f.px > 0 && f.t > 0; });
+        J.Draw.ver++;
+      }).catch(function () {});
+    })(0, '');
+  }
+  function drawFills(p, ctx, pl) {
+    if (CFG.fills === false || !connected() || !S.fills.length || !p.data.length) return;
+    var d = p.data, s = p.cfg.s, first = d[0].time, ac = J.css('--accent'), last = d[d.length - 1].time + (p.ivl ? p.ivl() : 0);
+    ctx.save(); ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    S.fills.forEach(function (f) {
+      if (f.s !== s || f.t < first || f.t > last) return;
+      var lo = 0, hi = d.length - 1, r = 0; while (lo <= hi) { var m = (lo + hi) >> 1; if (d[m].time <= f.t) { r = m; lo = m + 1; } else hi = m - 1; }
+      var x = p.timeToX(d[r].time), y = p.pToY(f.px); if (x == null || y == null || x < -10 || x > pl.w + 10) return;
+      var sellSide = f.tag === 'LS' || f.tag === 'SS', yy = y + (sellSide ? -11 : 11), w = 22, h = 14;
+      ctx.fillStyle = ac; ctx.globalAlpha = 0.92; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x - w / 2, yy - h / 2, w, h, 7); else ctx.rect(x - w / 2, yy - h / 2, w, h);
+      ctx.fill(); ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillText(f.tag, x, yy + 0.5);
+      ctx.strokeStyle = ac; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, yy + (sellSide ? h / 2 : -h / 2)); ctx.lineTo(x, y); ctx.stroke();
+    });
+    ctx.restore();
+  }
+  function start() { clearInterval(fillTimer); if (connected()) { fillTimer = setInterval(function () { if (!document.hidden) loadFills(); }, 60000); loadFills(); } clearInterval(timer); if (connected()) { timer = setInterval(function () { if (!document.hidden) load(); }, 10000); load(); } }
 
   // ----- 차트 선 -----
   function drawLine(p, ctx, pl, price, color, text, dash) {
@@ -84,6 +122,7 @@
     return out;
   };
   J.okxDraw = function (p, ctx, pl) {
+    try { drawFills(p, ctx, pl); } catch (e) {}
     if (!CFG.line || !connected()) return;
     var s = p.cfg.s, up = J.css('--up'), dn = J.css('--down');
     S.pos.forEach(function (x) {
@@ -128,6 +167,8 @@
     var top = el('div', 'frm'), lb2 = el('label'), c2 = el('input'); c2.type = 'checkbox'; c2.checked = !!CFG.line;
     c2.onchange = function () { CFG.line = c2.checked; save(); J.Draw.ver++; }; lb2.appendChild(c2); lb2.appendChild(document.createTextNode('차트에 선으로 표시'));
     var rb = el('button', 'sbtn', '새로고침'); rb.type = 'button'; rb.onclick = load; top.appendChild(lb2); top.appendChild(rb); body.appendChild(top);
+    var fr = el('div', 'frm'), lf = el('label'), cf = el('input'); cf.type = 'checkbox'; cf.checked = CFG.fills !== false;
+    cf.onchange = function () { CFG.fills = cf.checked; save(); J.Draw.ver++; }; lf.appendChild(cf); lf.appendChild(document.createTextNode('차트에 내 체결 표시 (LL 롱 진입 · LS 롱 청산 · SS 숏 진입 · SL 숏 청산)')); fr.appendChild(lf); body.appendChild(fr);
     var tp = el('div', 'frm'), l3 = el('label'), c3 = el('input'); c3.type = 'checkbox'; c3.checked = CFG.bottom !== false;
     c3.onchange = function () { CFG.bottom = c3.checked; save(); renderBottom(); }; l3.appendChild(c3); l3.appendChild(document.createTextNode('차트 아래에 표로 보기')); tp.appendChild(l3); body.appendChild(tp);
     var st = el('div', 'muted'); st.textContent = S.err ? '' : (S.t ? '10초마다 자동 갱신 · ' + new Date(S.t).toLocaleTimeString('ko-KR') + (S.eq != null ? ' · 총 자산 ' + S.eq.toFixed(2) + ' USD' : '') : '불러오는 중...'); body.appendChild(st);
