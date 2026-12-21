@@ -61,7 +61,7 @@
     pop.onclick = function (e) { e.stopPropagation(); };
     var on = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!m; on.appendChild(cb); on.appendChild(document.createTextNode(' 오른쪽에 다른 시간대 최신 봉 붙이기')); pop.appendChild(on);
     var tr = el('div'), ts = el('select'); tr.style.marginTop = '8px'; tr.appendChild(document.createTextNode('시간대 '));
-    J.TFS.filter(function (t) { return t[1] !== 'Y'; }).forEach(function (t) { var o = el('option'); o.value = t[1]; o.textContent = t[0]; ts.appendChild(o); });
+    J.TFS.filter(function (t) { return t[1] !== 'Y' && t[1] !== '10s'; }).forEach(function (t) { var o = el('option'); o.value = t[1]; o.textContent = t[0]; ts.appendChild(o); });
     ts.value = m ? m.tf : (p.cfg.tf === '240' ? 'D' : p.cfg.tf === 'D' ? 'W' : '240'); tr.appendChild(ts); pop.appendChild(tr);
     var nr = el('div'), ni = el('input'); nr.style.marginTop = '8px'; nr.appendChild(document.createTextNode('개수 ')); ni.type = 'number'; ni.min = 1; ni.max = 12; ni.value = m ? m.n : 2; ni.style.width = '60px'; nr.appendChild(ni); nr.appendChild(document.createTextNode(' 개 (1~12)')); pop.appendChild(nr);
     var hint = el('div', 'muted'); hint.style.cssText = 'margin-top:8px;font-size:11px;color:var(--muted)'; hint.textContent = '지금 시간대보다 크거나 작은 것 모두 고를 수 있어요. 가격 눈금은 본 차트와 같아요.'; pop.appendChild(hint);

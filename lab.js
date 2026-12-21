@@ -4,7 +4,7 @@
   'use strict';
   var J = window.Juno, el = J.el, box, resBox, running = false, charts = [];
   var PERIODS = [['1개월', 30], ['3개월', 90], ['6개월', 180], ['1년', 365], ['2년', 730]];
-  var TFL = J.TFS.filter(function (t) { return t[1] !== 'W' && t[1] !== 'M' && t[1] !== 'Y'; });
+  var TFL = J.TFS.filter(function (t) { return t[1] !== 'W' && t[1] !== 'M' && t[1] !== 'Y' && t[1] !== '10s'; });
   // 전략 목록: 새 지표는 여기에 하나 더 넣으면 된다. dir(d, p) → 봉마다 +1(오름·롱) / -1(내림·숏) / 0(아직 모름)
   var STR = {
     hull: { ind: 'hullband', label: '헐 이동평균 밴드 (초록이면 롱, 빨강이면 숏)', warm: 400,

@@ -100,7 +100,7 @@
 
     var s2 = el('div', 'sec'); s2.appendChild(el('h4', '', '이평선 조건 스캔'));
     var f2 = el('div', 'frm');
-    f2.appendChild(lab('시간봉', sel(J.TFS.filter(function (t) { return t[1] !== 'Y'; }).map(function (t) { return [t[1], t[0]]; }), F.tf, function (v) { F.tf = v; })));
+    f2.appendChild(lab('시간봉', sel(J.TFS.filter(function (t) { return t[1] !== 'Y' && t[1] !== '10s'; }).map(function (t) { return [t[1], t[0]]; }), F.tf, function (v) { F.tf = v; })));
     f2.appendChild(lab('종류', sel(Object.keys(J.MA_NAMES).map(function (k) { return [k, J.MA_NAMES[k]]; }), F.kind, function (v) { F.kind = v; })));
     f2.appendChild(lab('기간', num(F.len, function (v) { F.len = v; })));
     f2.appendChild(lab('조건', sel([['up', '종가가 위로 돌파'], ['down', '종가가 아래로 돌파'], ['above', '위에 있음'], ['below', '아래에 있음']], F.cond, function (v) { F.cond = v; })));

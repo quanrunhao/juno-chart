@@ -245,7 +245,7 @@
             if (d.type !== 'channel') {
               var an = d.an = d.an || { on: false, tf: '15', n: 2 };
               var rearm = function () { an.base = null; an.proc = null; an.cnt = 0; an.since = Math.floor(Date.now() / 1000); if (d.sr) { d.sr.base = null; d.sr.proc = null; d.sr.cnt = 0; d.sr.fl = null; d.sr.since = an.since; } };
-              var tfS = sel(J.TFS.filter(function (t) { return t[1] !== 'Y'; }).map(function (t) { return [t[1], t[0] + '봉']; }), an.tf || '15', function (v) { an.tf = v; rearm(); apply(); });
+              var tfS = sel(J.TFS.filter(function (t) { return t[1] !== 'Y' && t[1] !== '10s'; }).map(function (t) { return [t[1], t[0] + '봉']; }), an.tf || '15', function (v) { an.tf = v; rearm(); apply(); });
               var nI = el('input', 'sdnum'); nI.type = 'number'; nI.min = 1; nI.max = 500; nI.step = 1; nI.value = an.n || 2; nI.style.width = '64px';
               nI.onchange = function () { var v = Math.max(1, Math.min(500, Math.round(Number(nI.value) || 2))); nI.value = v; an.n = v; an.cnt = 0; apply(); };
               var r = el('div', 'sdr sdline'); r.appendChild(el('span', 'sdl', '뚫림 판단')); r.appendChild(tfS); r.appendChild(nI); r.appendChild(el('span', 'sdl', '개 연속 마감')); b.appendChild(r);
