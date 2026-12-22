@@ -202,7 +202,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=108">
+<link rel="stylesheet" href="side.css?v=109">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -253,7 +253,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-21)">V108</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-22)">V109</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -273,9 +273,9 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=108"><\/script>');</script>
-<script src="vendor/junobot.js?v=108"></script>
-<script src="indicators.js?v=108"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=109"><\/script>');</script>
+<script src="vendor/junobot.js?v=109"></script>
+<script src="indicators.js?v=109"></script>
 <script>
 (function () {
   'use strict';
@@ -500,6 +500,7 @@ if (!window.ResizeObserver) {
     applyDef: function (d) {
       var o = this.defs[d.type]; if (!o) return d;
       for (var k in o) d[k] = JSON.parse(JSON.stringify(o[k]));
+      if (o.lv > 0 && window.Juno && window.Juno.lvSet) window.Juno.lvSet(d, o.lv);   // 기억한 선 종류는 닿음·이변 감시 설정까지 같이 켠다
       return d;
     },
     remove: function (s, id) { var l = this.list(s); this.map[s] = l.filter(function (d) { return d.id !== id; }); this.save(); }
@@ -2840,44 +2841,44 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=108"><\/script>'],
-  [1, '<script src="watch.js?v=108"><\/script>'],
-  [0, '<script src="book.js?v=108"><\/script>'],
-  [0, '<script src="screener.js?v=108"><\/script>'],
-  [1, '<script src="quotes.js?v=108"><\/script>'],
-  [1, '<script src="alerts.js?v=108"><\/script>'],
-  [1, '<script src="touch.js?v=108"><\/script>'],
-  [1, '<script src="anomaly.js?v=108"><\/script>'],
-  [0, '<script src="tree.js?v=108"><\/script>'],
-  [0, '<script src="layers.js?v=108"><\/script>'],
-  [1, '<script src="sync.js?v=108"><\/script>'],
-  [0, '<script src="custom.js?v=108"><\/script>'],
-  [0, '<script src="settings.js?v=108"><\/script>'],
-  [0, '<script src="news.js?v=108"><\/script>'],
-  [0, '<script src="econ.js?v=108"><\/script>'],
-  [0, '<script src="bottrades.js?v=108"><\/script>'],
-  [1, '<script src="insight.js?v=108"><\/script>'],
-  [1, '<script src="briefing.js?v=108"><\/script>'],
-  [1, '<script src="sectors.js?v=108"><\/script>'],
-  [1, '<script src="fear.js?v=108"><\/script>'],
-  [1, '<script src="dominance.js?v=108"><\/script>'],
-  [1, '<script src="liq.js?v=108"><\/script>'],
-  [0, '<script src="lev.js?v=108"><\/script>'],
-  [0, '<script src="lab.js?v=108"><\/script>'],
-  [1, '<script src="tf.js?v=108"><\/script>'],
-  [1, '<script src="whale.js?v=108"><\/script>'],
-  [1, '<script src="bookassist.js?v=108"><\/script>'],
-  [0, '<script src="cinema.js?v=108"><\/script>'],
-  [0, '<script src="strip.js?v=108"><\/script>'],
-  [0, '<script src="cnote.js?v=108"><\/script>'],
-  [0, '<script src="scen.js?v=108"><\/script>'],
-  [0, '<script src="journal.js?v=108"><\/script>'],
-  [0, '<script src="okx.js?v=108"><\/script>'],
-  [0, '<script src="links.js?v=108"><\/script>'],
-  [0, '<script src="bar.js?v=108"><\/script>'],
-  [0, '<script src="mobile.js?v=108"><\/script>']
+  [1, '<script src="side.js?v=109"><\/script>'],
+  [1, '<script src="watch.js?v=109"><\/script>'],
+  [0, '<script src="book.js?v=109"><\/script>'],
+  [0, '<script src="screener.js?v=109"><\/script>'],
+  [1, '<script src="quotes.js?v=109"><\/script>'],
+  [1, '<script src="alerts.js?v=109"><\/script>'],
+  [1, '<script src="touch.js?v=109"><\/script>'],
+  [1, '<script src="anomaly.js?v=109"><\/script>'],
+  [0, '<script src="tree.js?v=109"><\/script>'],
+  [0, '<script src="layers.js?v=109"><\/script>'],
+  [1, '<script src="sync.js?v=109"><\/script>'],
+  [0, '<script src="custom.js?v=109"><\/script>'],
+  [0, '<script src="settings.js?v=109"><\/script>'],
+  [0, '<script src="news.js?v=109"><\/script>'],
+  [0, '<script src="econ.js?v=109"><\/script>'],
+  [0, '<script src="bottrades.js?v=109"><\/script>'],
+  [1, '<script src="insight.js?v=109"><\/script>'],
+  [1, '<script src="briefing.js?v=109"><\/script>'],
+  [1, '<script src="sectors.js?v=109"><\/script>'],
+  [1, '<script src="fear.js?v=109"><\/script>'],
+  [1, '<script src="dominance.js?v=109"><\/script>'],
+  [1, '<script src="liq.js?v=109"><\/script>'],
+  [0, '<script src="lev.js?v=109"><\/script>'],
+  [0, '<script src="lab.js?v=109"><\/script>'],
+  [1, '<script src="tf.js?v=109"><\/script>'],
+  [1, '<script src="whale.js?v=109"><\/script>'],
+  [1, '<script src="bookassist.js?v=109"><\/script>'],
+  [0, '<script src="cinema.js?v=109"><\/script>'],
+  [0, '<script src="strip.js?v=109"><\/script>'],
+  [0, '<script src="cnote.js?v=109"><\/script>'],
+  [0, '<script src="scen.js?v=109"><\/script>'],
+  [0, '<script src="journal.js?v=109"><\/script>'],
+  [0, '<script src="okx.js?v=109"><\/script>'],
+  [0, '<script src="links.js?v=109"><\/script>'],
+  [0, '<script src="bar.js?v=109"><\/script>'],
+  [0, '<script src="mobile.js?v=109"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=108"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=109"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
