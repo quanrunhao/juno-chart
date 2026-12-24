@@ -56,9 +56,12 @@
     'DIS PYPL JPM BAC WMT COST NKE SBUX XOM CVX PFE JNJ MRNA UNH LLY ADBE CRM SMCI DELL IBM CSCO TXN AMAT LRCX ASML RBLX RDDT SNAP PINS ROKU SPOT ' +
     'CRWD PANW DDOG MDB SOFI AFRM UPST RIOT MARA CLSK CORZ IREN HUT BTBT GME AMC CVNA LCID RIVN SPACEX SPCX MU').split(' ').forEach(function (b) { STOCK[b] = 1; });
 
-  function baseOf(s) { return s.replace(/USDT$/, ''); }
+  function baseOf(s) { return s.replace(/^@/, '').replace(/USDT$/, ''); }
+  var REAL = {}, REALN = {};      // 실제 미국 지수·ETF(@코드): 야후 정규장 봉 파일(data/idx)에서 만든 시세, 15분 안팎 지연
+  function isReal(s) { return s.charAt(0) === '@'; }
+  function M(s) { return T.map[s] || REAL[s]; }
   function coreBase(b) { return b.replace(/^(1000000|100000|10000|1000)/, ''); }
-  function cls(s) { var b = baseOf(s); return INDEX[b] ? 'index' : STOCK[b] ? 'stock' : 'crypto'; }
+  function cls(s) { if (isReal(s)) return 'index'; var b = baseOf(s); return INDEX[b] ? 'index' : STOCK[b] ? 'stock' : 'crypto'; }
   var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
   function chosung(t) {
     var o = '';
@@ -95,6 +98,7 @@
   function meta(s) {
     var b = baseOf(s), cb = coreBase(b), c = cls(s);
     var tag = W.tags[b] != null ? W.tags[b] : (TAGS[cb] || (c === 'stock' ? '주식' : c === 'index' ? '지수' : ''));
+    if (isReal(s)) return { base: b, name: REALN[b] || NAMES[cb] || '', tag: '실제', cls: c };
     return { base: b, name: NAMES[cb] || '', tag: tag, cls: c };
   }
 
@@ -166,7 +170,7 @@
   var SORTS = { sym: '종목', last: '현재가', pct: '변동%', turn: '거래대금' };
 
   function cmp(a, b) {
-    var ma = T.map[a], mb = T.map[b], k = W.sort, va, vb;
+    var ma = M(a), mb = M(b), k = W.sort, va, vb;
     if (k === 'sym') return W.dir * (a < b ? -1 : a > b ? 1 : 0);
     va = ma[k]; vb = mb[k];
     va = isFinite(va) ? va : -Infinity; vb = isFinite(vb) ? vb : -Infinity;
@@ -175,7 +179,7 @@
   function sorted(list) { return list.slice().sort(function (a, b) { var r = cmp(a, b); return r === 0 ? (a < b ? -1 : 1) : r; }); }
 
   function build() {
-    var all = Object.keys(T.map), tab = W.tab, q = W.q.trim();
+    var all = Object.keys(T.map).concat(Object.keys(REAL)), tab = W.tab, q = W.q.trim();
     var inTab = all.filter(function (s) { return (cls(s) === 'crypto') === (tab === 'crypto') && matches(s, q); });
     var set = {}; inTab.forEach(function (s) { set[s] = 1; });
     var used = {}, groups = [];
@@ -185,8 +189,9 @@
     groups.push({ k: 'pin', label: '고정', sub: '조건·정렬과 상관없이 늘 위', items: pinned });
     groups.push({ k: 'fav', label: '즐겨찾기', items: fav });
     if (tab === 'stock') {
-      groups.push({ k: 'idx', label: '지수·ETF', items: rest.filter(function (s) { return cls(s) === 'index'; }) });
-      groups.push({ k: 'stk', label: '주식', items: rest.filter(function (s) { return cls(s) !== 'index'; }) });
+      groups.push({ k: 'real', label: '실제 지수·ETF', sub: '정규장 · 약 15분 지연', items: rest.filter(isReal) });
+      groups.push({ k: 'idx', label: '지수·ETF (선물)', items: rest.filter(function (s) { return !isReal(s) && cls(s) === 'index'; }) });
+      groups.push({ k: 'stk', label: '주식', items: rest.filter(function (s) { return !isReal(s) && cls(s) !== 'index'; }) });
     } else groups.push({ k: 'rest', label: '나머지', items: rest });
     rows = [];
     groups.forEach(function (g) {
@@ -198,7 +203,7 @@
     var total = inTab.length;
     els.foot.textContent = total + '개 종목 · ' + SORTS[W.sort] + (W.sort === 'sym' ? (W.dir < 0 ? ' 역순' : ' 순') : (W.dir < 0 ? ' 높은 순' : ' 낮은 순'));
     els.empty.style.display = total ? 'none' : 'block';
-    els.empty.textContent = Object.keys(T.map).length === 0 ? '시세를 불러오는 중입니다…'
+    els.empty.textContent = Object.keys(T.map).length + Object.keys(REAL).length === 0 ? '시세를 불러오는 중입니다…'
       : (q ? '검색 결과가 없습니다.' : tab === 'stock' ? '바이비트에서 주식·지수 선물을 찾지 못했습니다. (아직 불러오지 못했거나 이 지역에서 보이지 않을 수 있습니다)' : '종목이 없습니다.');
   }
 
@@ -231,7 +236,7 @@
     ic.appendChild(img);
   }
   function fillRow(e, s) {
-    var m = T.map[s], mt = meta(s), a = J.active(), r = e._r, v = e._v;
+    var m = M(s) || {}, mt = meta(s), a = J.active(), r = e._r, v = e._v;
     e.dataset.s = s;
     var cur = !!(a && a.cfg.s === s); if (v.cur !== cur) { v.cur = cur; e.classList.toggle('cur', cur); }
     var star = W.favs.indexOf(s) >= 0; if (v.star !== star) { v.star = star; r.st.classList.toggle('on', star); r.st.textContent = star ? '★' : '☆'; }
@@ -284,6 +289,24 @@
   document.addEventListener('pointerdown', function (e) { if (!pop.contains(e.target) && !(e.target.getAttribute && e.target.getAttribute('data-a') === 'tag')) popClose(); });
 
   function toggle(arr, s) { var i = arr.indexOf(s); if (i >= 0) arr.splice(i, 1); else arr.push(s); }
+
+  function loadReal() {
+    var get = function (u) { return fetch(u + '?t=' + Math.floor(Date.now() / 300000)).then(function (r) { if (!r.ok) throw 0; return r.json(); }); };
+    get('data/idx/index.json').then(function (ix) {
+      return Promise.all((ix.syms || []).map(function (x) {
+        REALN[x.c] = x.n;
+        return Promise.all([get('data/idx/' + x.c + '_D.json'), get('data/idx/' + x.c + '_15.json').catch(function () { return null; })]).then(function (r) {
+          var d = r[0].bars, m = r[1] && r[1].bars, lb = (m && m.length ? m : d)[(m && m.length ? m : d).length - 1];
+          if (!lb) return;
+          var day = Math.floor(lb[0] / 86400) * 86400, prev = null, i;
+          for (i = d.length - 1; i >= 0; i--) if (d[i][0] < day) { prev = d[i][4]; break; }
+          var vol = 0; if (m) m.forEach(function (b) { if (b[0] >= day) vol += b[5] * b[4]; });
+          REAL['@' + x.c] = { last: lb[4], pct: prev ? (lb[4] / prev - 1) * 100 : NaN, turn: vol || (d[d.length - 1][5] * d[d.length - 1][4]) };
+        }).catch(function () {});
+      }));
+    }).then(function () { srch = {}; if (shown) refresh(); }).catch(function () {});
+  }
+  loadReal(); setInterval(function () { if (shown && !document.hidden) loadReal(); }, 300000);
 
   function mount(c) {
     var tabs = el('div', 'wtabs');
