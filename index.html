@@ -202,7 +202,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=109">
+<link rel="stylesheet" href="side.css?v=110">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -253,7 +253,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-22)">V109</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-24)">V110</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -273,9 +273,9 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=109"><\/script>');</script>
-<script src="vendor/junobot.js?v=109"></script>
-<script src="indicators.js?v=109"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=110"><\/script>');</script>
+<script src="vendor/junobot.js?v=110"></script>
+<script src="indicators.js?v=110"></script>
 <script>
 (function () {
   'use strict';
@@ -404,9 +404,60 @@ if (!window.ResizeObserver) {
       if (!list.length) return;
       list.sort();
       var head = ['BTCUSDT', 'ETHUSDT', 'QQQUSDT', 'SOXXUSDT'].filter(function (s) { return list.indexOf(s) >= 0; });
-      SYMS = head.concat(list.filter(function (s) { return head.indexOf(s) < 0; }));
+      SYMS = head.concat(list.filter(function (s) { return head.indexOf(s) < 0; })); addIdx();
       panels.forEach(function (p) { p.applyPrecision(); });
       Bus.emit('symbols');
+    }).catch(function () {});
+  }
+  // ---------- 실제 미국 지수·ETF (야후 정규장 봉을 GitHub Actions가 data/idx 에 저장해 둠, 15분 안팎 지연) ----------
+  var IDXN = {}, IDXT = ['5', '15', '30', '60', 'D', 'W', 'M', 'Y'], IDXC = {};
+  function isIdx(s) { return typeof s === 'string' && s.charAt(0) === '@'; }
+  function addIdx() {
+    var ks = Object.keys(IDXN).map(function (c) { return '@' + c; });
+    if (!ks.length) return;
+    var rest = SYMS.filter(function (x) { return !isIdx(x); }), at = Math.min(4, rest.length);
+    SYMS = rest.slice(0, at).concat(ks, rest.slice(at));
+  }
+  function loadIdxList() {
+    fetch('data/idx/index.json?t=' + Math.floor(Date.now() / 600000)).then(function (r) { return r.json(); }).then(function (j) {
+      (j.syms || []).forEach(function (x) { IDXN[x.c] = x.n; }); addIdx(); Bus.emit('symbols');
+    }).catch(function () {});
+  }
+  function idxFile(code, tf, fresh) {
+    var k = code + '_' + tf, c = IDXC[k];
+    if (!fresh && c && Date.now() - c.t < 60000) return c.p;
+    var p = fetch('data/idx/' + k + '.json?t=' + (fresh ? Date.now() : Math.floor(Date.now() / 600000))).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status); return r.json();
+    }).then(function (j) { return (j.bars || []).map(function (r) { return { time: r[0], open: r[1], high: r[2], low: r[3], close: r[4], volume: r[5] }; }); });
+    IDXC[k] = { t: Date.now(), p: p }; p.catch(function () { delete IDXC[k]; });
+    return p;
+  }
+  function idxAgg(d, tf) {
+    var out = [], cur = null, key = -1;
+    d.forEach(function (b) {
+      var dt = new Date(b.time * 1000), day = Math.floor(b.time / 86400), k;
+      k = tf === 'W' ? Math.floor((day + 3) / 7) : tf === 'M' ? dt.getUTCFullYear() * 12 + dt.getUTCMonth() : dt.getUTCFullYear();
+      if (cur && k === key) { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume; }
+      else {
+        key = k; var t = tf === 'W' ? (Math.floor((day + 3) / 7) * 7 - 3) * 86400 : tf === 'M' ? Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), 1) / 1000 : Date.UTC(dt.getUTCFullYear(), 0, 1) / 1000;
+        cur = { time: t, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }; out.push(cur);
+      }
+    });
+    return out;
+  }
+  function idxBars(sym, tf, fresh) {
+    var code = sym.slice(1);
+    if (IDXT.indexOf(tf) < 0) { var e = new Error('이 종목은 ' + IDXT.map(function (x) { return (TFS.filter(function (t) { return t[1] === x; })[0] || [x])[0]; }).join('·') + '만 볼 수 있습니다 (위쪽 시간 버튼에서 고르세요)'); e.noRetry = true; return Promise.reject(e); }
+    return idxFile(code, /^[WMY]$/.test(tf) ? 'D' : tf, fresh).then(function (b) { return /^[WMY]$/.test(tf) ? idxAgg(b, tf) : b; });
+  }
+  // 전일 종가 대비 등락률 (일봉 파일에서 마지막 봉 날짜 이전 가장 최근 종가)
+  function idxTicker(sym, last) {
+    if (!last) return;
+    idxFile(sym.slice(1), 'D').then(function (d) {
+      var day = Math.floor(last.time / 86400) * 86400, prev = null;
+      for (var i = d.length - 1; i >= 0; i--) if (d[i].time < day) { prev = d[i].close; break; }
+      var t = TK[sym] || (TK[sym] = {}); t.lastPrice = last.close; if (prev) t.price24hPcnt = last.close / prev - 1;
+      panels.forEach(function (p) { if (p.cfg.s === sym) p.renderTicker(); });
     }).catch(function () {});
   }
   function mergeSymbols(arr) {
@@ -934,6 +985,7 @@ if (!window.ResizeObserver) {
     return out;
   }
   Panel.prototype.fetchKlines = function (end) {
+    if (isIdx(this.cfg.s)) return end ? Promise.resolve([]) : idxBars(this.cfg.s, this.cfg.tf);   // 한 번에 전부 받으므로 더 과거는 없음
     if (this.cfg.tf === '10s') {
       var self = this; if (!end) this._sec = {};
       return okxSecs(this, end).then(function () {
@@ -963,7 +1015,21 @@ if (!window.ResizeObserver) {
     if (!retry) this.showMsg(''); this.vz = 1; try { this.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {} this.setProvider();
     this.candles.setData([]); this.volume.setData([]); this.setLegend(null); this.indDirty = true;
     this.priceEl.textContent = '--'; this.chgEl.textContent = '';
+    if (this.sub) this.sub.innerHTML = '<small style="color:var(--muted)">' + (isIdx(sym) ? '미국 정규장 · 약 15분 지연' : '바이비트 · 무기한') + '</small>';
     if (this.unK) this.unK(); if (this.unT) this.unT();
+    if (isIdx(sym)) {
+      this.unK = (function () {
+        var tm = setInterval(function () {
+          if (my !== self.gen || !self.data.length || self.rp || document.hidden) return;
+          idxBars(sym, self.cfg.tf, true).then(function (bars) {
+            if (my !== self.gen || !bars.length) return;
+            bars.slice(-3).forEach(function (b) { self.upsert(b); }); self.setLegend(self.data[self.data.length - 1]);
+            idxTicker(sym, self.data[self.data.length - 1]);
+          }).catch(function () {});
+        }, 120000);
+        return function () { clearInterval(tm); };
+      })();
+    } else
     if (this.cfg.tf === '10s') {
       var pollN = 0; this.unK = (function () {
         var inst = okxInst(sym), tm = setInterval(function () {
@@ -1001,10 +1067,10 @@ if (!window.ResizeObserver) {
       panels.forEach(function (p) { if (p.cfg.s === sym) p.renderTicker(); });
     });
     this.applyPrecision();
-    loadTicker(sym);
+    if (!isIdx(sym)) loadTicker(sym);
     this.fetchKlines().then(function (bars) {
       if (my !== self.gen) return;
-      self.data = bars;
+      self.data = bars; if (isIdx(sym)) idxTicker(sym, bars[bars.length - 1]);
       self.applyPrecision();
       self.candles.setData(bars); self.setVolume(); self.indDirty = true;
       self.chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - (self.cfg._mini ? 90 : 160)), to: bars.length + 8 });
@@ -1014,6 +1080,7 @@ if (!window.ResizeObserver) {
       if (my !== self.gen) return;
       attempt = attempt || 0;
       var why = e && e.message ? e.message : '';
+      if (isIdx(sym)) { self.showMsg(e && e.noRetry ? why : '미국 지수 데이터를 불러오지 못했습니다 (' + why + '). 아직 처음 받아오는 중일 수 있어요. 잠시 뒤 다시 선택해 보세요.'); return; }
       if (attempt < 5) {
         self.showMsg('바이비트가 바쁘거나 연결되지 않습니다 (' + why + '). 다시 시도하는 중\u2026');
         setTimeout(function () { if (my === self.gen) self.load(attempt + 1, true); }, 3000 * (attempt + 1));
@@ -2680,10 +2747,10 @@ if (!window.ResizeObserver) {
   function closePicker() { $('pick').style.display = 'none'; pickFor = null; }
   function renderPicker() {
     var q = $('pickQ').value.trim().toUpperCase(), box = $('pickList'); box.innerHTML = '';
-    var items = SYMS.filter(function (s) { return !q || s.indexOf(q) >= 0; }).slice(0, 300);
+    var items = SYMS.filter(function (s) { return !q || s.indexOf(q) >= 0 || (isIdx(s) && (IDXN[s.slice(1)] || '').toUpperCase().indexOf(q) >= 0); }).slice(0, 300);
     if (!items.length) { box.appendChild(el('div', 'empty', '검색 결과 없음')); return; }
     items.forEach(function (s) {
-      var b = el('button', pickFor && pickFor.cfg.s === s ? 'cur' : '', s + ' <small style="color:var(--muted)">무기한</small>'); b.type = 'button';
+      var b = el('button', pickFor && pickFor.cfg.s === s ? 'cur' : '', s + ' <small style="color:var(--muted)">' + (isIdx(s) ? (IDXN[s.slice(1)] || '미국 실제') + ' · 지연' : '무기한') + '</small>'); b.type = 'button';
       b.onclick = function () { var p = pickFor; closePicker(); if (p) p.setSymbol(s); };
       box.appendChild(b);
     });
@@ -2770,7 +2837,7 @@ if (!window.ResizeObserver) {
   (function loop() { if (!document.body.classList.contains('view-insight')) { panels.forEach(function (p) { p.tick(); }); miniPanels.forEach(function (p) { p.tick(); }); } requestAnimationFrame(loop); })();   // 인사이트 화면에서는 차트 그리기·계산을 멈춰 구형 기기 부담을 줄임
 
   if (!window.__alarm) { try { buildTools(); buildLayoutButtons(); applyLayout(); } catch (e) { var em = document.createElement('div'); em.style.cssText = 'position:fixed;left:8px;right:8px;top:48px;z-index:999;background:#f23645;color:#fff;padding:8px 12px;border-radius:6px;font-size:13px'; em.textContent = '차트를 시작하지 못했어요: ' + (e && e.message) + ' — 알림은 alarm.html 에서 쓸 수 있어요'; document.body.appendChild(em); } }
-  Feed.connect(); loadSymbols();
+  Feed.connect(); loadSymbols(); loadIdxList();
   window.Juno = {
     $: $, el: el, store: store, fmt: fmt, p2: p2, css: css, TFS: TFS, tfInfo: tfInfo, Api: Api, Feed: Feed, REST: REST,
     state: state, saveState: saveState, INFO: INFO, MA_FN: MA_FN, MA_NAMES: MA_NAMES, LAYOUTS: LAYOUTS,
@@ -2841,44 +2908,44 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=109"><\/script>'],
-  [1, '<script src="watch.js?v=109"><\/script>'],
-  [0, '<script src="book.js?v=109"><\/script>'],
-  [0, '<script src="screener.js?v=109"><\/script>'],
-  [1, '<script src="quotes.js?v=109"><\/script>'],
-  [1, '<script src="alerts.js?v=109"><\/script>'],
-  [1, '<script src="touch.js?v=109"><\/script>'],
-  [1, '<script src="anomaly.js?v=109"><\/script>'],
-  [0, '<script src="tree.js?v=109"><\/script>'],
-  [0, '<script src="layers.js?v=109"><\/script>'],
-  [1, '<script src="sync.js?v=109"><\/script>'],
-  [0, '<script src="custom.js?v=109"><\/script>'],
-  [0, '<script src="settings.js?v=109"><\/script>'],
-  [0, '<script src="news.js?v=109"><\/script>'],
-  [0, '<script src="econ.js?v=109"><\/script>'],
-  [0, '<script src="bottrades.js?v=109"><\/script>'],
-  [1, '<script src="insight.js?v=109"><\/script>'],
-  [1, '<script src="briefing.js?v=109"><\/script>'],
-  [1, '<script src="sectors.js?v=109"><\/script>'],
-  [1, '<script src="fear.js?v=109"><\/script>'],
-  [1, '<script src="dominance.js?v=109"><\/script>'],
-  [1, '<script src="liq.js?v=109"><\/script>'],
-  [0, '<script src="lev.js?v=109"><\/script>'],
-  [0, '<script src="lab.js?v=109"><\/script>'],
-  [1, '<script src="tf.js?v=109"><\/script>'],
-  [1, '<script src="whale.js?v=109"><\/script>'],
-  [1, '<script src="bookassist.js?v=109"><\/script>'],
-  [0, '<script src="cinema.js?v=109"><\/script>'],
-  [0, '<script src="strip.js?v=109"><\/script>'],
-  [0, '<script src="cnote.js?v=109"><\/script>'],
-  [0, '<script src="scen.js?v=109"><\/script>'],
-  [0, '<script src="journal.js?v=109"><\/script>'],
-  [0, '<script src="okx.js?v=109"><\/script>'],
-  [0, '<script src="links.js?v=109"><\/script>'],
-  [0, '<script src="bar.js?v=109"><\/script>'],
-  [0, '<script src="mobile.js?v=109"><\/script>']
+  [1, '<script src="side.js?v=110"><\/script>'],
+  [1, '<script src="watch.js?v=110"><\/script>'],
+  [0, '<script src="book.js?v=110"><\/script>'],
+  [0, '<script src="screener.js?v=110"><\/script>'],
+  [1, '<script src="quotes.js?v=110"><\/script>'],
+  [1, '<script src="alerts.js?v=110"><\/script>'],
+  [1, '<script src="touch.js?v=110"><\/script>'],
+  [1, '<script src="anomaly.js?v=110"><\/script>'],
+  [0, '<script src="tree.js?v=110"><\/script>'],
+  [0, '<script src="layers.js?v=110"><\/script>'],
+  [1, '<script src="sync.js?v=110"><\/script>'],
+  [0, '<script src="custom.js?v=110"><\/script>'],
+  [0, '<script src="settings.js?v=110"><\/script>'],
+  [0, '<script src="news.js?v=110"><\/script>'],
+  [0, '<script src="econ.js?v=110"><\/script>'],
+  [0, '<script src="bottrades.js?v=110"><\/script>'],
+  [1, '<script src="insight.js?v=110"><\/script>'],
+  [1, '<script src="briefing.js?v=110"><\/script>'],
+  [1, '<script src="sectors.js?v=110"><\/script>'],
+  [1, '<script src="fear.js?v=110"><\/script>'],
+  [1, '<script src="dominance.js?v=110"><\/script>'],
+  [1, '<script src="liq.js?v=110"><\/script>'],
+  [0, '<script src="lev.js?v=110"><\/script>'],
+  [0, '<script src="lab.js?v=110"><\/script>'],
+  [1, '<script src="tf.js?v=110"><\/script>'],
+  [1, '<script src="whale.js?v=110"><\/script>'],
+  [1, '<script src="bookassist.js?v=110"><\/script>'],
+  [0, '<script src="cinema.js?v=110"><\/script>'],
+  [0, '<script src="strip.js?v=110"><\/script>'],
+  [0, '<script src="cnote.js?v=110"><\/script>'],
+  [0, '<script src="scen.js?v=110"><\/script>'],
+  [0, '<script src="journal.js?v=110"><\/script>'],
+  [0, '<script src="okx.js?v=110"><\/script>'],
+  [0, '<script src="links.js?v=110"><\/script>'],
+  [0, '<script src="bar.js?v=110"><\/script>'],
+  [0, '<script src="mobile.js?v=110"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=109"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=110"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동

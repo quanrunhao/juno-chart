@@ -1,0 +1,27 @@
+name: 미국 지수·ETF 봉 갱신
+on:
+  schedule:
+    - cron: '*/15 13-21 * * 1-5'   # 미국 정규장 시간(UTC 13~21시, 여름·겨울 모두 포함) 15분마다 분봉·시간봉
+    - cron: '30 22 * * 1-5'        # 장 마감 후 일봉까지 전체
+  workflow_dispatch:
+  push:
+    paths: ['scripts/fetch_idx.py']
+permissions:
+  contents: write
+concurrency:
+  group: feeds
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 받기
+        run: |
+          if [ "${{ github.event.schedule }}" = "*/15 13-21 * * 1-5" ]; then python3 scripts/fetch_idx.py intra; else python3 scripts/fetch_idx.py all; fi
+      - name: 바뀐 게 있으면 저장
+        run: |
+          git config user.name "Juno Bot"
+          git config user.email "noreply@github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "미국 지수·ETF 봉 갱신" && git pull --rebase -q && git push -q)
