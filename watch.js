@@ -57,7 +57,7 @@
     'CRWD PANW DDOG MDB SOFI AFRM UPST RIOT MARA CLSK CORZ IREN HUT BTBT GME AMC CVNA LCID RIVN SPACEX SPCX MU').split(' ').forEach(function (b) { STOCK[b] = 1; });
 
   function baseOf(s) { return s.replace(/^@/, '').replace(/USDT$/, ''); }
-  var REAL = {}, REALN = {};      // 실제 미국 지수·ETF(@코드): 야후 정규장 봉 파일(data/idx)에서 만든 시세, 15분 안팎 지연
+  var REAL = {}, REALN = {}, REALR = {};      // 실제 미국 지수·ETF(@코드): 야후 정규장 봉 파일(data/idx)에서 만든 시세, 15분 안팎 지연
   function isReal(s) { return s.charAt(0) === '@'; }
   function M(s) { return T.map[s] || REAL[s]; }
   function coreBase(b) { return b.replace(/^(1000000|100000|10000|1000)/, ''); }
@@ -98,7 +98,7 @@
   function meta(s) {
     var b = baseOf(s), cb = coreBase(b), c = cls(s);
     var tag = W.tags[b] != null ? W.tags[b] : (TAGS[cb] || (c === 'stock' ? '주식' : c === 'index' ? '지수' : ''));
-    if (isReal(s)) return { base: b, name: REALN[b] || NAMES[cb] || '', tag: '실제', cls: c };
+    if (isReal(s)) return { base: REALR[s] && REALN[b] ? REALN[b] : b, name: REALN[b] || NAMES[cb] || '', tag: '실제', cls: c };
     return { base: b, name: NAMES[cb] || '', tag: tag, cls: c };
   }
 
@@ -189,7 +189,8 @@
     groups.push({ k: 'pin', label: '고정', sub: '조건·정렬과 상관없이 늘 위', items: pinned });
     groups.push({ k: 'fav', label: '즐겨찾기', items: fav });
     if (tab === 'stock') {
-      groups.push({ k: 'real', label: '실제 지수·ETF', sub: '정규장 · 약 15분 지연', items: rest.filter(isReal) });
+      groups.push({ k: 'real', label: '실제 미국 지수·ETF', sub: '정규장 · 약 15분 지연', items: rest.filter(function (s) { return isReal(s) && !REALR[s]; }) });
+      groups.push({ k: 'realkr', label: '실제 국내 지수·주식', sub: '정규장 · 약 20분 지연', items: rest.filter(function (s) { return isReal(s) && REALR[s]; }) });
       groups.push({ k: 'idx', label: '지수·ETF (선물)', items: rest.filter(function (s) { return !isReal(s) && cls(s) === 'index'; }) });
       groups.push({ k: 'stk', label: '주식', items: rest.filter(function (s) { return !isReal(s) && cls(s) !== 'index'; }) });
     } else groups.push({ k: 'rest', label: '나머지', items: rest });
@@ -294,7 +295,7 @@
     var get = function (u) { return fetch(u + '?t=' + Math.floor(Date.now() / 300000)).then(function (r) { if (!r.ok) throw 0; return r.json(); }); };
     get('data/idx/index.json').then(function (ix) {
       return Promise.all((ix.syms || []).map(function (x) {
-        REALN[x.c] = x.n;
+        REALN[x.c] = x.n; if (x.r) REALR['@' + x.c] = x.r; if (x.p != null) J.INFO['@' + x.c] = { prec: x.p };
         return Promise.all([get('data/idx/' + x.c + '_D.json'), get('data/idx/' + x.c + '_15.json').catch(function () { return null; })]).then(function (r) {
           var d = r[0].bars, m = r[1] && r[1].bars, lb = (m && m.length ? m : d)[(m && m.length ? m : d).length - 1];
           if (!lb) return;
@@ -310,7 +311,7 @@
 
   function mount(c) {
     var tabs = el('div', 'wtabs');
-    [['crypto', '가상화폐'], ['stock', '미국 주식·지수']].forEach(function (t) {
+    [['crypto', '가상화폐'], ['stock', '주식·지수']].forEach(function (t) {
       var b = el('button', W.tab === t[0] ? 'on' : '', t[1]); b.type = 'button';
       b.onclick = function () { W.tab = t[0]; saveW(); Array.prototype.forEach.call(tabs.children, function (x) { x.classList.toggle('on', x === b); }); els.view.scrollTop = 0; refresh(); };
       tabs.appendChild(b);

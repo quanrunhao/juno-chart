@@ -10,3 +10,4 @@ Personal BTC/ETH (Bybit USDT perpetual) chart site, hosted on GitHub Pages from 
 - Version label: the top bar shows `V00n` next to the brand (`<span class="ver">` in `index.html`). Before every push run `./bump.sh` (it raises the number, updates the date in its `title`, and adds `?v=N` to every local script/CSS URL so browsers never keep stale files). Without it the owner may see the new number but old behavior because of browser caching.
 
 - 실제 미국 지수·ETF(`@SOXX`, `@IXIC` 등): `scripts/fetch_idx.py` + `.github/workflows/idx.yml` 가 야후 정규장 봉(5·15·30·60분, 일)을 `data/idx/<코드>_<시간대>.json` 으로 저장(장중 15분마다), 차트는 `index.html` 의 `isIdx/idxBars` 가 그 파일을 읽고(주·월·년은 일봉에서 묶음, 4시간·1분·10초 없음) 2분마다 다시 읽음. 심볼은 '@'로 시작, 바이비트 호출 없음(알림·지표 중 바이비트를 직접 부르는 기능은 이 종목에서 동작하지 않을 수 있음). 코드 목록은 `fetch_idx.py` 의 SYMS.
+- 국내(코스피·코스닥·코스피200 지수, KODEX 200·레버리지, 코스피 시총 상위 약 30종목 — data/kospi.json 기준)도 같은 방식(`@KS11`, `@005930` 등, 장중 15분마다 `idx.yml` 한국 시간대 크론). 와치 '주식·지수' 탭의 '실제 국내 지수·주식' 묶음.

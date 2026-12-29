@@ -202,7 +202,7 @@
   #hint { position: fixed; left: 50px; bottom: 8px; z-index: 50; background: var(--panel); border: 1px solid var(--line);
           padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); display: none; }
 </style>
-<link rel="stylesheet" href="side.css?v=113">
+<link rel="stylesheet" href="side.css?v=114">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -253,7 +253,7 @@ if (!window.ResizeObserver) {
 </head>
 <body>
 <div id="top">
-  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-24)">V113</span>
+  <span class="brand">Juno Chart</span><span class="ver" title="업데이트 확인용 버전 (2026-12-29)">V114</span>
   <div id="viewsw" role="tablist" aria-label="화면 선택"><button type="button" data-v="chart" class="on">차트</button><button type="button" data-v="insight">인사이트</button></div>
   <div id="layouts" aria-label="화면 분할"></div>
   <span class="sp"></span>
@@ -273,9 +273,9 @@ if (!window.ResizeObserver) {
 <div id="hint"></div>
 <div id="dedit"></div>
 
-<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=113"><\/script>');</script>
-<script src="vendor/junobot.js?v=113"></script>
-<script src="indicators.js?v=113"></script>
+<script>if (!window.__alarm) document.write('<script src="vendor/lightweight-charts.standalone.production.js?v=114"><\/script>');</script>
+<script src="vendor/junobot.js?v=114"></script>
+<script src="indicators.js?v=114"></script>
 <script>
 (function () {
   'use strict';
@@ -410,7 +410,7 @@ if (!window.ResizeObserver) {
     }).catch(function () {});
   }
   // ---------- 실제 미국 지수·ETF (야후 정규장 봉을 GitHub Actions가 data/idx 에 저장해 둠, 15분 안팎 지연) ----------
-  var IDXN = {}, IDXT = ['5', '15', '30', '60', 'D', 'W', 'M', 'Y'], IDXC = {};
+  var IDXN = {}, IDXR = {}, IDXT = ['5', '15', '30', '60', 'D', 'W', 'M', 'Y'], IDXC = {};
   function isIdx(s) { return typeof s === 'string' && s.charAt(0) === '@'; }
   function addIdx() {
     var ks = Object.keys(IDXN).map(function (c) { return '@' + c; });
@@ -420,7 +420,7 @@ if (!window.ResizeObserver) {
   }
   function loadIdxList() {
     fetch('data/idx/index.json?t=' + Math.floor(Date.now() / 600000)).then(function (r) { return r.json(); }).then(function (j) {
-      (j.syms || []).forEach(function (x) { IDXN[x.c] = x.n; }); addIdx(); Bus.emit('symbols');
+      (j.syms || []).forEach(function (x) { IDXN[x.c] = x.n; if (x.r) IDXR[x.c] = x.r; if (x.p != null) INFO['@' + x.c] = { prec: x.p }; }); addIdx(); Bus.emit('symbols');
     }).catch(function () {});
   }
   function idxFile(code, tf, fresh) {
@@ -1015,7 +1015,7 @@ if (!window.ResizeObserver) {
     if (!retry) this.showMsg(''); this.vz = 1; try { this.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {} this.setProvider();
     this.candles.setData([]); this.volume.setData([]); this.setLegend(null); this.indDirty = true;
     this.priceEl.textContent = '--'; this.chgEl.textContent = '';
-    if (this.sub) this.sub.innerHTML = '<small style="color:var(--muted)">' + (isIdx(sym) ? '미국 정규장 · 약 15분 지연' : '바이비트 · 무기한') + '</small>';
+    if (this.sub) this.sub.innerHTML = '<small style="color:var(--muted)">' + (isIdx(sym) ? (IDXR[sym.slice(1)] === 'kr' ? '국내 정규장 · 약 20분 지연' : '미국 정규장 · 약 15분 지연') : '바이비트 · 무기한') + '</small>';
     if (this.unK) this.unK(); if (this.unT) this.unT();
     if (isIdx(sym)) {
       this.unK = (function () {
@@ -2750,7 +2750,7 @@ if (!window.ResizeObserver) {
     var items = SYMS.filter(function (s) { return !q || s.indexOf(q) >= 0 || (isIdx(s) && (IDXN[s.slice(1)] || '').toUpperCase().indexOf(q) >= 0); }).slice(0, 300);
     if (!items.length) { box.appendChild(el('div', 'empty', '검색 결과 없음')); return; }
     items.forEach(function (s) {
-      var b = el('button', pickFor && pickFor.cfg.s === s ? 'cur' : '', s + ' <small style="color:var(--muted)">' + (isIdx(s) ? (IDXN[s.slice(1)] || '미국 실제') + ' · 지연' : '무기한') + '</small>'); b.type = 'button';
+      var b = el('button', pickFor && pickFor.cfg.s === s ? 'cur' : '', s + ' <small style="color:var(--muted)">' + (isIdx(s) ? (IDXN[s.slice(1)] || '실제') + ' · 지연' : '무기한') + '</small>'); b.type = 'button';
       b.onclick = function () { var p = pickFor; closePicker(); if (p) p.setSymbol(s); };
       box.appendChild(b);
     });
@@ -2908,44 +2908,44 @@ document.getElementById('reload').onclick = function () {
 <script>
 // 알람 화면(?alarm=1)에서는 알림에 필요한 것만 불러온다
 [
-  [1, '<script src="side.js?v=113"><\/script>'],
-  [1, '<script src="watch.js?v=113"><\/script>'],
-  [0, '<script src="book.js?v=113"><\/script>'],
-  [0, '<script src="screener.js?v=113"><\/script>'],
-  [1, '<script src="quotes.js?v=113"><\/script>'],
-  [1, '<script src="alerts.js?v=113"><\/script>'],
-  [1, '<script src="touch.js?v=113"><\/script>'],
-  [1, '<script src="anomaly.js?v=113"><\/script>'],
-  [0, '<script src="tree.js?v=113"><\/script>'],
-  [0, '<script src="layers.js?v=113"><\/script>'],
-  [1, '<script src="sync.js?v=113"><\/script>'],
-  [0, '<script src="custom.js?v=113"><\/script>'],
-  [0, '<script src="settings.js?v=113"><\/script>'],
-  [0, '<script src="news.js?v=113"><\/script>'],
-  [0, '<script src="econ.js?v=113"><\/script>'],
-  [0, '<script src="bottrades.js?v=113"><\/script>'],
-  [1, '<script src="insight.js?v=113"><\/script>'],
-  [1, '<script src="briefing.js?v=113"><\/script>'],
-  [1, '<script src="sectors.js?v=113"><\/script>'],
-  [1, '<script src="fear.js?v=113"><\/script>'],
-  [1, '<script src="dominance.js?v=113"><\/script>'],
-  [1, '<script src="liq.js?v=113"><\/script>'],
-  [0, '<script src="lev.js?v=113"><\/script>'],
-  [0, '<script src="lab.js?v=113"><\/script>'],
-  [1, '<script src="tf.js?v=113"><\/script>'],
-  [1, '<script src="whale.js?v=113"><\/script>'],
-  [1, '<script src="bookassist.js?v=113"><\/script>'],
-  [0, '<script src="cinema.js?v=113"><\/script>'],
-  [0, '<script src="strip.js?v=113"><\/script>'],
-  [0, '<script src="cnote.js?v=113"><\/script>'],
-  [0, '<script src="scen.js?v=113"><\/script>'],
-  [0, '<script src="journal.js?v=113"><\/script>'],
-  [0, '<script src="okx.js?v=113"><\/script>'],
-  [0, '<script src="links.js?v=113"><\/script>'],
-  [0, '<script src="bar.js?v=113"><\/script>'],
-  [0, '<script src="mobile.js?v=113"><\/script>']
+  [1, '<script src="side.js?v=114"><\/script>'],
+  [1, '<script src="watch.js?v=114"><\/script>'],
+  [0, '<script src="book.js?v=114"><\/script>'],
+  [0, '<script src="screener.js?v=114"><\/script>'],
+  [1, '<script src="quotes.js?v=114"><\/script>'],
+  [1, '<script src="alerts.js?v=114"><\/script>'],
+  [1, '<script src="touch.js?v=114"><\/script>'],
+  [1, '<script src="anomaly.js?v=114"><\/script>'],
+  [0, '<script src="tree.js?v=114"><\/script>'],
+  [0, '<script src="layers.js?v=114"><\/script>'],
+  [1, '<script src="sync.js?v=114"><\/script>'],
+  [0, '<script src="custom.js?v=114"><\/script>'],
+  [0, '<script src="settings.js?v=114"><\/script>'],
+  [0, '<script src="news.js?v=114"><\/script>'],
+  [0, '<script src="econ.js?v=114"><\/script>'],
+  [0, '<script src="bottrades.js?v=114"><\/script>'],
+  [1, '<script src="insight.js?v=114"><\/script>'],
+  [1, '<script src="briefing.js?v=114"><\/script>'],
+  [1, '<script src="sectors.js?v=114"><\/script>'],
+  [1, '<script src="fear.js?v=114"><\/script>'],
+  [1, '<script src="dominance.js?v=114"><\/script>'],
+  [1, '<script src="liq.js?v=114"><\/script>'],
+  [0, '<script src="lev.js?v=114"><\/script>'],
+  [0, '<script src="lab.js?v=114"><\/script>'],
+  [1, '<script src="tf.js?v=114"><\/script>'],
+  [1, '<script src="whale.js?v=114"><\/script>'],
+  [1, '<script src="bookassist.js?v=114"><\/script>'],
+  [0, '<script src="cinema.js?v=114"><\/script>'],
+  [0, '<script src="strip.js?v=114"><\/script>'],
+  [0, '<script src="cnote.js?v=114"><\/script>'],
+  [0, '<script src="scen.js?v=114"><\/script>'],
+  [0, '<script src="journal.js?v=114"><\/script>'],
+  [0, '<script src="okx.js?v=114"><\/script>'],
+  [0, '<script src="links.js?v=114"><\/script>'],
+  [0, '<script src="bar.js?v=114"><\/script>'],
+  [0, '<script src="mobile.js?v=114"><\/script>']
 ].forEach(function (x) { if (x[0] || !window.__alarm) document.write(x[1]); });
-if (window.__alarm) document.write('<script src="order.js?v=113"><\/script>');   // 주문(모의투자): 알람 화면 전용
+if (window.__alarm) document.write('<script src="order.js?v=114"><\/script>');   // 주문(모의투자): 알람 화면 전용
 </script>
 <script>
 // 알람 화면: 시계·화면 켜짐 유지·탭 이동
